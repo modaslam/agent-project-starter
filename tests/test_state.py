@@ -7,21 +7,30 @@ import sys
 import tempfile
 import unittest
 from unittest.mock import patch
+from typing import TYPE_CHECKING
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from runtime.agent import run
 from runtime.config import settings
 from runtime.providers import Call, DemoProvider, Turn
 from runtime.sessions import namespace, run_session
-from runtime.storage import MemoryStore, SQLiteStore, StateError
+from runtime.storage import MemoryStore, SQLiteStore, StateError, Store
 
 ROOT = Path(__file__).resolve().parents[1]
 
+if TYPE_CHECKING:
+    _StorageTestBase = unittest.TestCase
+else:
+    _StorageTestBase = object
 
-class StorageContract:
+class StorageContract(_StorageTestBase):
+    store: Store
+
     def test_roundtrip_and_copy(self):
         version=self.store.put('key',{'a':1},0,60)
         row=self.store.get('key')
+
+        assert row is not None
         row[1]['a']=99
         self.assertEqual(self.store.get('key'),(version,{'a':1}))
     def test_stale_write_rejected(self):
@@ -92,7 +101,9 @@ class SessionTests(unittest.TestCase):
         binding={**self.binding,'prompt':'second'}
         result=run_session(DemoProvider('payment-api'),self.store,'s',binding)
         self.assertEqual(result['status'],'COMPLETED')
-        self.assertEqual(self.store.get('s')[1]['history'][-1]['content'],'second')
+        row = self.store.get('s')
+        assert row is not None, "Expected the session to be stored"
+        self.assertEqual(row[1]['history'][-1]['content'], 'second')
     def test_provider_change_rejected(self):
         run_session(DemoProvider('payment-api'),self.store,'s',self.binding)
         with self.assertRaises(StateError): run_session(DemoProvider('payment-api'),self.store,'s',{**self.binding,'provider':'claude'})
@@ -103,9 +114,12 @@ class SessionTests(unittest.TestCase):
         second=run_session(DemoProvider('payment-api'),self.store,'s',self.binding,resume=True)
         self.assertEqual(first,second)
     def test_snapshots_never_include_provider_key(self):
-        provider=DemoProvider('payment-api');provider.key='private-test-credential'
-        run_session(provider,self.store,'s',self.binding)
-        self.assertNotIn('private-test-credential',json.dumps(self.store.get('s')))
+        class CredentialDemoProvider(DemoProvider):
+            key: str = 'private-test-credential'
+
+        provider = CredentialDemoProvider('payment-api')
+        run_session(provider, self.store, 's', self.binding)
+        self.assertNotIn(provider.key, json.dumps(self.store.get('s')))
     def test_checkpoint_resume_after_completed_tool(self):
         saved=[]
         class Interrupted(BaseException): pass
@@ -142,7 +156,9 @@ class SessionTests(unittest.TestCase):
 
     def test_recovery_permission_does_not_invalidate_binding(self):
         run_session(DemoProvider('payment-api'),self.store,'s',self.binding)
-        version,payload=self.store.get('s')
+        row = self.store.get('s')
+        assert row is not None, "Expected the session to be stored"
+        version, payload = row
         payload['state'].update(phase='tool_running',rounds=1,calls=0,results=[],pending=[{'id':'pending','name':'get_service_status','arguments':{'service_name':'payment-api'}}],index=0)
         self.store.put('s',payload,version,86400)
         changed={**self.binding,'limits':{'recover_read_only':True}}

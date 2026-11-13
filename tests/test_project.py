@@ -5,8 +5,13 @@ import os
 from pathlib import Path
 import tempfile
 import unittest
-spec=importlib.util.spec_from_file_location('project',Path(__file__).resolve().parents[1]/'scripts/project.py')
-project=importlib.util.module_from_spec(spec)
+project_path = Path(__file__).resolve().parents[1] / 'scripts/project.py'
+spec = importlib.util.spec_from_file_location('project', project_path)
+
+if spec is None or spec.loader is None:
+    raise ImportError(f'Unable to load project module from {project_path}')
+
+project = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(project)
 
 class SyncTests(unittest.TestCase):
