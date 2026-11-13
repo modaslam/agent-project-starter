@@ -2,6 +2,10 @@
 
 This folder now includes a minimal executable Python application layer. It supports a deterministic offline demo and model-backed runs through OpenAI Responses or Claude Messages. It is a starting implementation, not a deployed production service.
 
+## State and memory options
+
+See [STATE.md](STATE.md) for JSON/environment/CLI configuration, opt-in SQLite sessions, checkpoints, expiry/deletion, and explicit facts. The [example configuration](config.example.json) keeps storage and memory disabled. All provider/model, scope, storage-path, retention, context, and budget choices remain configurable.
+
 ## Run the agent
 
 Run commands from the repository root. No provider SDK or extra runtime dependency is required: the adapters use Python's HTTPS/JSON standard library. Existing PyYAML remains development tooling.
@@ -40,15 +44,15 @@ Optional explicit workflow loading:
 .venv/bin/python -m runtime --provider openai --skill investigate-service "Investigate payment-api."
 ```
 
-The application loads `runtime/agent.md` as its instructions and only the explicitly selected canonical skill. AGENTS.md remains developer-facing. There is no automatic skill selection or knowledge retrieval. Knowledge reaches the model through the registered local diagnostic tool, which labels its fixed fixture synthetic.
+The application loads the configured instructions_file (default `runtime/agent.md`) as its instructions and only the explicitly selected canonical skill. AGENTS.md remains developer-facing. There is no automatic skill selection or knowledge retrieval. Knowledge reaches the model through the registered local diagnostic tool, which labels its fixed fixture synthetic.
 
 ## Runtime behavior and extension points
 
-- `providers.py` translates provider-specific request/result formats. Keys stay in HTTP headers. Endpoints are fixed; redirects are rejected. HTTP retries are disabled. Responses are capped at 2 MB; generated output is capped at 2048 tokens per call.
+- `providers.py` translates provider-specific request/result formats. Keys stay in HTTP headers. Endpoints are fixed; redirects are rejected. HTTP retries are disabled. Responses are capped at 2 MB; generated output defaults to 2048 tokens per call (configurable with max_output_tokens).
 - `agent.py` owns the loop and a single read-only tool allowlist. It validates arguments independently of model schemas. No shell, arbitrary filesystem tool, write operation, or live business endpoint is exposed.
 - Defaults: three tool rounds, eight tool calls, and a 90-second checked deadline. CLI flags `--max-rounds`, `--max-calls`, and `--deadline` override these. A model can return a final answer after the last tool round; another tool request is detected as BUDGET_EXHAUSTED and is not executed. Whole batches are checked before execution.
 - JSON results expose terminal status, text, tool counts, and provider usage. Non-completion exits nonzero. Model truncation is INCOMPLETE. Duplicate call IDs are rejected. Provider/transport errors do not print response bodies or keys.
-- Each invocation creates an independent, in-memory conversation. There is no persistent state, streaming, automatic retry, retrieval index, HTTP server, or cross-provider mid-conversation migration.
+- Persistence is optional: `none` (default), process-local `memory`, or durable `sqlite`. Sessions, checkpoints, and explicitly saved facts are configurable; see [state configuration](STATE.md). Streaming, automatic retry, retrieval indexing, HTTP serving, and cross-provider session migration remain outside this implementation.
 - Deadline checks and socket timeouts are best-effort controls, not a hard wall-clock cancellation guarantee. DNS and slow-response behavior can exceed them. There is no monetary budget enforcement; call/token caps only bound some inputs to cost.
 
 To build another agent, replace the application prompt and add deliberately allowlisted tools in `agent.py`; update schemas and dispatch together, with independent business validation and actual authorization for any live operations. Add provider contract tests and task-specific behavioral evaluations. The current tool schema validator is specific to the supplied tool; adding arbitrary schemas requires extending validation.

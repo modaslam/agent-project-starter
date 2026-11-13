@@ -1,0 +1,68 @@
+"""Validated configuration: defaults < JSON file < AGENT_* environment < CLI."""
+import json
+import math
+import os
+from pathlib import Path
+
+DEFAULTS = dict(provider='demo', model=None, service='payment-api', skill=None,
+    instructions_file='runtime/agent.md', max_output_tokens=2048, request_timeout=30.0,
+    store='none', database='.agent-state/state.sqlite3', project=None, user=None,
+    agent=None, session=None, ttl_seconds=86400, max_rounds=3, max_calls=8,
+    deadline=90.0, max_context_bytes=262144, enable_memory=False,
+    recover_read_only=False, resume=False, action='run', fact_id=None,
+    fact=None, source=None, memory_ids=[])
+INTS = {'ttl_seconds','max_rounds','max_calls','max_context_bytes','max_output_tokens'}
+BOOLS = {'enable_memory','recover_read_only','resume'}
+
+
+def settings(path=None, overrides=None, environ=None):
+    result = dict(DEFAULTS)
+    if path:
+        value = json.loads(Path(path).read_text(encoding='utf-8'))
+        if not isinstance(value, dict) or set(value)-set(DEFAULTS):
+            raise ValueError('Unknown configuration fields or non-object config')
+        result.update(value)
+    env = os.environ if environ is None else environ
+    for key in DEFAULTS:
+        name = 'AGENT_'+key.upper()
+        if name not in env:
+            continue
+        value = env[name]
+        if key in BOOLS:
+            if value.lower() not in ('true','false'):
+                raise ValueError(f'{name} must be true or false')
+            value = value.lower() == 'true'
+        elif key in INTS:
+            value = int(value)
+        elif key in ('deadline','request_timeout'):
+            value = float(value)
+        elif key == 'memory_ids':
+            value = json.loads(value)
+        result[key] = value
+    for key,value in (overrides or {}).items():
+        if key not in DEFAULTS:
+            raise ValueError('Unknown CLI configuration field')
+        result[key] = value
+    for key in INTS:
+        minimum = 0 if key in ('max_rounds','max_calls') else 1
+        if type(result[key]) is not int or result[key] < minimum:
+            raise ValueError(f'Invalid {key}')
+    if type(result['deadline']) not in (int,float) or not math.isfinite(result['deadline']) or result['deadline'] <= 0:
+        raise ValueError('Invalid deadline')
+    if type(result['request_timeout']) not in (int,float) or not math.isfinite(result['request_timeout']) or result['request_timeout'] <= 0:
+        raise ValueError('Invalid request_timeout')
+    for key in BOOLS:
+        if type(result[key]) is not bool:
+            raise ValueError(f'{key} must be boolean')
+    for key in set(DEFAULTS)-INTS-BOOLS-{'deadline','request_timeout','memory_ids'}:
+        if result[key] is not None and (not isinstance(result[key],str) or not result[key].strip()):
+            raise ValueError(f'Invalid {key}')
+    if not isinstance(result['memory_ids'],list) or not all(isinstance(v,str) and v.strip() for v in result['memory_ids']):
+        raise ValueError('memory_ids must be a list of strings')
+    if result['provider'] not in ('demo','openai','claude') or result['store'] not in ('none','memory','sqlite'):
+        raise ValueError('Unknown provider or storage backend')
+    if result['action'] not in ('run','inspect','delete','purge','remember','forget','memories'):
+        raise ValueError('Unknown action')
+    if result['store'] == 'none' and (result['resume'] or result['action'] != 'run' or result['memory_ids']):
+        raise ValueError('This operation requires a storage backend')
+    return result

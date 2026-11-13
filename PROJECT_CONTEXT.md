@@ -20,7 +20,7 @@ This repository is a template for AI-assisted projects whose contributors may us
 
 A **model** is the inference engine, such as GPT or Claude. A **harness** is the application that supplies context and executes tools, such as Codex, Claude Code, or a custom API application. Choosing a model does not establish repository discovery, tool access, or identical behavior across harnesses.
 
-The starter implements repository maintenance, validation, and a minimal executable Python agent with OpenAI Responses, Claude Messages, and offline demo providers. It does not implement a production service, live business-service client, durable state, or deployment. A stack-specific application can be added without changing these conceptual boundaries.
+The starter implements repository maintenance, validation, and a minimal executable Python agent with OpenAI Responses, Claude Messages, and offline demo providers. It does not implement a production service, live business-service client, hosted authentication, distributed execution, or deployment. A stack-specific application can be added without changing these conceptual boundaries.
 
 ## Core architecture
 
@@ -88,6 +88,12 @@ All paths are relative to the repository root. The generated Claude copies are c
 | [runtime/providers.py](runtime/providers.py) | OpenAI, Claude, and deterministic demo adapters. |
 | [runtime/agent.md](runtime/agent.md) | Application instructions separate from developer rules. |
 | [tests/test_runtime.py](tests/test_runtime.py) | Offline loop and provider wire-contract tests. |
+| [runtime/config.py](runtime/config.py) | Validated JSON/environment/CLI settings. |
+| [runtime/config.example.json](runtime/config.example.json) | Example configuration; persistence and memory disabled. |
+| [runtime/storage.py](runtime/storage.py) | Replaceable record-store contract, in-memory and SQLite adapters. |
+| [runtime/sessions.py](runtime/sessions.py) | Scoped session snapshots, leases, and continuation checks. |
+| [runtime/STATE.md](runtime/STATE.md) | Session, checkpoint, memory, retention, and recovery guide. |
+| [tests/test_state.py](tests/test_state.py) | Storage contract, recovery, configuration, and CLI regressions. |
 
 Future project-specific reports can live in `evals/reports/` and redacted evidence in `evals/evidence/`; these directories are not populated yet. `work/local/` is ignored private scratch. Do not assume these locations contain completed work.
 
@@ -143,7 +149,7 @@ As of this guide's update:
 
 | Surface | State |
 | --- | --- |
-| Offline tests | 61 passed on Linux / Python 3.12.14; hash-locked installation verified in a fresh environment |
+| Offline tests | 103 passed on Linux / Python 3.12.14; hash-locked installation verified in a fresh environment |
 | Extracted archive | Successfully checked after packaging the preceding readiness changes; rechecked when this guide is packaged |
 | Remote CI | 12 jobs configured: Linux/macOS/Windows × Python 3.11/3.12/3.13/3.14; execution pending upload |
 | Codex native test | CLI 0.167.0-alpha.4 available; initialization failed due to read-only harness state location, before discovery |
@@ -179,4 +185,10 @@ When the new conversation needs implementation details, share the current reposi
 
 ## Execute an individual agent
 
-Use the virtual-environment interpreter with `-m runtime --provider demo` for the offline demonstration. For API runs select `--provider openai` or `--provider claude`, configure the corresponding API key and AGENT_MODEL environment variable, and supply a prompt. See runtime/README.md for exact platform commands, explicit skill loading, limitations, and extension points. Live API validation remains pending; 61 offline tests include mocked provider contracts.
+Use the virtual-environment interpreter with `-m runtime --provider demo` for the offline demonstration. For API runs select `--provider openai` or `--provider claude`, configure the corresponding API key and AGENT_MODEL environment variable, and supply a prompt. See runtime/README.md for exact platform commands, explicit skill loading, limitations, and extension points. Live API validation remains pending; 103 offline tests include mocked provider contracts.
+
+## Configurable persistence and explicit facts
+
+The default backend is none. Optional memory and SQLite stores share a record-store contract. Sessions are keyed by caller-supplied project/user/agent/session scope, with TTL, opaque revision checks, and bounded run leases. These identifiers are namespaces, not authentication. Same-provider transcripts and pending tool checkpoints can be retained when enabled; credentials are excluded from snapshots. Resume retains per-turn budgets and configuration binding. Uncertain tool execution stops unless explicitly permitting the built-in read-only tool. There is no exactly-once external write guarantee.
+
+Cross-session facts are caller-written and retrieved only by explicit ID. They have sources, expiry, inspection, and deletion. Neither memory nor persistence is enabled merely by copying the template. See runtime/STATE.md and runtime/config.example.json for precedence and all options. SQLite is plaintext, new database files request restrictive POSIX permissions, and the default state directory is gitignored. Deletion/expiry is logical and does not securely erase backups or SQLite remnants. Live multi-tenant serving, encryption, summarization, automatic retrieval, and cross-provider migration remain application work.

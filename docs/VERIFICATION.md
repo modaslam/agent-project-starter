@@ -24,3 +24,9 @@ Windows filename and case-collision regression fixtures are skipped on filesyste
 ## Individual-agent runtime update
 
 Added OpenAI Responses and Claude Messages HTTPS adapters, an explicit application prompt/optional skill loader, a bounded tool loop, and a scripted offline demo. 13 new tests exercise offline behavior and mocked provider wire contracts. Total: 61 tests pass on local Python 3.12.14. Live API calls were not run; provider account/model acceptance and production deployment remain pending.
+
+## Configurable state update
+
+Added validated JSON/environment/CLI settings; opt-in in-memory/SQLite stores, scope isolation, revision checks, TTL, leases, session continuation/checkpoints, explicit source-bearing memory facts, and inspection/deletion. Local tests exercise interrupted recovery, completed-tool replay prevention, SQLite reopen/concurrent ownership, and fact CLI lifecycle. Live provider state continuation and updated cross-platform CI remain pending.
+
+State-update local validation: 103 tests pass, including separate-process SQLite session continuation and fact-management CLI operations. The macOS symlink-ancestor correction and its three regressions are included in the changes package as prerequisites. Updated remote OS jobs and live provider session continuation remain unverified.

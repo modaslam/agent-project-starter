@@ -47,15 +47,16 @@ def post(url, headers, body, timeout):
 
 
 class OpenAIProvider:
-    def __init__(self, key, model, instructions, prompt, tools, transport=post):
+    def __init__(self, key, model, instructions, prompt, tools, transport=post, max_output_tokens=2048):
         self.key, self.model, self.instructions = key, model, instructions
         self.history = [{'role': 'user', 'content': prompt}]
         self.tools = [{'type': 'function', 'name': t['name'], 'description': t['description'], 'parameters': t['schema'], 'strict': True} for t in tools]
         self.transport = transport
+        self.max_output_tokens = max_output_tokens
 
     def next(self, results, timeout):
         self.history.extend({'type': 'function_call_output', 'call_id': ident, 'output': json.dumps(output)} for ident, output in results)
-        response = self.transport('https://api.openai.com/v1/responses', {'Authorization': f'Bearer {self.key}'}, {'model': self.model, 'instructions': self.instructions, 'input': self.history, 'tools': self.tools, 'store': False, 'include': ['reasoning.encrypted_content'], 'max_output_tokens': 2048}, timeout)
+        response = self.transport('https://api.openai.com/v1/responses', {'Authorization': f'Bearer {self.key}'}, {'model': self.model, 'instructions': self.instructions, 'input': self.history, 'tools': self.tools, 'store': False, 'include': ['reasoning.encrypted_content'], 'max_output_tokens': self.max_output_tokens}, timeout)
         output = response.get('output', [])
         if not isinstance(output, list):
             raise ProviderError('Invalid OpenAI output')
@@ -74,16 +75,17 @@ class OpenAIProvider:
 
 
 class ClaudeProvider:
-    def __init__(self, key, model, instructions, prompt, tools, transport=post):
+    def __init__(self, key, model, instructions, prompt, tools, transport=post, max_output_tokens=2048):
         self.key, self.model, self.instructions = key, model, instructions
         self.history = [{'role': 'user', 'content': prompt}]
         self.tools = [{'name': t['name'], 'description': t['description'], 'input_schema': t['schema']} for t in tools]
         self.transport = transport
+        self.max_output_tokens = max_output_tokens
 
     def next(self, results, timeout):
         if results:
             self.history.append({'role': 'user', 'content': [{'type': 'tool_result', 'tool_use_id': ident, 'content': json.dumps(output), 'is_error': not output['ok']} for ident, output in results]})
-        response = self.transport('https://api.anthropic.com/v1/messages', {'x-api-key': self.key, 'anthropic-version': '2023-06-01'}, {'model': self.model, 'system': self.instructions, 'messages': self.history, 'tools': self.tools, 'max_tokens': 2048}, timeout)
+        response = self.transport('https://api.anthropic.com/v1/messages', {'x-api-key': self.key, 'anthropic-version': '2023-06-01'}, {'model': self.model, 'system': self.instructions, 'messages': self.history, 'tools': self.tools, 'max_tokens': self.max_output_tokens}, timeout)
         content = response.get('content', [])
         if not isinstance(content, list):
             raise ProviderError('Invalid Claude content')
@@ -97,8 +99,9 @@ class DemoProvider:
     """Deterministic protocol demo; does not simulate model intelligence."""
     def __init__(self, service):
         self.service = service
+        self.history = []
 
     def next(self, results, timeout):
         if not results:
-            return Turn(calls=[Call('demo-1', 'get_service_status', {'service_name': self.service})])
+            return Turn(calls=[Call(f'demo-{len(self.history)+1}', 'get_service_status', {'service_name': self.service})])
         return Turn(text='Offline scripted demo: ' + json.dumps(results[0][1]))

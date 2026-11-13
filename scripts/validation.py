@@ -84,39 +84,29 @@ def markdown_prose(text: str) -> str:
 
 
 def contained(root: Path, path: Path) -> Path:
+    # Preserve the lexical root boundary. On macOS /var resolves to /private/var;
+    # resolving root before walking lexical parents made us inspect /var itself.
     lexical_root = root.absolute()
     path = path.absolute()
-
     try:
         path.relative_to(lexical_root)
     except ValueError as exc:
-        raise ValidationError(
-            f'Local reference is outside repository: {path}'
-        ) from exc
-
+        raise ValidationError(f'Local reference is outside repository: {path}') from exc
     resolved = path.resolve()
-
     if not resolved.is_relative_to(lexical_root.resolve()):
-        raise ValidationError(
-            f'Local reference leaves repository: {path}'
-        )
-
+        raise ValidationError(f'Local reference leaves repository: {path}')
     for parent in [path, *path.parents]:
         if parent == lexical_root:
             break
-
         if parent.is_symlink():
-            raise ValidationError(
-                f'Symlink reference unsupported: {path}'
-            )
-
+            raise ValidationError(f'Symlink reference unsupported: {path}')
     return resolved
 
 
 def check_links(root: Path) -> None:
     # Prune before traversal: application dependencies and ignored private notes
     # are not repository documentation and may contain unrelated/binary content.
-    ignored = {'.git', '.venv', 'venv', '__pycache__', 'node_modules', 'dist', 'build', 'artifacts', '.next', '.pytest_cache'}
+    ignored = {'.git', '.venv', 'venv', '__pycache__', 'node_modules', 'dist', 'build', 'artifacts', '.next', '.pytest_cache', '.agent-state'}
     paths = []
     for current, directories, files in os.walk(root, followlinks=False):
         current = Path(current)

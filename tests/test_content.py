@@ -8,7 +8,7 @@ import tempfile
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]/'scripts'))
-from validation import ValidationError, check_knowledge, check_links, parse_skill, validate_report
+from validation import ValidationError, check_knowledge, check_links, contained, parse_skill, validate_report
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -98,6 +98,34 @@ class ContentTests(unittest.TestCase):
     def test_markdown_named_directory_is_not_read_as_knowledge(self):
         (self.root/'knowledge/directory.md').mkdir(parents=True)
         check_knowledge(self.root)
+
+
+    def test_symlink_above_project_root_is_allowed(self):
+        actual = self.root/'actual'
+        (actual/'project').mkdir(parents=True)
+        alias = self.root/'alias'
+        try:
+            alias.symlink_to(actual, target_is_directory=True)
+        except OSError:
+            self.skipTest('Symlinks unavailable')
+        project = alias/'project'
+        (project/'doc.md').write_text('# Example', encoding='utf-8')
+        self.assertEqual(contained(project, project/'doc.md'), (actual/'project/doc.md').resolve())
+        check_links(project)
+
+    def test_symlink_inside_project_remains_rejected(self):
+        target = self.put('actual.md', '# Actual')
+        link = self.root/'alias.md'
+        try:
+            link.symlink_to(target)
+        except OSError:
+            self.skipTest('Symlinks unavailable')
+        with self.assertRaises(ValidationError): contained(self.root, link)
+
+    def test_relative_parent_link_within_project_is_allowed(self):
+        target = self.put('actual.md', '# Actual')
+        (self.root/'docs').mkdir()
+        self.assertEqual(contained(self.root, self.root/'docs/../actual.md'), target.resolve())
 
 
 

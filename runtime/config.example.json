@@ -1,0 +1,19 @@
+{
+  "provider": "demo",
+  "store": "none",
+  "database": ".agent-state/state.sqlite3",
+  "project": "your-project",
+  "user": "local-user",
+  "agent": "your-agent",
+  "session": "example-session",
+  "ttl_seconds": 86400,
+  "max_rounds": 3,
+  "max_calls": 8,
+  "deadline": 90,
+  "max_context_bytes": 262144,
+  "enable_memory": false,
+  "recover_read_only": false,
+  "instructions_file": "runtime/agent.md",
+  "max_output_tokens": 2048,
+  "request_timeout": 30
+}

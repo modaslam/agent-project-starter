@@ -15,6 +15,10 @@ This template supplies project context and maintenance tooling. Add your applica
 
 To publish this starter itself on GitHub, follow the [publication checklist](docs/GITHUB.md). Creating a repository from the template gives each project an independent history. Later changes to the starter do not automatically update existing projects.
 
+## Configure agent state and memory
+
+The runtime defaults to no persistence. Select process-local memory or SQLite sessions through JSON, environment variables, or CLI flags. Optional facts require explicit saving and retrieval; there is no automatic transcript memorization. See [state and memory configuration](runtime/STATE.md). All scope IDs, paths, retention, and limits are project configuration.
+
 ## Work on a task
 
 1. Create a branch and define the task's acceptance criteria.
