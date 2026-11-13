@@ -93,3 +93,7 @@ Persistence includes transcripts and tool outputs but excludes credential-bearin
 Project/user/agent names are caller-supplied namespaces, not authenticated identities. An application must derive them from trusted authentication and enforce authorization on all state/memory operations before exposing the runtime to users. Anyone who can access the SQLite file can read its contents. Do not share one local database across mutually untrusted users.
 
 The context limit prevents another oversized request; it is not token-aware and excludes instructions/tool-schema overhead. It does not summarize or trim history. Start a new session when the limit is reached. Deadlines are best-effort controls, not hard cancellation. Monetary budgets, encryption, automatic redaction, external write idempotency, hosted authentication, and durable distributed execution remain application responsibilities.
+
+## Independent observability configuration
+
+Logging/metrics sinks are optional and do not change session bindings. See [OBSERVABILITY.md](OBSERVABILITY.md) for their additional configuration fields. They do not log raw scope IDs or stored transcripts.

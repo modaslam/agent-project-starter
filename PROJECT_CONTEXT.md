@@ -94,6 +94,9 @@ All paths are relative to the repository root. The generated Claude copies are c
 | [runtime/sessions.py](runtime/sessions.py) | Scoped session snapshots, leases, and continuation checks. |
 | [runtime/STATE.md](runtime/STATE.md) | Session, checkpoint, memory, retention, and recovery guide. |
 | [tests/test_state.py](tests/test_state.py) | Storage contract, recovery, configuration, and CLI regressions. |
+| [runtime/telemetry.py](runtime/telemetry.py) | Payload-free Observer, rotating logs, and latest-run metrics export. |
+| [runtime/OBSERVABILITY.md](runtime/OBSERVABILITY.md) | Logging/monitoring configuration and operational limits. |
+| [tests/test_telemetry.py](tests/test_telemetry.py) | Privacy, sinks, metrics, and stdout-separation tests. |
 
 Future project-specific reports can live in `evals/reports/` and redacted evidence in `evals/evidence/`; these directories are not populated yet. `work/local/` is ignored private scratch. Do not assume these locations contain completed work.
 
@@ -149,7 +152,7 @@ As of this guide's update:
 
 | Surface | State |
 | --- | --- |
-| Offline tests | 103 passed on Linux / Python 3.12.14; hash-locked installation verified in a fresh environment |
+| Offline tests | 113 passed on Linux / Python 3.12.14; hash-locked installation verified in a fresh environment |
 | Extracted archive | Successfully checked after packaging the preceding readiness changes; rechecked when this guide is packaged |
 | Remote CI | 12 jobs configured: Linux/macOS/Windows × Python 3.11/3.12/3.13/3.14; execution pending upload |
 | Codex native test | CLI 0.167.0-alpha.4 available; initialization failed due to read-only harness state location, before discovery |
@@ -185,10 +188,14 @@ When the new conversation needs implementation details, share the current reposi
 
 ## Execute an individual agent
 
-Use the virtual-environment interpreter with `-m runtime --provider demo` for the offline demonstration. For API runs select `--provider openai` or `--provider claude`, configure the corresponding API key and AGENT_MODEL environment variable, and supply a prompt. See runtime/README.md for exact platform commands, explicit skill loading, limitations, and extension points. Live API validation remains pending; 103 offline tests include mocked provider contracts.
+Use the virtual-environment interpreter with `-m runtime --provider demo` for the offline demonstration. For API runs select `--provider openai` or `--provider claude`, configure the corresponding API key and AGENT_MODEL environment variable, and supply a prompt. See runtime/README.md for exact platform commands, explicit skill loading, limitations, and extension points. Live API validation remains pending; 113 offline tests include mocked provider contracts.
 
 ## Configurable persistence and explicit facts
 
 The default backend is none. Optional memory and SQLite stores share a record-store contract. Sessions are keyed by caller-supplied project/user/agent/session scope, with TTL, opaque revision checks, and bounded run leases. These identifiers are namespaces, not authentication. Same-provider transcripts and pending tool checkpoints can be retained when enabled; credentials are excluded from snapshots. Resume retains per-turn budgets and configuration binding. Uncertain tool execution stops unless explicitly permitting the built-in read-only tool. There is no exactly-once external write guarantee.
 
 Cross-session facts are caller-written and retrieved only by explicit ID. They have sources, expiry, inspection, and deletion. Neither memory nor persistence is enabled merely by copying the template. See runtime/STATE.md and runtime/config.example.json for precedence and all options. SQLite is plaintext, new database files request restrictive POSIX permissions, and the default state directory is gitignored. Deletion/expiry is logical and does not securely erase backups or SQLite remnants. Live multi-tenant serving, encryption, summarization, automatic retrieval, and cross-provider migration remain application work.
+
+## Optional observability
+
+Logging and monitoring sinks are configured independently from persistence. Default: none. Console uses stderr; JSONL files rotate by configured size/count. An allowlist excludes prompts, tool payloads, credentials, and raw scope IDs. Metrics are atomically written latest-invocation gauges in Prometheus text format, not cross-run cumulative counters. No collector/dashboard/alert server is installed. Sinks fail open with a generic warning; see runtime/OBSERVABILITY.md.

@@ -23,7 +23,7 @@ def identifier(value):
 
 def run_session(provider, store, key, binding, ttl=86400, resume=False,
                 max_rounds=3, max_calls=8, deadline_seconds=90,
-                max_context_bytes=262144, recover_read_only=False, request_timeout=30, execute=dispatch):
+                max_context_bytes=262144, recover_read_only=False, request_timeout=30, execute=dispatch, observer=None):
     if ttl <= deadline_seconds+60:
         raise StateError('Session retention must exceed deadline plus 60 seconds')
     metadata = copy.deepcopy({k:v for k,v in binding.items() if k != 'prompt'})
@@ -63,6 +63,6 @@ def run_session(provider, store, key, binding, ttl=86400, resume=False,
 
         return run(provider, max_rounds, max_calls, deadline_seconds,
                    state=state, checkpoint=checkpoint, execute=execute, max_context_bytes=max_context_bytes,
-                   recover_read_only=recover_read_only, request_timeout=request_timeout)
+                   recover_read_only=recover_read_only, request_timeout=request_timeout, observer=observer)
     finally:
         store.release(key, token)

@@ -30,3 +30,7 @@ Added OpenAI Responses and Claude Messages HTTPS adapters, an explicit applicati
 Added validated JSON/environment/CLI settings; opt-in in-memory/SQLite stores, scope isolation, revision checks, TTL, leases, session continuation/checkpoints, explicit source-bearing memory facts, and inspection/deletion. Local tests exercise interrupted recovery, completed-tool replay prevention, SQLite reopen/concurrent ownership, and fact CLI lifecycle. Live provider state continuation and updated cross-platform CI remain pending.
 
 State-update local validation: 103 tests pass, including separate-process SQLite session continuation and fact-management CLI operations. The macOS symlink-ancestor correction and its three regressions are included in the changes package as prerequisites. Updated remote OS jobs and live provider session continuation remain unverified.
+
+## Optional observability update
+
+113 local tests pass after adding opt-in standard-library console/rotating JSONL logs and Prometheus-format latest-run gauges. Tests cover field filtering, rotation, failure handling, and parseable CLI stdout. External monitoring/collector integration, live API usage accounting, and updated remote platform jobs remain pending.

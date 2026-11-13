@@ -6,6 +6,7 @@ from pathlib import Path
 import time
 
 from .providers import ProviderError
+from .telemetry import token_counts
 
 ROOT = Path(__file__).resolve().parents[1]
 TOOLS = [{'name': 'get_service_status', 'description': 'Read synthetic offline diagnostic evidence for a named service; never returns live status.', 'schema': {'type': 'object', 'properties': {'service_name': {'type': 'string'}}, 'required': ['service_name'], 'additionalProperties': False}}]
@@ -42,7 +43,7 @@ def instructions(skill=None, source="runtime/agent.md"):
 
 
 def run(provider, max_rounds=3, max_calls=8, deadline_seconds=90, execute=dispatch,
-        state=None, checkpoint=None, max_context_bytes=262144, recover_read_only=False, request_timeout=30):
+        state=None, checkpoint=None, max_context_bytes=262144, recover_read_only=False, request_timeout=30, observer=None):
     if type(max_rounds) is not int or max_rounds < 0 or type(max_calls) is not int or max_calls < 0 or not math.isfinite(deadline_seconds) or deadline_seconds <= 0:
         raise ValueError('Invalid runtime limits')
     deadline = time.monotonic() + deadline_seconds
@@ -52,6 +53,13 @@ def run(provider, max_rounds=3, max_calls=8, deadline_seconds=90, execute=dispat
     }
     started = time.monotonic()
     elapsed_before = state.get('elapsed', 0)
+
+    def observe(event, **fields):
+        if observer:
+            try: observer.emit(event, **fields)
+            except Exception: pass
+
+    observe('run_started')
 
     def save():
         state['elapsed'] = elapsed_before + time.monotonic() - started
@@ -66,9 +74,11 @@ def run(provider, max_rounds=3, max_calls=8, deadline_seconds=90, execute=dispat
         if status == 'COMPLETED':
             state['phase'] = 'done'
         save()
+        observe('run_finished',status=status,duration_seconds=time.monotonic()-started)
         return result
 
     if state['phase'] == 'done':
+        observe('run_finished',status=state['outcome']['status'],duration_seconds=0)
         return state['outcome']
     while True:
         remaining = min(deadline-time.monotonic(), deadline_seconds-elapsed_before-(time.monotonic()-started))
@@ -83,10 +93,14 @@ def run(provider, max_rounds=3, max_calls=8, deadline_seconds=90, execute=dispat
                     return finish('DEADLINE_EXCEEDED')
                 state['phase'] = 'tool_running'
                 save()  # Durable intent before external effect.
+                tool_started = time.monotonic()
+                observe('tool_started')
                 try:
                     output = execute(call['name'], call['arguments'])
                 except (OSError, ValueError, KeyError):
+                    observe('tool_failed',status='ERROR',duration_seconds=time.monotonic()-tool_started)
                     return finish('TOOL_ERROR')
+                observe('tool_finished' if isinstance(output,dict) and output.get('ok') else 'tool_failed',status='OK' if isinstance(output,dict) and output.get('ok') else 'ERROR',duration_seconds=time.monotonic()-tool_started)
                 state['calls'] += 1
                 state['results'].append((call['id'], output))
                 state['index'] += 1
@@ -103,12 +117,16 @@ def run(provider, max_rounds=3, max_calls=8, deadline_seconds=90, execute=dispat
         before_history = copy.deepcopy(getattr(provider, 'history', None))
         state['phase'] = 'model_pending'
         save()  # Provider snapshot is before next() mutates its history.
+        model_started = time.monotonic()
+        observe('model_started')
         try:
             turn = provider.next(state['results'], min(request_timeout, remaining))
         except (ProviderError, KeyError, TypeError, AttributeError):
+            observe('model_failed',status='ERROR',duration_seconds=time.monotonic()-model_started)
             if before_history is not None:
                 provider.history = before_history
             return finish('PROVIDER_ERROR')
+        observe('model_finished',duration_seconds=time.monotonic()-model_started,**token_counts(turn.usage))
         state['results'] = []
         state['usage'].append(turn.usage)
         if time.monotonic() >= deadline or elapsed_before+time.monotonic()-started >= deadline_seconds:

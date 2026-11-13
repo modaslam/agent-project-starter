@@ -6,6 +6,10 @@ This folder now includes a minimal executable Python application layer. It suppo
 
 See [STATE.md](STATE.md) for JSON/environment/CLI configuration, opt-in SQLite sessions, checkpoints, expiry/deletion, and explicit facts. The [example configuration](config.example.json) keeps storage and memory disabled. All provider/model, scope, storage-path, retention, context, and budget choices remain configurable.
 
+## Optional observability
+
+See [OBSERVABILITY.md](OBSERVABILITY.md) for configurable payload-free console/rotating JSONL logging and local Prometheus-format metrics snapshots. Sinks are disabled by default, free of service dependencies, and replaceable through an Observer interface.
+
 ## Run the agent
 
 Run commands from the repository root. No provider SDK or extra runtime dependency is required: the adapters use Python's HTTPS/JSON standard library. Existing PyYAML remains development tooling.

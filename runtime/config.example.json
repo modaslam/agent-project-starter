@@ -15,5 +15,12 @@
   "recover_read_only": false,
   "instructions_file": "runtime/agent.md",
   "max_output_tokens": 2048,
-  "request_timeout": 30
+  "request_timeout": 30,
+  "log_backend": "none",
+  "log_level": "INFO",
+  "log_file": ".agent-state/logs/agent.jsonl",
+  "log_max_bytes": 1048576,
+  "log_backup_count": 3,
+  "metrics_backend": "none",
+  "metrics_file": ".agent-state/metrics/agent.prom"
 }

@@ -19,6 +19,10 @@ To publish this starter itself on GitHub, follow the [publication checklist](doc
 
 The runtime defaults to no persistence. Select process-local memory or SQLite sessions through JSON, environment variables, or CLI flags. Optional facts require explicit saving and retrieval; there is no automatic transcript memorization. See [state and memory configuration](runtime/STATE.md). All scope IDs, paths, retention, and limits are project configuration.
 
+## Optional logging and metrics
+
+Opt into console/rotating JSONL logs and latest-run Prometheus-format metrics using the existing config/environment/CLI system. No paid service or extra dependency is required. See [observability configuration](runtime/OBSERVABILITY.md) for privacy, collection, and limitations.
+
 ## Work on a task
 
 1. Create a branch and define the task's acceptance criteria.

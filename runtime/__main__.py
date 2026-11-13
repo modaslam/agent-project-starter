@@ -7,6 +7,7 @@ import sqlite3
 
 from .agent import TOOLS, instructions, run
 from .config import settings
+from .telemetry import Telemetry
 from .providers import ClaudeProvider, DemoProvider, OpenAIProvider
 from .sessions import identifier, namespace, run_session
 from .storage import MemoryStore, SQLiteStore, StateError
@@ -16,9 +17,9 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('prompt', nargs='?')
     parser.add_argument('--config', help='JSON configuration; never put credentials here')
-    for key in ('provider','model','service','skill','store','database','project','user','agent','session','action','fact_id','fact','source','instructions_file'):
+    for key in ('provider','model','service','skill','store','database','project','user','agent','session','action','fact_id','fact','source','instructions_file','log_backend','log_level','log_file','metrics_backend','metrics_file'):
         parser.add_argument('--'+key.replace('_','-'), default=argparse.SUPPRESS)
-    for key in ('max_rounds','max_calls','ttl_seconds','max_context_bytes','max_output_tokens'):
+    for key in ('max_rounds','max_calls','ttl_seconds','max_context_bytes','max_output_tokens','log_max_bytes','log_backup_count'):
         parser.add_argument('--'+key.replace('_','-'), type=int, default=argparse.SUPPRESS)
     parser.add_argument('--request-timeout', type=float, default=argparse.SUPPRESS)
     parser.add_argument('--deadline', type=float, default=argparse.SUPPRESS)
@@ -28,6 +29,7 @@ def main():
     args = vars(parser.parse_args())
     prompt, path = args.pop('prompt'), args.pop('config')
     store = None
+    observer = None
     try:
         c = settings(path, args)
         if c['resume'] and prompt is not None:
@@ -91,17 +93,19 @@ def main():
             if not secret or not c['model']:
                 raise StateError(f'Set {variable} and AGENT_MODEL or --model')
             provider = (OpenAIProvider if c['provider']=='openai' else ClaudeProvider)(secret,c['model'],context,prompt,TOOLS,max_output_tokens=c['max_output_tokens'])
+        observer = Telemetry(c)
         limits = dict(max_rounds=c['max_rounds'],max_calls=c['max_calls'],deadline_seconds=c['deadline'],max_context_bytes=c['max_context_bytes'],recover_read_only=c['recover_read_only'],request_timeout=c['request_timeout'])
         if store:
             binding = {'provider':c['provider'],'model':c['model'],'instructions_sha256':hashlib.sha256(context.encode()).hexdigest(),'tools':TOOLS,'max_output_tokens':c['max_output_tokens'],'service':c['service'],'limits':limits,'memory':remembered,'prompt':prompt}
-            result = run_session(provider,store,key,binding,ttl=c['ttl_seconds'],resume=c['resume'],**limits)
+            result = run_session(provider,store,key,binding,ttl=c['ttl_seconds'],resume=c['resume'],observer=observer,**limits)
         else:
-            result = run(provider,**limits)
+            result = run(provider,observer=observer,**limits)
     except (OSError,ValueError,sqlite3.Error) as exc:
         # Do not echo user-supplied payloads or SQLite paths in generic failures.
         parser.error(str(exc) if isinstance(exc,StateError) else 'Invalid configuration, context, or storage operation')
     finally:
         if store: store.close()
+        if observer: observer.close()
     print(json.dumps(result,indent=2))
     return 0 if result['status']=='COMPLETED' else 1
 
