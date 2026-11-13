@@ -1,0 +1,74 @@
+# Agent Project Starter
+
+Start independent projects with shared AI instructions, reusable skills, reviewed knowledge, and task handoffs. Contributors can choose Codex, Claude Code, or another harness with a configured adapter.
+
+This template supplies project context and maintenance tooling. Add your application's source code, tools, dependencies, and tests for the work you want to build. A deployed API agent requires its own runtime implementation.
+
+## Create your project
+
+1. On the starter's GitHub page, select **Use this template → Create a new repository**. Give the new project its own name.
+2. Clone the new repository and open its root folder in your editor. If you downloaded a ZIP, extract it and follow the Git instructions in [setup](docs/SETUP.md).
+3. Follow [developer setup](docs/SETUP.md) to create a Python virtual environment, install the hash-locked tooling, and run the initial checks. Commands are provided for macOS, Linux, and Windows.
+4. Fill in [knowledge/project.md](knowledge/project.md): your goal, stack, code locations, commands, owners, environments, and access boundaries. Keep unknown or unconfigured items explicit.
+5. Start your chosen harness at the repository root. Ask it to inspect the current instructions and skills, then describe the project you want to build. Verify discovery using [native testing](docs/NATIVE_TESTING.md).
+6. Add application code and tests using your chosen language/framework. Keep project instructions, knowledge, and the [context guide](PROJECT_CONTEXT.md) aligned with the actual implementation.
+
+To publish this starter itself on GitHub, follow the [publication checklist](docs/GITHUB.md). Creating a repository from the template gives each project an independent history. Later changes to the starter do not automatically update existing projects.
+
+## Work on a task
+
+1. Create a branch and define the task's acceptance criteria.
+2. Share the relevant project context with your harness and implement the change. Add or update a skill when a procedure becomes reusable.
+3. Record verified facts in `knowledge/`, accepted design choices in `docs/decisions/`, and task progress in a filled-in copy of [work/handoff-template.md](work/handoff-template.md).
+4. If skills changed, synchronize the generated Claude copies. Run the starter checks and your application's own checks. Exact commands are in [setup](docs/SETUP.md#daily-development).
+5. Review the diff for unintended changes and sensitive data, commit, and push. Check the GitHub Actions results before merging.
+
+Edit canonical skills in `.agents/skills/`. The `.claude/skills/` files are generated copies; synchronization detects conflicting edits. See [contributing](CONTRIBUTING.md) for skill, adapter, dependency, and evaluation changes.
+
+The included `investigate-service` and `update-knowledge` skills are examples. To try the diagnostic example, ask: “Investigate payment-api using only the fictional fixtures in knowledge/examples/diagnostics.json. Do not contact a real service.” Adapt examples and their checks/evaluations together as your project evolves.
+
+## Which guide should I read?
+
+| Your goal | Guide |
+| --- | --- |
+| Set up or work on a project | [Developer setup and daily workflow](docs/SETUP.md) |
+| Change skills, tooling, or adapters | [Contributing](CONTRIBUTING.md) |
+| Understand the full structure | [Project context](PROJECT_CONTEXT.md) |
+| Check harness compatibility | [Compatibility](docs/COMPATIBILITY.md) and [native testing](docs/NATIVE_TESTING.md) |
+| Publish the starter on GitHub | [GitHub readiness](docs/GITHUB.md) |
+
+## Continue in another conversation
+
+Share [PROJECT_CONTEXT.md](PROJECT_CONTEXT.md) to explain the architecture, file map, commands, conventions, and verification snapshot. For ongoing work, also share a filled-in task handoff and the relevant current source files or repository. The guide supplies context; a new conversation still needs access to code it must inspect.
+
+## Development dependency
+
+Python 3.11–3.14 is the configured tooling range. [requirements-dev.txt](requirements-dev.txt) pins the sole development dependency, PyYAML, used to validate skill frontmatter. Its SHA-256 hashes allow pip to verify the selected distribution's bytes. Multiple platform/Python distributions are accepted; pip installs the one appropriate for the environment. No model SDK, model calls, or API keys are needed for offline checks.
+
+## Map
+
+| Path | Purpose | Loading |
+| --- | --- | --- |
+| `AGENTS.md` | Shared operating instructions and context map | Harness discovery; otherwise explicit load |
+| `CLAUDE.md` | Imports shared instructions | Claude Code |
+| `.agents/skills/*/SKILL.md` | Canonical reusable procedures | Codex discovery; others via adapters |
+| `.claude/skills/` | Generated portable copies | Claude Code discovery |
+| `knowledge/` | Reviewed facts, provenance, examples | Only when relevant |
+| `docs/decisions/` | Accepted architecture decisions | On relevant changes |
+| `work/` | Reviewable tasks and session handoffs | Explicitly selected task |
+| `evals/` | Behavioral cases and human-scored run records | During evaluation |
+| `runtime/` | Runtime contracts and release requirements | When building an API agent |
+| `scripts/` | Offline synchronization and checks | Explicit execution |
+| `tests/` | Maintenance-tool regression tests | `check` / CI |
+
+## Boundaries
+
+`SKILL.md` defines a procedure. It does not create a running agent, authorize tools, or make GPT/Claude APIs scan the repository. An API application must implement discovery/context loading, dispatch, authorization, state, and termination. See `runtime/README.md`.
+
+A model is GPT or Claude; a harness is Codex, Claude Code, or your application. You can change one without pretending that the other has identical features. See `docs/COMPATIBILITY.md` for tested versus documented support.
+
+## Verified here
+
+Offline synchronization, local Markdown link targets, skill YAML, knowledge provenance fields, report consistency/evidence paths, fixture validity, and maintenance regression tests. Native Codex/Claude behavior and model quality require the acceptance cases in `evals/README.md` on your installed harness versions. See [verification status](docs/VERIFICATION.md) for attempted versus completed checks.
+
+Official conventions and design reasoning: `docs/SOURCES.md`. Licensed under [MIT](LICENSE). See [contributing](CONTRIBUTING.md), [security reporting](SECURITY.md), and [GitHub readiness](docs/GITHUB.md).

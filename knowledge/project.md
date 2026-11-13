@@ -1,0 +1,38 @@
+# Project profile
+
+Status: template
+Owner: assign before adopting
+Source: this starter repository
+Last reviewed: 2026-11-13
+Review trigger: adoption, runtime or harness change
+
+## Purpose
+
+Provide portable repository context and workflows for an AI-assisted project. No business service, production environment, or API runtime is configured.
+
+## Tooling setup
+
+Python 3.11–3.14. Create a virtual environment and install `requirements-dev.txt` with `--require-hashes`; see [setup](../docs/SETUP.md). PyYAML is development tooling only.
+
+## Commands
+
+- Validate tooling/context: `.venv/bin/python scripts/project.py check`
+- Generate harness copies: `.venv/bin/python scripts/project.py sync`
+- Check adapter drift only: `.venv/bin/python scripts/project.py sync --check`
+- Windows: replace `.venv/bin/python` with `.\.venv\Scripts\python.exe`.
+
+## Application configuration to complete
+
+Purpose and success metric: unconfigured.
+Business/domain owner: unassigned.
+Application entry points: not implemented.
+Application dependency/install commands: not configured.
+Application build/test/typecheck commands: not configured.
+Supported runtime and model versions: not selected.
+Environments, API contracts, and allowed operations: none configured.
+Data classification, retention, and observability owner: unassigned.
+Release, rollback, on-call, and incident processes: not configured.
+
+## Fixture scope
+
+`knowledge/examples/diagnostics.json` is synthetic and may be read offline. It grants no access to a live service. Do not infer a root cause beyond its contents.

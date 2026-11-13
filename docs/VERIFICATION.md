@@ -1,0 +1,22 @@
+# Verification status
+
+Recorded: 2026-11-13. This file records observed execution separately from configured coverage.
+
+| Surface | Observed result |
+| --- | --- |
+| Local structural and regression checks | 48 tests passed on Linux / Python 3.12.14, including a fresh virtual environment with hash-locked PyYAML installation |
+| GitHub Actions matrix | Configured for three OS families × four Python versions; remote execution pending first push |
+| Codex executable | `codex-cli 0.167.0-alpha.4` available |
+| Codex native discovery attempt | Started with read-only sandbox and ephemeral mode; initialization failed because the harness state location is read-only in this hosted environment. Exit code 1 before discovery; no model response or behavioral pass recorded |
+| Claude Code executable | Not installed in this environment; native discovery and scenarios not run |
+| Full cross-harness behavioral suite | Not run; the report template retains `not-run` for every criterion |
+
+The Codex attempt used the current working copy with uncommitted readiness changes, not a claimed immutable tested release. No raw account-specific logs are included. A working CLI, compatible state directory, authorized provider connection, and the scenario suite in [native testing](NATIVE_TESTING.md) are required to replace these pending statuses with evidence.
+
+Configured CI and local tests do not establish model quality, live-service safety, or runtime production readiness.
+
+## Final package audit
+
+Reviewed source, README/developer setup, shared instructions and skill commands, context guide, CI configuration, dependency hashes, knowledge/evaluation contracts, Git ignore rules, and archive contents. Final corrections align commands with the virtual environment, prune generated dependencies/private notes from documentation checks, reject nonportable skill resource names and case collisions, reject duplicate evaluation criteria and boolean schema versions, and retain required entry-point documentation checks.
+
+Windows filename and case-collision regression fixtures are skipped on filesystems that cannot create them; symlink tests are skipped where the account cannot create symlinks. Configured cross-platform jobs still need GitHub execution. The audit does not change the recorded native harness limitations.

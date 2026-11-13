@@ -1,0 +1,16 @@
+__pycache__/
+*.py[cod]
+.venv/
+.env
+.env.*
+!.env.example
+artifacts/
+work/local/
+.claude/settings.local.json
+.DS_Store
+node_modules/
+dist/
+build/
+.next/
+venv/
+.pytest_cache/
