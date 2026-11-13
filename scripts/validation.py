@@ -84,15 +84,32 @@ def markdown_prose(text: str) -> str:
 
 
 def contained(root: Path, path: Path) -> Path:
-    root = root.resolve()
+    lexical_root = root.absolute()
+    path = path.absolute()
+
+    try:
+        path.relative_to(lexical_root)
+    except ValueError as exc:
+        raise ValidationError(
+            f'Local reference is outside repository: {path}'
+        ) from exc
+
     resolved = path.resolve()
-    if not resolved.is_relative_to(root):
-        raise ValidationError(f'Local reference leaves repository: {path}')
+
+    if not resolved.is_relative_to(lexical_root.resolve()):
+        raise ValidationError(
+            f'Local reference leaves repository: {path}'
+        )
+
     for parent in [path, *path.parents]:
-        if parent == root:
+        if parent == lexical_root:
             break
+
         if parent.is_symlink():
-            raise ValidationError(f'Symlink reference unsupported: {path}')
+            raise ValidationError(
+                f'Symlink reference unsupported: {path}'
+            )
+
     return resolved
 
 
