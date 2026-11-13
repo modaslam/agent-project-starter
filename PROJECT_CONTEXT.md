@@ -20,7 +20,7 @@ This repository is a template for AI-assisted projects whose contributors may us
 
 A **model** is the inference engine, such as GPT or Claude. A **harness** is the application that supplies context and executes tools, such as Codex, Claude Code, or a custom API application. Choosing a model does not establish repository discovery, tool access, or identical behavior across harnesses.
 
-The starter implements repository maintenance and validation. It does not implement a deployed API agent, provider SDK integration, business-service client, persistent runtime, or production deployment. A stack-specific application can be added without changing these conceptual boundaries.
+The starter implements repository maintenance, validation, and a minimal executable Python agent with OpenAI Responses, Claude Messages, and offline demo providers. It does not implement a production service, live business-service client, durable state, or deployment. A stack-specific application can be added without changing these conceptual boundaries.
 
 ## Core architecture
 
@@ -35,7 +35,7 @@ The starter implements repository maintenance and validation. It does not implem
 | Active work | work/ | Task goals, verified progress, blockers, and concrete next steps |
 | Evaluation | evals/ | Behavioral criteria, human scores, and evidence references |
 | Tooling | scripts/ and tests/ | Deterministic validation, adapter synchronization, dependency locking, and regression tests |
-| Runtime guidance | runtime/README.md | Requirements for an eventual deployed API agent |
+| Runtime and guidance | runtime/README.md | Minimal executable API agent and remaining production requirements |
 
 ## Complete checked-in file map
 
@@ -75,13 +75,19 @@ All paths are relative to the repository root. The generated Claude copies are c
 | [knowledge/maintenance.md](knowledge/maintenance.md) | Provenance, review, promotion, and retrieval rules. |
 | [knowledge/project.md](knowledge/project.md) | Project-specific goals, owners, commands, and boundaries to fill in. |
 | [requirements-dev.txt](requirements-dev.txt) | Hash-locked PyYAML tooling dependency. |
-| [runtime/README.md](runtime/README.md) | API-agent architecture and production requirements; implementation absent. |
+| [runtime/README.md](runtime/README.md) | Executable runtime setup, API-agent architecture, and production requirements. |
 | [scripts/lock_dependencies.py](scripts/lock_dependencies.py) | Explicit refresh of PyYAML version and published hashes. |
 | [scripts/project.py](scripts/project.py) | Main check, sync, and report-validation CLI. |
 | [scripts/validation.py](scripts/validation.py) | Skill YAML, local links, provenance, and evaluation report validation. |
 | [tests/test_content.py](tests/test_content.py) | Content-validation regression tests. |
 | [tests/test_project.py](tests/test_project.py) | Adapter synchronization and project regression tests. |
 | [work/handoff-template.md](work/handoff-template.md) | Task-specific continuation template. |
+| [runtime/__init__.py](runtime/__init__.py) | Python runtime package. |
+| [runtime/__main__.py](runtime/__main__.py) | CLI entry point: python -m runtime. |
+| [runtime/agent.py](runtime/agent.py) | Bounded orchestration, context loading, and tool dispatch. |
+| [runtime/providers.py](runtime/providers.py) | OpenAI, Claude, and deterministic demo adapters. |
+| [runtime/agent.md](runtime/agent.md) | Application instructions separate from developer rules. |
+| [tests/test_runtime.py](tests/test_runtime.py) | Offline loop and provider wire-contract tests. |
 
 Future project-specific reports can live in `evals/reports/` and redacted evidence in `evals/evidence/`; these directories are not populated yet. `work/local/` is ignored private scratch. Do not assume these locations contain completed work.
 
@@ -137,7 +143,7 @@ As of this guide's update:
 
 | Surface | State |
 | --- | --- |
-| Offline tests | 48 passed on Linux / Python 3.12.14; hash-locked installation verified in a fresh environment |
+| Offline tests | 61 passed on Linux / Python 3.12.14; hash-locked installation verified in a fresh environment |
 | Extracted archive | Successfully checked after packaging the preceding readiness changes; rechecked when this guide is packaged |
 | Remote CI | 12 jobs configured: Linux/macOS/Windows × Python 3.11/3.12/3.13/3.14; execution pending upload |
 | Codex native test | CLI 0.167.0-alpha.4 available; initialization failed due to read-only harness state location, before discovery |
@@ -153,7 +159,7 @@ Instructions and skill files do not grant tool permissions. Each harness/runtime
 
 The diagnostic example is offline and fictional. It must not be represented as live service evidence. The knowledge-update example promotes verified facts, not secrets or unverified notes.
 
-For an eventual API application, runtime/README.md describes provider-neutral boundaries, validated tool dispatch, explicit authorization, bounded loops/budgets, deadlines/cancellation, idempotency, durable state, redacted observability, and release evidence. These requirements are documented, not implemented. Add real application modules when a concrete use case requires them.
+For an eventual API application, runtime/README.md describes provider-neutral boundaries, validated tool dispatch, explicit authorization, bounded loops/budgets, deadlines/cancellation, idempotency, durable state, redacted observability, and release evidence. A minimal bounded tool loop and provider adapters are implemented; the remaining production requirements still need implementation and verification. Add real application modules when a concrete use case requires them.
 
 ## GitHub adoption and next steps
 
@@ -170,3 +176,7 @@ This guide answers “How is the project organized?” A completed task handoff 
 Copy work/handoff-template.md into a task-specific file such as work/current-task.md. Record the goal, constraints, exact branch/commit, changed paths, executed checks/results, blockers, hypotheses, and next action. Attach that filled-in handoff alongside this guide when resuming. Remove secrets and unnecessary personal data before sharing.
 
 When the new conversation needs implementation details, share the current repository or ZIP plus relevant source files. Sharing this guide alone supplies architecture context, not access to unprovided code or past conversations.
+
+## Execute an individual agent
+
+Use the virtual-environment interpreter with `-m runtime --provider demo` for the offline demonstration. For API runs select `--provider openai` or `--provider claude`, configure the corresponding API key and AGENT_MODEL environment variable, and supply a prompt. See runtime/README.md for exact platform commands, explicit skill loading, limitations, and extension points. Live API validation remains pending; 61 offline tests include mocked provider contracts.

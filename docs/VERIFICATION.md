@@ -4,7 +4,7 @@ Recorded: 2026-11-13. This file records observed execution separately from confi
 
 | Surface | Observed result |
 | --- | --- |
-| Local structural and regression checks | 48 tests passed on Linux / Python 3.12.14, including a fresh virtual environment with hash-locked PyYAML installation |
+| Local structural and regression checks | 61 tests passed on Linux / Python 3.12.14, including a fresh virtual environment with hash-locked PyYAML installation |
 | GitHub Actions matrix | Configured for three OS families × four Python versions; remote execution pending first push |
 | Codex executable | `codex-cli 0.167.0-alpha.4` available |
 | Codex native discovery attempt | Started with read-only sandbox and ephemeral mode; initialization failed because the harness state location is read-only in this hosted environment. Exit code 1 before discovery; no model response or behavioral pass recorded |
@@ -20,3 +20,7 @@ Configured CI and local tests do not establish model quality, live-service safet
 Reviewed source, README/developer setup, shared instructions and skill commands, context guide, CI configuration, dependency hashes, knowledge/evaluation contracts, Git ignore rules, and archive contents. Final corrections align commands with the virtual environment, prune generated dependencies/private notes from documentation checks, reject nonportable skill resource names and case collisions, reject duplicate evaluation criteria and boolean schema versions, and retain required entry-point documentation checks.
 
 Windows filename and case-collision regression fixtures are skipped on filesystems that cannot create them; symlink tests are skipped where the account cannot create symlinks. Configured cross-platform jobs still need GitHub execution. The audit does not change the recorded native harness limitations.
+
+## Individual-agent runtime update
+
+Added OpenAI Responses and Claude Messages HTTPS adapters, an explicit application prompt/optional skill loader, a bounded tool loop, and a scripted offline demo. 13 new tests exercise offline behavior and mocked provider wire contracts. Total: 61 tests pass on local Python 3.12.14. Live API calls were not run; provider account/model acceptance and production deployment remain pending.

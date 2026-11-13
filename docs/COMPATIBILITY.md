@@ -7,7 +7,7 @@ Conventions checked against official documentation on 2026-11-13. This is a docu
 | Codex CLI/IDE | Root `AGENTS.md` | Canonical `.agents/skills/` | Documented paths; smoke attempt blocked before initialization |
 | Claude Code | `CLAUDE.md` imports `AGENTS.md` | Generated `.claude/skills/` | Documented paths/import; native smoke test pending |
 | ChatGPT / Claude chat products | Explicit supplied project context, subject to product support | Product-specific import/upload | No automatic repository loading promised |
-| OpenAI / Anthropic API application | Application assembles instructions | Application implements discovery/loading | Runtime not implemented |
+| OpenAI / Anthropic API application | Application assembles instructions | Application implements discovery/loading | Minimal adapters implemented; mock-tested only, live acceptance pending |
 | Other harnesses | Explicitly configure an adapter | Confirm native discovery or inject selected skills | Unsupported until verified |
 
 Some recent Claude Code versions can load AGENTS.md directly. Keeping the documented import also supports sessions where direct loading is unavailable. Start at repository root; nested instruction semantics and settings differ across harnesses.

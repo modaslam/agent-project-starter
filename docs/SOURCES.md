@@ -17,3 +17,10 @@ GitHub readiness sources reviewed for this update:
 - Setup Python v6.3.0: https://github.com/actions/setup-python/releases/tag/v6.3.0
 - Checkout v6.0.2: https://github.com/actions/checkout/releases/tag/v6.0.2
 - PyYAML 6.0.3: https://github.com/yaml/pyyaml/releases/tag/6.0.3 and published distribution hashes at https://pypi.org/pypi/PyYAML/6.0.3/json
+
+Individual-agent adapter references reviewed 2026-11-13:
+
+- OpenAI Responses function calling: https://developers.openai.com/api/docs/guides/function-calling
+- Claude Messages client tools: https://platform.claude.com/docs/en/agents-and-tools/tool-use/define-tools
+
+Adapters use direct HTTPS JSON and are validated with offline transport mocks. Live API compatibility is not established by documentation review.

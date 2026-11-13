@@ -25,7 +25,7 @@ Python 3.11–3.14. Create a virtual environment and install `requirements-dev.t
 
 Purpose and success metric: unconfigured.
 Business/domain owner: unassigned.
-Application entry points: not implemented.
+Application entry point: `python -m runtime`; see [runtime setup](../runtime/README.md). Provider/model credentials remain unconfigured.
 Application dependency/install commands: not configured.
 Application build/test/typecheck commands: not configured.
 Supported runtime and model versions: not selected.

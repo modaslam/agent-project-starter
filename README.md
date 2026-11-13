@@ -2,7 +2,7 @@
 
 Start independent projects with shared AI instructions, reusable skills, reviewed knowledge, and task handoffs. Contributors can choose Codex, Claude Code, or another harness with a configured adapter.
 
-This template supplies project context and maintenance tooling. Add your application's source code, tools, dependencies, and tests for the work you want to build. A deployed API agent requires its own runtime implementation.
+This template supplies project context and maintenance tooling. Add your application's source code, tools, dependencies, and tests for the work you want to build. A minimal executable runtime for GPT/OpenAI and Claude is included; follow [runtime setup](runtime/README.md) for the offline demo and API runs. Production deployment still requires the controls documented there.
 
 ## Create your project
 
@@ -63,7 +63,7 @@ Python 3.11–3.14 is the configured tooling range. [requirements-dev.txt](requi
 
 ## Boundaries
 
-`SKILL.md` defines a procedure. It does not create a running agent, authorize tools, or make GPT/Claude APIs scan the repository. An API application must implement discovery/context loading, dispatch, authorization, state, and termination. See `runtime/README.md`.
+`SKILL.md` defines a procedure. It does not by itself create a running agent, authorize tools, or make model APIs scan the repository. The included runtime explicitly loads application instructions, optionally loads a selected skill, and dispatches an allowlisted synthetic diagnostic tool. See [runtime setup](runtime/README.md).
 
 A model is GPT or Claude; a harness is Codex, Claude Code, or your application. You can change one without pretending that the other has identical features. See `docs/COMPATIBILITY.md` for tested versus documented support.
 

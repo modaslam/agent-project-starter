@@ -1,6 +1,61 @@
 # Build a deployed API agent
 
-This starter implements context maintenance only. A model API does not discover AGENTS.md or SKILL.md by itself. A deployed agent needs an application layer; keep that layer independent of provider adapters.
+This folder now includes a minimal executable Python application layer. It supports a deterministic offline demo and model-backed runs through OpenAI Responses or Claude Messages. It is a starting implementation, not a deployed production service.
+
+## Run the agent
+
+Run commands from the repository root. No provider SDK or extra runtime dependency is required: the adapters use Python's HTTPS/JSON standard library. Existing PyYAML remains development tooling.
+
+macOS/Linux offline demo (no API key, no model call):
+
+```sh
+.venv/bin/python -m runtime --provider demo --service payment-api
+```
+
+Windows PowerShell:
+
+```powershell
+.\.venv\Scripts\python.exe -m runtime --provider demo --service payment-api
+```
+
+The demo is scripted and uses `--service`; it does not interpret a natural-language prompt. A real provider interprets the positional prompt and selects tools.
+
+For a real OpenAI run, first set `OPENAI_API_KEY` and `AGENT_MODEL` in your shell or secret-management environment, then run:
+
+```sh
+.venv/bin/python -m runtime --provider openai "Investigate payment-api using the synthetic diagnostic tool."
+```
+
+For Claude, set `ANTHROPIC_API_KEY` and `AGENT_MODEL`, then run:
+
+```sh
+.venv/bin/python -m runtime --provider claude "Investigate payment-api using the synthetic diagnostic tool."
+```
+
+Replace `.venv/bin/python` with `.\.venv\Scripts\python.exe` on Windows. Choose a tool-capable model ID available to your API account; no model is hardcoded. `--model MODEL_ID` overrides AGENT_MODEL. Environment variables are read directly; `.env` files are not automatically loaded. Never put keys in command-line arguments or Git. Paid provider usage may apply. No live API requests were made while building this patch.
+
+Optional explicit workflow loading:
+
+```sh
+.venv/bin/python -m runtime --provider openai --skill investigate-service "Investigate payment-api."
+```
+
+The application loads `runtime/agent.md` as its instructions and only the explicitly selected canonical skill. AGENTS.md remains developer-facing. There is no automatic skill selection or knowledge retrieval. Knowledge reaches the model through the registered local diagnostic tool, which labels its fixed fixture synthetic.
+
+## Runtime behavior and extension points
+
+- `providers.py` translates provider-specific request/result formats. Keys stay in HTTP headers. Endpoints are fixed; redirects are rejected. HTTP retries are disabled. Responses are capped at 2 MB; generated output is capped at 2048 tokens per call.
+- `agent.py` owns the loop and a single read-only tool allowlist. It validates arguments independently of model schemas. No shell, arbitrary filesystem tool, write operation, or live business endpoint is exposed.
+- Defaults: three tool rounds, eight tool calls, and a 90-second checked deadline. CLI flags `--max-rounds`, `--max-calls`, and `--deadline` override these. A model can return a final answer after the last tool round; another tool request is detected as BUDGET_EXHAUSTED and is not executed. Whole batches are checked before execution.
+- JSON results expose terminal status, text, tool counts, and provider usage. Non-completion exits nonzero. Model truncation is INCOMPLETE. Duplicate call IDs are rejected. Provider/transport errors do not print response bodies or keys.
+- Each invocation creates an independent, in-memory conversation. There is no persistent state, streaming, automatic retry, retrieval index, HTTP server, or cross-provider mid-conversation migration.
+- Deadline checks and socket timeouts are best-effort controls, not a hard wall-clock cancellation guarantee. DNS and slow-response behavior can exceed them. There is no monetary budget enforcement; call/token caps only bound some inputs to cost.
+
+To build another agent, replace the application prompt and add deliberately allowlisted tools in `agent.py`; update schemas and dispatch together, with independent business validation and actual authorization for any live operations. Add provider contract tests and task-specific behavioral evaluations. The current tool schema validator is specific to the supplied tool; adding arbitrary schemas requires extending validation.
+
+Run `.venv/bin/python scripts/project.py check` to execute offline runtime tests along with starter checks. Transport mocks verify payload translation; they do not verify live provider compatibility or model quality. Existing native harness scenarios remain distinct from these application-runtime tests.
+
+The remaining production requirements follow. They are targets to implement and verify, not claims that every control is provided by this minimal runner.
 
 ## Suggested application boundaries
 
