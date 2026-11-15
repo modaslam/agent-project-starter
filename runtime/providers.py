@@ -225,3 +225,13 @@ class DemoProvider:
                 ]
             )
         return Turn(text="Offline scripted demo: " + json.dumps(results[0][1]))
+
+
+class TextDemoProvider:
+    """Scripted setup check for an agent without tools; no inference occurs."""
+
+    def __init__(self, service: str):
+        self.history: list[dict[str, Any]] = []
+
+    def next(self, results: list[tuple[str, dict[str, Any]]], timeout: float) -> Turn:
+        return Turn(text="Offline scaffold demo completed. No model or tool was called.")

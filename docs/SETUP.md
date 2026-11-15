@@ -95,3 +95,7 @@ Follow [GitHub readiness](GITHUB.md), [contribution guidance](../CONTRIBUTING.md
 ## Source-quality and agent definitions
 
 Run `.venv/bin/python scripts/quality.py` before committing (Windows: `.\.venv\Scripts\python.exe scripts/quality.py`). See [quality gates](QUALITY.md) and [agent definitions](AGENT_DEFINITIONS.md). The existing 12-job test matrix is joined by a separate Linux quality workflow; remote execution must be verified after pushing.
+
+## Agent scaffolding and readiness
+
+Use [init](INITIALIZE.md) after creating your repository to generate an agent declaration, prompt, configuration, and draft knowledge profile. Then run [doctor](DOCTOR.md) with that configuration. Neither command makes model calls; doctor only checks local readiness and key presence. Real provider/native tests remain separate.

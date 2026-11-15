@@ -10,12 +10,12 @@ This command requires OPENAI_API_KEY; use --provider claude with ANTHROPIC_API_K
 
 ## The extension contract
 
-[AgentDefinition](../runtime/definitions.py) supplies a name, version, default project-relative instruction file, ToolRegistry, and optional scripted demo factory. The CLI passes the selected schemas and dispatcher into the existing provider-neutral loop. Do not add domain branches to agent.py.
+[AgentDefinition](../runtime/definitions.py) supplies a name, version, default project-relative instruction file, ToolRegistry, and optional scripted demo factory. The CLI passes the selected schemas and dispatcher into the existing provider-neutral loop. [init](INITIALIZE.md) can now create data-only declarations for registered toolsets; Python registration is still available for custom application code. Do not add domain branches to agent.py.
 
 1. Add project instructions and application-specific tool code under runtime/agents/ (or your chosen application package).
 2. Define one Tool per operation in [tools.py](../runtime/tools.py)'s format: name, description, input schema, independent argument validator, and executable handler.
 3. The validator accepts an unknown object and returns a normalized argument dictionary or raises InvalidArguments. The handler returns a dictionary containing a boolean ok field. Unknown tools and invalid arguments never reach the handler.
-4. Construct a ToolRegistry and explicitly register the AgentDefinition in definitions.py. Import your module there. Configuration selects names only; it does not import arbitrary code or execute hooks from JSON.
+4. Construct a ToolRegistry and explicitly register the AgentDefinition in definitions.py. Import your module there. Configuration selects names and validated data-only declarations; it does not import arbitrary code or execute hooks from JSON.
 5. Select it through JSON agent_definition, AGENT_AGENT_DEFINITION, or --agent-definition. An explicit instructions_file overrides that definition's default; null selects the registered default.
 6. Add argument, authorization, failure, and behavioral tests. Run quality and regression gates. Bump the definition version when its contract changes.
 
@@ -46,3 +46,7 @@ Tool schemas are defensively copied for provider requests; argument callbacks re
 ## Session compatibility
 
 Session bindings now include definition name/version, registered schemas, and replay policy. Existing stored sessions from the pre-definition runtime generally require a NEW session ID after this upgrade. Old records can still be inspected/deleted; there is no automatic history migration. Do not delete your whole state database just to start a new session.
+
+## Data-only generated agents
+
+Unknown names may resolve to runtime/agents/NAME/definition.json. Fields are name, version, instructions_file, toolset, and knowledge_file; unexpected fields and unregistered toolsets are rejected. File paths stay within the project. Built-in Python definitions take precedence. Toolsets are explicitly registered by trusted Python through register_toolset; declarations cannot import modules or register executables. See [initialization](INITIALIZE.md).

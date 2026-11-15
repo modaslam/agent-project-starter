@@ -38,3 +38,7 @@ State-update local validation: 103 tests pass, including separate-process SQLite
 ## Polishing update (2026-11-15)
 
 Added project-wide basic Pyright checking, Ruff lint/format gates, pinned development tools, an independent Code quality workflow, replaceable AgentDefinition/ToolRegistry interfaces, and safe provider-error classification. Offline tests include the new registry and HTTP/transport cases. Local quality checks report zero errors/warnings; 129 offline tests pass. Live APIs, provider migration, and updated remote workflows remain unverified.
+
+## Initializer/doctor update
+
+155 offline tests pass after adding no-overwrite scaffolding, safe declarative agents, shared CLI options, default read-only readiness checks, optional temporary write probes, and output-path collision prevention. End-to-end tests create and execute a generated agent in a fresh process without network calls and confirm credentials/config payloads are not echoed. Lint/format/basic type checks are verified locally. Updated remote OS jobs and live API acceptance remain pending. No LLM judge runner was implemented.

@@ -15,6 +15,18 @@ This template supplies project context and maintenance tooling. Add your applica
 
 To publish this starter itself on GitHub, follow the [publication checklist](docs/GITHUB.md). Creating a repository from the template gives each project an independent history. Later changes to the starter do not automatically update existing projects.
 
+## Initialize and diagnose
+
+After cloning your own repository, generate an individual agent without editing the shared loop:
+
+```sh
+.venv/bin/python -m runtime init research-agent --purpose "Summarize supplied sources."
+.venv/bin/python -m runtime doctor --config runtime/agents/research-agent/config.json
+.venv/bin/python -m runtime --config runtime/agents/research-agent/config.json "Describe the task."
+```
+
+On Windows use `.\.venv\Scripts\python.exe`. The initial demo is scripted; no model is contacted. See [initializer](docs/INITIALIZE.md) for options, safe data-only declarations, and generated files, and [doctor](docs/DOCTOR.md) for local checks. Both are network-free; doctor is read-only by default. Complete the draft profile before configuring live use.
+
 ## Configure agent state and memory
 
 The runtime defaults to no persistence. Select process-local memory or SQLite sessions through JSON, environment variables, or CLI flags. Optional facts require explicit saving and retrieval; there is no automatic transcript memorization. See [state and memory configuration](runtime/STATE.md). All scope IDs, paths, retention, and limits are project configuration.

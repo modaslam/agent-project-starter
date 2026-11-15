@@ -2,6 +2,10 @@
 
 This folder now includes a minimal executable Python application layer. It supports a deterministic offline demo and model-backed runs through OpenAI Responses or Claude Messages. It is a starting implementation, not a deployed production service.
 
+## Initial setup and diagnostics
+
+Use `python -m runtime init NAME` to generate a project-specific agent, and `python -m runtime doctor --config PATH` to check local setup without model calls. Use your virtual-environment interpreter. See [initializer](../docs/INITIALIZE.md) and [doctor](../docs/DOCTOR.md). These setup words must appear first after runtime; literal prompts can be escaped with --.
+
 ## State and memory options
 
 See [STATE.md](STATE.md) for JSON/environment/CLI configuration, opt-in SQLite sessions, checkpoints, expiry/deletion, and explicit facts. The [example configuration](config.example.json) keeps storage and memory disabled. All provider/model, scope, storage-path, retention, context, and budget choices remain configurable.

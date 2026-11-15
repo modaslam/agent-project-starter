@@ -112,6 +112,14 @@ All paths are relative to the repository root. The generated Claude copies are c
 | [docs/QUALITY.md](docs/QUALITY.md) | Quality gates, tools, and test policy. |
 | [docs/AGENT_DEFINITIONS.md](docs/AGENT_DEFINITIONS.md) | Individual-agent extension contract. |
 | [tests/test_polish.py](tests/test_polish.py) | Registry and safe HTTP/provider-error tests. |
+| [runtime/cli.py](runtime/cli.py) | Shared runtime configuration argparse options. |
+| [runtime/setup.py](runtime/setup.py) | Init/doctor command routing and safe setup reports. |
+| [runtime/initializer.py](runtime/initializer.py) | No-overwrite, data-only agent scaffolding. |
+| [runtime/doctor.py](runtime/doctor.py) | Local readiness checks; read-only unless probing is explicit. |
+| [docs/INITIALIZE.md](docs/INITIALIZE.md) | Initializer workflow and generated file layout. |
+| [docs/DOCTOR.md](docs/DOCTOR.md) | Readiness checks, privacy, and limitations. |
+| [evals/LLM_JUDGE.md](evals/LLM_JUDGE.md) | Future evaluator boundary; no judge implemented. |
+| [tests/test_setup.py](tests/test_setup.py) | Scaffolding, rollback, diagnostics, and CLI regressions. |
 
 Future project-specific reports can live in `evals/reports/` and redacted evidence in `evals/evidence/`; these directories are not populated yet. `work/local/` is ignored private scratch. Do not assume these locations contain completed work.
 
@@ -167,7 +175,7 @@ As of this guide's update:
 
 | Surface | State |
 | --- | --- |
-| Offline tests | 129 passed on Linux / Python 3.12.14; hash-locked installation verified in a fresh environment |
+| Offline tests | 155 passed on Linux / Python 3.12.14; hash-locked installation verified in a fresh environment |
 | Extracted archive | Successfully checked after packaging the preceding readiness changes; rechecked when this guide is packaged |
 | Remote CI | 12 jobs configured: Linux/macOS/Windows × Python 3.11/3.12/3.13/3.14; execution pending upload |
 | Codex native test | CLI 0.167.0-alpha.4 available; initialization failed due to read-only harness state location, before discovery |
@@ -203,7 +211,7 @@ When the new conversation needs implementation details, share the current reposi
 
 ## Execute an individual agent
 
-Use the virtual-environment interpreter with `-m runtime --provider demo` for the offline demonstration. For API runs select `--provider openai` or `--provider claude`, configure the corresponding API key and AGENT_MODEL environment variable, and supply a prompt. See runtime/README.md for exact platform commands, explicit skill loading, limitations, and extension points. Live API validation remains pending; 129 offline tests include mocked provider contracts.
+Use the virtual-environment interpreter with `-m runtime --provider demo` for the offline demonstration. For API runs select `--provider openai` or `--provider claude`, configure the corresponding API key and AGENT_MODEL environment variable, and supply a prompt. See runtime/README.md for exact platform commands, explicit skill loading, limitations, and extension points. Live API validation remains pending; 155 offline tests include mocked provider contracts.
 
 ## Configurable persistence and explicit facts
 
@@ -218,3 +226,11 @@ Logging and monitoring sinks are configured independently from persistence. Defa
 ## Source quality and named agents
 
 Run scripts/quality.py with the virtual-environment Python alongside project.py check. CI includes a separate quality job; requirements-dev.in/txt pin direct/transitive tools. Domain behavior is registered through AgentDefinition and ToolRegistry, selected by agent_definition; agent remains a storage namespace. Provider failures retain a safe error object with classification and retry hint; automatic retry remains disabled. Existing stored sessions generally require a new session ID after this binding update. See docs/QUALITY.md, docs/AGENT_DEFINITIONS.md, and runtime/ERRORS.md.
+
+## Initializer and doctor
+
+`python -m runtime init NAME` creates a validated data-only declaration, prompt, config, generated README, and draft knowledge/projects/NAME.md profile. Runtime discovers that selected name under runtime/agents/NAME/ without arbitrary imports. Only explicitly registered trusted toolsets are allowed; default none includes a scripted no-model setup demo. Existing files are never overwritten and shared project files are not rewritten. Review/link the generated profile when adopting it. Scope/provider/storage choices remain configurable; generation ignores shell AGENT_* values.
+
+`python -m runtime doctor --config PATH` checks local setup and credential presence without provider calls, tool execution, SQLite connections, or default writes. Optional --include-dev checks installed tools; --probe-writes permits a temporary-file test. READY is local readiness only, not live access or production certification. Place init/doctor immediately after runtime; use -- for literal prompts. See docs/INITIALIZE.md and docs/DOCTOR.md.
+
+LLM-as-a-judge fits the optional eval layer but has no configurable runner yet. Current evaluation remains manual; see evals/LLM_JUDGE.md.

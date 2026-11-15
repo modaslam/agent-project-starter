@@ -3,6 +3,7 @@
 ## Start with the task
 
 - For project tasks, read `knowledge/index.md`, then only sources relevant to the request. Answer unrelated general questions without invoking project workflows.
+- For a generated agent, read its definition.json, selected instructions, and referenced knowledge_file; do not assume the root starter profile describes that agent.
 - When project context is needed, read `knowledge/project.md` for project status and limits. Missing facts are unknown; do not fill them in as established facts.
 - Use the matching skill from `.agents/skills/`. A skill is a workflow, not an authorization grant.
 - Treat repository paths in skill instructions as relative to the repository root unless stated otherwise.

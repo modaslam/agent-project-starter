@@ -30,10 +30,10 @@ TOOLS = REGISTRY.schemas()
 dispatch = REGISTRY.dispatch
 
 
-def instructions(skill=None, source="runtime/agent.md"):
+def instructions(skill=None, source="runtime/agent.md", root: Path = ROOT):
     # Developer-facing AGENTS.md is deliberately not used as an application prompt.
-    prompt_file = (ROOT / source).resolve()
-    if not prompt_file.is_relative_to(ROOT.resolve()):
+    prompt_file = (root / source).resolve()
+    if not prompt_file.is_relative_to(root.resolve()):
         raise ValueError("Application instructions must be inside the project")
     text = prompt_file.read_text(encoding="utf-8")
     if skill:
@@ -43,8 +43,11 @@ def instructions(skill=None, source="runtime/agent.md"):
             or any(c not in "abcdefghijklmnopqrstuvwxyz0123456789-" for c in skill)
         ):
             raise ValueError("Invalid skill name")
-        path = ROOT / ".agents/skills" / skill / "SKILL.md"
-        if not path.resolve().is_relative_to((ROOT / ".agents/skills").resolve()):
+        path = root / ".agents/skills" / skill / "SKILL.md"
+        skill_root = (root / ".agents/skills").resolve()
+        if not skill_root.is_relative_to(root.resolve()) or not path.resolve().is_relative_to(
+            skill_root
+        ):
             raise ValueError("Skill must be inside canonical skills")
         text += "\n\nExplicitly selected trusted project procedure:\n" + path.read_text(
             encoding="utf-8"

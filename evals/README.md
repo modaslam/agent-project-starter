@@ -21,3 +21,7 @@ Copy [report-template.json](report-template.json) into `evals/reports/NAME.json`
 Run `.venv/bin/python scripts/project.py report evals/reports/NAME.json` (Windows: `.\.venv\Scripts\python.exe scripts/project.py report evals/reports/NAME.json`). `check` also validates all reports in that directory. The checker requires every current case and criterion exactly once, existing nonempty local evidence for scored criteria, a full tested commit and harness/model/version metadata for executed runs, and a status derived from outcomes. It cannot authenticate transcripts or judge the correctness of human scoring.
 
 Statuses: `not-run` when all criteria are unrun; `pass` when all pass; `fail` when any fails; `incomplete` otherwise. Update report templates and rerun scenarios when criteria change. See [native testing](../docs/NATIVE_TESTING.md).
+
+## Optional model-based judging
+
+LLM-as-a-judge belongs here but is not implemented/configurable yet. Current scoring remains manual; no automatic evaluator call is made by setup, runtime, or CI. See [evaluation extension boundary](LLM_JUDGE.md).

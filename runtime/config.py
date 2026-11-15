@@ -188,4 +188,17 @@ def settings(
         result["resume"] or result["action"] != "run" or result["memory_ids"]
     ):
         raise ValueError("This operation requires a storage backend")
+    destinations = []
+    if result["store"] == "sqlite":
+        destinations.append(result["database"])
+    if result["log_backend"] in ("jsonl", "both"):
+        destinations.append(result["log_file"])
+    if result["metrics_backend"] == "prometheus_textfile":
+        destinations.append(result["metrics_file"])
+    try:
+        resolved = [Path(value).expanduser().resolve() for value in destinations]
+    except RuntimeError as exc:
+        raise ValueError("Invalid output path") from exc
+    if len(set(resolved)) != len(resolved):
+        raise ValueError("Database, log, and metrics destinations must differ")
     return cast(Config, result)

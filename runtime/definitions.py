@@ -1,10 +1,13 @@
 """Named, explicitly registered agent definitions selected by configuration."""
 
+import json
+import re
 from collections.abc import Callable
 from dataclasses import dataclass
+from pathlib import Path
 
 from .agents.diagnostics import REGISTRY
-from .providers import DemoProvider, Provider
+from .providers import DemoProvider, Provider, TextDemoProvider
 from .tools import ToolRegistry
 
 
@@ -15,6 +18,7 @@ class AgentDefinition:
     instructions_file: str
     tools: ToolRegistry
     demo_factory: Callable[[str], Provider] | None = None
+    knowledge_file: str | None = None
 
 
 _DEFINITIONS: dict[str, AgentDefinition] = {}
@@ -26,10 +30,86 @@ def register(definition: AgentDefinition) -> None:
     _DEFINITIONS[definition.name] = definition
 
 
-def get_definition(name: str) -> AgentDefinition:
-    if name not in _DEFINITIONS:
-        raise ValueError("Unknown agent definition; register it explicitly in Python")
-    return _DEFINITIONS[name]
+ROOT = Path(__file__).resolve().parents[1]
+_TOOLSETS: dict[str, tuple[ToolRegistry, Callable[[str], Provider] | None]] = {
+    "none": (ToolRegistry(()), TextDemoProvider),
+    "diagnostics": (REGISTRY, DemoProvider),
+}
+
+
+def validate_name(name: str) -> str:
+    if (
+        not isinstance(name, str)
+        or len(name) > 64
+        or not re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*", name)
+    ):
+        raise ValueError("Agent names must use lowercase words separated by hyphens")
+    if re.fullmatch(r"(?:con|prn|aux|nul|com[1-9]|lpt[1-9])", name):
+        raise ValueError("Agent name is reserved on Windows")
+    return name
+
+
+def toolset_names() -> tuple[str, ...]:
+    return tuple(sorted(_TOOLSETS))
+
+
+def register_toolset(
+    name: str, tools: ToolRegistry, demo_factory: Callable[[str], Provider] | None = None
+) -> None:
+    validate_name(name)
+    if name in _TOOLSETS:
+        raise ValueError("Duplicate toolset")
+    _TOOLSETS[name] = (tools, demo_factory)
+
+
+def project_file(root: Path, value: str) -> Path:
+    if not isinstance(value, str) or not value or Path(value).is_absolute():
+        raise ValueError("Project file must use a relative path")
+    # Reject platform-specific separators and traversal before interpreting paths.
+    if "\\" in value or ":" in value or ".." in Path(value).parts:
+        raise ValueError("Invalid project-relative file")
+    root = root.resolve()
+    path = root / value
+    if not path.resolve().is_relative_to(root):
+        raise ValueError("Project file escapes root")
+    for component in [path, *path.parents]:
+        if component == root:
+            break
+        if component.is_symlink():
+            raise ValueError("Symlink inside project is unsupported")
+    return path
+
+
+def get_definition(name: str, root: Path = ROOT) -> AgentDefinition:
+    if name in _DEFINITIONS:
+        return _DEFINITIONS[name]
+    validate_name(name)
+    manifest = project_file(root, f"runtime/agents/{name}/definition.json")
+    if not manifest.is_file():
+        raise ValueError("Unknown agent definition")
+    if manifest.stat().st_size > 65536:
+        raise ValueError("Agent declaration is too large")
+    data = json.loads(manifest.read_text(encoding="utf-8"))
+    required = {"name", "version", "instructions_file", "toolset", "knowledge_file"}
+    if (
+        not isinstance(data, dict)
+        or set(data) != required
+        or not all(isinstance(v, str) and v.strip() for v in data.values())
+    ):
+        raise ValueError("Invalid declarative agent definition")
+    if data["name"] != name or len(data["version"]) > 64 or data["toolset"] not in _TOOLSETS:
+        raise ValueError("Invalid agent identity/version or unregistered toolset")
+    project_file(root, data["instructions_file"])
+    project_file(root, data["knowledge_file"])
+    tools, demo_factory = _TOOLSETS[data["toolset"]]
+    return AgentDefinition(
+        name,
+        data["version"],
+        data["instructions_file"],
+        tools,
+        demo_factory,
+        data["knowledge_file"],
+    )
 
 
 register(AgentDefinition("diagnostics", "1", "runtime/agent.md", REGISTRY, DemoProvider))
