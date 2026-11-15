@@ -288,6 +288,6 @@ def diagnose(
             "Readiness is local only: API authentication, model access, billing, and network availability were not verified.",
             "Storage checks do not validate saved-session bindings, active leases, SQLite schemas, or secure deletion.",
             "Default mode does not create databases, directories, logs, or metrics. Write probes create and remove temporary files only.",
-            "LLM-as-a-judge is not configured or executed by this command. Evaluation remains manual.",
+            "LLM judge configuration and quality are not checked here; use the separate evaluation command.",
         ],
     }

@@ -118,7 +118,7 @@ All paths are relative to the repository root. The generated Claude copies are c
 | [runtime/doctor.py](runtime/doctor.py) | Local readiness checks; read-only unless probing is explicit. |
 | [docs/INITIALIZE.md](docs/INITIALIZE.md) | Initializer workflow and generated file layout. |
 | [docs/DOCTOR.md](docs/DOCTOR.md) | Readiness checks, privacy, and limitations. |
-| [evals/LLM_JUDGE.md](evals/LLM_JUDGE.md) | Future evaluator boundary; no judge implemented. |
+| [evals/LLM_JUDGE.md](evals/LLM_JUDGE.md) | Optional judge commands, configuration, and limits. |
 | [tests/test_setup.py](tests/test_setup.py) | Scaffolding, rollback, diagnostics, and CLI regressions. |
 
 Future project-specific reports can live in `evals/reports/` and redacted evidence in `evals/evidence/`; these directories are not populated yet. `work/local/` is ignored private scratch. Do not assume these locations contain completed work.
@@ -175,7 +175,7 @@ As of this guide's update:
 
 | Surface | State |
 | --- | --- |
-| Offline tests | 155 passed on Linux / Python 3.12.14; hash-locked installation verified in a fresh environment |
+| Offline tests | 182 passed locally on Linux; live judge APIs and remote OS jobs pending |
 | Extracted archive | Successfully checked after packaging the preceding readiness changes; rechecked when this guide is packaged |
 | Remote CI | 12 jobs configured: Linux/macOS/Windows × Python 3.11/3.12/3.13/3.14; execution pending upload |
 | Codex native test | CLI 0.167.0-alpha.4 available; initialization failed due to read-only harness state location, before discovery |
@@ -211,7 +211,7 @@ When the new conversation needs implementation details, share the current reposi
 
 ## Execute an individual agent
 
-Use the virtual-environment interpreter with `-m runtime --provider demo` for the offline demonstration. For API runs select `--provider openai` or `--provider claude`, configure the corresponding API key and AGENT_MODEL environment variable, and supply a prompt. See runtime/README.md for exact platform commands, explicit skill loading, limitations, and extension points. Live API validation remains pending; 155 offline tests include mocked provider contracts.
+Use the virtual-environment interpreter with `-m runtime --provider demo` for the offline demonstration. For API runs select `--provider openai` or `--provider claude`, configure the corresponding API key and AGENT_MODEL environment variable, and supply a prompt. See runtime/README.md for exact platform commands, explicit skill loading, limitations, and extension points. Live API validation remains pending; 182 offline tests include mocked provider and judge contracts.
 
 ## Configurable persistence and explicit facts
 
@@ -233,4 +233,6 @@ Run scripts/quality.py with the virtual-environment Python alongside project.py 
 
 `python -m runtime doctor --config PATH` checks local setup and credential presence without provider calls, tool execution, SQLite connections, or default writes. Optional --include-dev checks installed tools; --probe-writes permits a temporary-file test. READY is local readiness only, not live access or production certification. Place init/doctor immediately after runtime; use -- for literal prompts. See docs/INITIALIZE.md and docs/DOCTOR.md.
 
-LLM-as-a-judge fits the optional eval layer but has no configurable runner yet. Current evaluation remains manual; see evals/LLM_JUDGE.md.
+Optional judging uses `python -m evals.judge` with separate config, cases, and supplied answers/evidence. It never launches agents or tools. Default demo returns REVIEW; API runs require --allow-paid and environment credentials. See evals/LLM_JUDGE.md. Human reports remain separate.
+
+Judge source: evals/judge.py; config: evals/judge-config.example.json; input: evals/judge-input.example.json; offline tests: tests/test_judge.py. Pyright includes evals/.

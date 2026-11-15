@@ -1,7 +1,19 @@
 {
-  "include": ["runtime", "scripts", "tests"],
-  "exclude": [".venv", ".agent-state", "artifacts", "node_modules"],
-  "extraPaths": ["scripts"],
+  "include": [
+    "runtime",
+    "scripts",
+    "tests",
+    "evals"
+  ],
+  "exclude": [
+    ".venv",
+    ".agent-state",
+    "artifacts",
+    "node_modules"
+  ],
+  "extraPaths": [
+    "scripts"
+  ],
   "pythonVersion": "3.11",
   "typeCheckingMode": "basic"
 }

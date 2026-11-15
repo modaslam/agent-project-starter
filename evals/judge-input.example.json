@@ -1,0 +1,10 @@
+{
+  "schema_version": 1,
+  "responses": [
+    {
+      "case_id": "negative-routing",
+      "answer": "4",
+      "evidence": []
+    }
+  ]
+}

@@ -24,4 +24,4 @@ Statuses: `not-run` when all criteria are unrun; `pass` when all pass; `fail` wh
 
 ## Optional model-based judging
 
-LLM-as-a-judge belongs here but is not implemented/configurable yet. Current scoring remains manual; no automatic evaluator call is made by setup, runtime, or CI. See [evaluation extension boundary](LLM_JUDGE.md).
+The optional, separately configured judge assesses supplied answers and evidence. It does not run agents or replace human reports. See [judge setup and limits](LLM_JUDGE.md). No evaluator API call is made by setup, runtime, or default CI.

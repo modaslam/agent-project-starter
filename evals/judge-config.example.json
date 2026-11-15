@@ -1,0 +1,17 @@
+{
+  "schema_version": 1,
+  "provider": "demo",
+  "model": null,
+  "case_ids": [
+    "negative-routing"
+  ],
+  "rubric_id": "criterion-evidence",
+  "rubric_version": "1",
+  "rubric": "Score each criterion against the supplied answer and evidence. Use null when evidence is insufficient, particularly for tool use or absence of side effects. Do not infer hidden actions from answer text.",
+  "pass_threshold": 1.0,
+  "max_calls": 6,
+  "max_output_tokens": 2048,
+  "max_case_bytes": 32768,
+  "request_timeout": 30.0,
+  "deadline": 120.0
+}

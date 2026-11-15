@@ -96,3 +96,7 @@ A model is GPT or Claude; a harness is Codex, Claude Code, or your application. 
 Offline synchronization, local Markdown link targets, skill YAML, knowledge provenance fields, report consistency/evidence paths, fixture validity, and maintenance regression tests. Native Codex/Claude behavior and model quality require the acceptance cases in `evals/README.md` on your installed harness versions. See [verification status](docs/VERIFICATION.md) for attempted versus completed checks.
 
 Official conventions and design reasoning: `docs/SOURCES.md`. Licensed under [MIT](LICENSE). See [contributing](CONTRIBUTING.md), [security reporting](SECURITY.md), and [GitHub readiness](docs/GITHUB.md).
+
+## Optional answer evaluation
+
+Use the separate [LLM judge](evals/LLM_JUDGE.md) to assess supplied answers against case criteria and evidence. The default scripted demo makes no API calls and returns REVIEW. Live OpenAI/Claude judging requires explicit configuration and --allow-paid; it does not replace deterministic checks or human acceptance.

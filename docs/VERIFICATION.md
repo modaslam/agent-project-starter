@@ -42,3 +42,7 @@ Added project-wide basic Pyright checking, Ruff lint/format gates, pinned develo
 ## Initializer/doctor update
 
 155 offline tests pass after adding no-overwrite scaffolding, safe declarative agents, shared CLI options, default read-only readiness checks, optional temporary write probes, and output-path collision prevention. End-to-end tests create and execute a generated agent in a fresh process without network calls and confirm credentials/config payloads are not echoed. Lint/format/basic type checks are verified locally. Updated remote OS jobs and live API acceptance remain pending. No LLM judge runner was implemented.
+
+## Optional judge update
+
+182 offline tests pass with lint, formatting, and basic type checks clean. Judge tests cover input/output validation, uncertain scores, evidence IDs, explicit API opt-in, no-tool adapters, safe errors, report no-overwrite, deadlines, and call limits. No live judge API was called; score calibration, injection resistance on real models, and updated remote OS jobs remain unverified. Earlier counts record prior checkpoints.
