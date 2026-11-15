@@ -16,6 +16,7 @@
 - Do not read, print, or commit credentials. Use environment variables or the runtime secret manager; examples contain placeholders only.
 - Do not contact real services when using fixtures. Do not claim an operation occurred without its tool result.
 - Run `.venv/bin/python scripts/project.py check` after changing starter instructions, skills, knowledge, or tooling. On Windows use `.\.venv\Scripts\python.exe` in place of `.venv/bin/python`. Install tooling as described in `docs/SETUP.md` first.
+- Run `.venv/bin/python scripts/quality.py` for source changes; see `docs/QUALITY.md` for Node.js and platform setup.
 - For application changes also run the checks documented in `knowledge/project.md`. Say explicitly when required checks are absent or could not run.
 
 ## Maintain context

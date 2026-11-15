@@ -12,7 +12,7 @@ Provide portable repository context and workflows for an AI-assisted project. No
 
 ## Tooling setup
 
-Python 3.11–3.14. Create a virtual environment and install `requirements-dev.txt` with `--require-hashes`; see [setup](../docs/SETUP.md). PyYAML is development tooling only.
+Python 3.11–3.14. Create a virtual environment and install `requirements-dev.txt` with `--require-hashes`; see [setup](../docs/SETUP.md). Validation, lint/format, and type-checking tools are development-only. Quality checks also need Node.js on PATH.
 
 ## Commands
 
@@ -20,6 +20,8 @@ Python 3.11–3.14. Create a virtual environment and install `requirements-dev.t
 - Generate harness copies: `.venv/bin/python scripts/project.py sync`
 - Check adapter drift only: `.venv/bin/python scripts/project.py sync --check`
 - Windows: replace `.venv/bin/python` with `.\.venv\Scripts\python.exe`.
+
+- Source quality: `.venv/bin/python scripts/quality.py`
 
 ## Application configuration to complete
 

@@ -6,7 +6,7 @@ Use GitHub’s **Use this template → Create a new repository**, choose your pr
 
 ## First use
 
-Use Python 3.11–3.14. Run commands from the repository root. PyYAML is a hash-locked development dependency; it is not a model/runtime dependency. On Windows use `py -3 -m venv .venv` and `.venv\Scripts\python.exe` in place of `.venv/bin/python`. No activation step or PowerShell execution-policy change is needed.
+Use Python 3.11–3.14. Run commands from the repository root. Development-only tools are hash-locked. Pyright needs Node.js on PATH for quality checks; the agent runtime does not. On Windows use `py -3 -m venv .venv` and `.venv\Scripts\python.exe` in place of `.venv/bin/python`. No activation step or PowerShell execution-policy change is needed.
 
 ```sh
 python3 -m venv .venv
@@ -91,3 +91,7 @@ Add a documented adapter and a native discovery test. Avoid distributing conflic
 ## GitHub publication
 
 Follow [GitHub readiness](GITHUB.md), [contribution guidance](../CONTRIBUTING.md), and [native testing](NATIVE_TESTING.md). The [MIT license](../LICENSE) is included.
+
+## Source-quality and agent definitions
+
+Run `.venv/bin/python scripts/quality.py` before committing (Windows: `.\.venv\Scripts\python.exe scripts/quality.py`). See [quality gates](QUALITY.md) and [agent definitions](AGENT_DEFINITIONS.md). The existing 12-job test matrix is joined by a separate Linux quality workflow; remote execution must be verified after pushing.

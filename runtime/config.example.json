@@ -13,7 +13,7 @@
   "max_context_bytes": 262144,
   "enable_memory": false,
   "recover_read_only": false,
-  "instructions_file": "runtime/agent.md",
+  "instructions_file": null,
   "max_output_tokens": 2048,
   "request_timeout": 30,
   "log_backend": "none",
@@ -22,5 +22,6 @@
   "log_max_bytes": 1048576,
   "log_backup_count": 3,
   "metrics_backend": "none",
-  "metrics_file": ".agent-state/metrics/agent.prom"
+  "metrics_file": ".agent-state/metrics/agent.prom",
+  "agent_definition": "diagnostics"
 }

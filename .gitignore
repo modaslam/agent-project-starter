@@ -14,5 +14,8 @@ build/
 .next/
 venv/
 .pytest_cache/
+
 .agent-state/
 runtime/config.local.json
+
+.ruff_cache/

@@ -25,8 +25,10 @@ Document the native discovery path, instruction-loading behavior, permissions, s
 
 ## Dependency updates
 
-PyYAML is the sole development dependency. Review the upstream release and regenerate the lock with `python scripts/lock_dependencies.py --version VERSION`. This explicitly contacts PyPI. Review the version/hash diff and run a clean hash-locked installation and all CI checks. CI action commits are pinned; Dependabot proposes GitHub Actions and pip updates. Review changes rather than automatically merging them.
+Development tools are explicitly pinned in requirements-dev.in and hash-locked in requirements-dev.txt. Review upstream changes and regenerate with `python scripts/lock_dependencies.py --package NAME --version VERSION`. See [quality gates](docs/QUALITY.md). This explicitly contacts PyPI. Review the version/hash diff and run a clean hash-locked installation and all CI checks. CI action commits are pinned; Dependabot proposes GitHub Actions and pip updates. Review changes rather than automatically merging them.
 
 ## Sensitive findings
 
 Use the process in [SECURITY.md](SECURITY.md). Do not put real secrets, private logs, or sensitive exploit details in a public issue or PR.
+
+Run `python scripts/quality.py` alongside the regression checks, using the virtual environment. Define new agents through the [agent extension contract](docs/AGENT_DEFINITIONS.md), with independent tool validation.

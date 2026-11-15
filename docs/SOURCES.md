@@ -24,3 +24,5 @@ Individual-agent adapter references reviewed 2026-11-13:
 - Claude Messages client tools: https://platform.claude.com/docs/en/agents-and-tools/tool-use/define-tools
 
 Adapters use direct HTTPS JSON and are validated with offline transport mocks. Live API compatibility is not established by documentation review.
+
+Polishing references reviewed 2026-11-15: https://docs.astral.sh/ruff/configuration/ ; https://github.com/microsoft/pyright ; https://developers.openai.com/api/docs/guides/error-codes ; https://platform.claude.com/docs/en/api/errors .

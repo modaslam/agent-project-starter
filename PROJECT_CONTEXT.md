@@ -74,9 +74,9 @@ All paths are relative to the repository root. The generated Claude copies are c
 | [knowledge/index.md](knowledge/index.md) | Navigable knowledge map. |
 | [knowledge/maintenance.md](knowledge/maintenance.md) | Provenance, review, promotion, and retrieval rules. |
 | [knowledge/project.md](knowledge/project.md) | Project-specific goals, owners, commands, and boundaries to fill in. |
-| [requirements-dev.txt](requirements-dev.txt) | Hash-locked PyYAML tooling dependency. |
+| [requirements-dev.txt](requirements-dev.txt) | Hash-locked direct/transitive development tools. |
 | [runtime/README.md](runtime/README.md) | Executable runtime setup, API-agent architecture, and production requirements. |
-| [scripts/lock_dependencies.py](scripts/lock_dependencies.py) | Explicit refresh of PyYAML version and published hashes. |
+| [scripts/lock_dependencies.py](scripts/lock_dependencies.py) | Explicit refresh of registered development pins and published hashes. |
 | [scripts/project.py](scripts/project.py) | Main check, sync, and report-validation CLI. |
 | [scripts/validation.py](scripts/validation.py) | Skill YAML, local links, provenance, and evaluation report validation. |
 | [tests/test_content.py](tests/test_content.py) | Content-validation regression tests. |
@@ -97,6 +97,21 @@ All paths are relative to the repository root. The generated Claude copies are c
 | [runtime/telemetry.py](runtime/telemetry.py) | Payload-free Observer, rotating logs, and latest-run metrics export. |
 | [runtime/OBSERVABILITY.md](runtime/OBSERVABILITY.md) | Logging/monitoring configuration and operational limits. |
 | [tests/test_telemetry.py](tests/test_telemetry.py) | Privacy, sinks, metrics, and stdout-separation tests. |
+| [.github/workflows/quality.yml](.github/workflows/quality.yml) | Independent CI lint/format/type gate. |
+| [pyproject.toml](pyproject.toml) | Ruff lint and formatting configuration. |
+| [pyrightconfig.json](pyrightconfig.json) | Project-level type checks and import paths. |
+| [requirements-dev.in](requirements-dev.in) | Reviewed exact development dependency pins. |
+| [scripts/quality.py](scripts/quality.py) | Non-mutating quality-check command. |
+| [runtime/tools.py](runtime/tools.py) | Explicit tools with independent validation and execution callbacks. |
+| [runtime/definitions.py](runtime/definitions.py) | Named agent definitions and explicit registration. |
+| [runtime/agents/__init__.py](runtime/agents/__init__.py) | Application example package. |
+| [runtime/agents/diagnostics.py](runtime/agents/diagnostics.py) | Diagnostic fixture tool removed from the core loop. |
+| [runtime/agents/text.md](runtime/agents/text.md) | No-tool text assistant instructions. |
+| [runtime/errors.py](runtime/errors.py) | Safe classified provider errors. |
+| [runtime/ERRORS.md](runtime/ERRORS.md) | Diagnostic codes and retry limitations. |
+| [docs/QUALITY.md](docs/QUALITY.md) | Quality gates, tools, and test policy. |
+| [docs/AGENT_DEFINITIONS.md](docs/AGENT_DEFINITIONS.md) | Individual-agent extension contract. |
+| [tests/test_polish.py](tests/test_polish.py) | Registry and safe HTTP/provider-error tests. |
 
 Future project-specific reports can live in `evals/reports/` and redacted evidence in `evals/evidence/`; these directories are not populated yet. `work/local/` is ignored private scratch. Do not assume these locations contain completed work.
 
@@ -112,7 +127,7 @@ Future project-specific reports can live in `evals/reports/` and redacted eviden
 
 ## Environment and commands
 
-The configured Python range is 3.11–3.14. PyYAML is the sole development dependency, pinned with hashes. There is no provider SDK or model credential requirement for offline checks.
+The configured Python range is 3.11–3.14. Validation, formatting, linting, and type-checking tools are pinned with hashes. Pyright uses Node.js for development checks; runtime model execution remains Python-only. There is no provider SDK or model credential requirement for offline checks.
 
 macOS/Linux, from the repository root:
 
@@ -152,7 +167,7 @@ As of this guide's update:
 
 | Surface | State |
 | --- | --- |
-| Offline tests | 113 passed on Linux / Python 3.12.14; hash-locked installation verified in a fresh environment |
+| Offline tests | 129 passed on Linux / Python 3.12.14; hash-locked installation verified in a fresh environment |
 | Extracted archive | Successfully checked after packaging the preceding readiness changes; rechecked when this guide is packaged |
 | Remote CI | 12 jobs configured: Linux/macOS/Windows × Python 3.11/3.12/3.13/3.14; execution pending upload |
 | Codex native test | CLI 0.167.0-alpha.4 available; initialization failed due to read-only harness state location, before discovery |
@@ -188,7 +203,7 @@ When the new conversation needs implementation details, share the current reposi
 
 ## Execute an individual agent
 
-Use the virtual-environment interpreter with `-m runtime --provider demo` for the offline demonstration. For API runs select `--provider openai` or `--provider claude`, configure the corresponding API key and AGENT_MODEL environment variable, and supply a prompt. See runtime/README.md for exact platform commands, explicit skill loading, limitations, and extension points. Live API validation remains pending; 113 offline tests include mocked provider contracts.
+Use the virtual-environment interpreter with `-m runtime --provider demo` for the offline demonstration. For API runs select `--provider openai` or `--provider claude`, configure the corresponding API key and AGENT_MODEL environment variable, and supply a prompt. See runtime/README.md for exact platform commands, explicit skill loading, limitations, and extension points. Live API validation remains pending; 129 offline tests include mocked provider contracts.
 
 ## Configurable persistence and explicit facts
 
@@ -199,3 +214,7 @@ Cross-session facts are caller-written and retrieved only by explicit ID. They h
 ## Optional observability
 
 Logging and monitoring sinks are configured independently from persistence. Default: none. Console uses stderr; JSONL files rotate by configured size/count. An allowlist excludes prompts, tool payloads, credentials, and raw scope IDs. Metrics are atomically written latest-invocation gauges in Prometheus text format, not cross-run cumulative counters. No collector/dashboard/alert server is installed. Sinks fail open with a generic warning; see runtime/OBSERVABILITY.md.
+
+## Source quality and named agents
+
+Run scripts/quality.py with the virtual-environment Python alongside project.py check. CI includes a separate quality job; requirements-dev.in/txt pin direct/transitive tools. Domain behavior is registered through AgentDefinition and ToolRegistry, selected by agent_definition; agent remains a storage namespace. Provider failures retain a safe error object with classification and retry hint; automatic retry remains disabled. Existing stored sessions generally require a new session ID after this binding update. See docs/QUALITY.md, docs/AGENT_DEFINITIONS.md, and runtime/ERRORS.md.

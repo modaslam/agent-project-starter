@@ -34,3 +34,7 @@ State-update local validation: 103 tests pass, including separate-process SQLite
 ## Optional observability update
 
 113 local tests pass after adding opt-in standard-library console/rotating JSONL logs and Prometheus-format latest-run gauges. Tests cover field filtering, rotation, failure handling, and parseable CLI stdout. External monitoring/collector integration, live API usage accounting, and updated remote platform jobs remain pending.
+
+## Polishing update (2026-11-15)
+
+Added project-wide basic Pyright checking, Ruff lint/format gates, pinned development tools, an independent Code quality workflow, replaceable AgentDefinition/ToolRegistry interfaces, and safe provider-error classification. Offline tests include the new registry and HTTP/transport cases. Local quality checks report zero errors/warnings; 129 offline tests pass. Live APIs, provider migration, and updated remote workflows remain unverified.

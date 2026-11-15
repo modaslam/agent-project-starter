@@ -10,8 +10,9 @@ Start from [config.example.json](config.example.json). It contains example ident
 
 | Option | Default | Purpose |
 | --- | --- | --- |
+| agent_definition | diagnostics | Explicitly registered application definition |
 | provider / model | demo / unset | Provider and explicit API model ID |
-| instructions_file | runtime/agent.md | Application prompt path inside the project |
+| instructions_file | unset | Selected definition’s default; explicit path overrides it |
 | max_output_tokens / request_timeout | 2048 / 30 seconds | Per-request output cap and best-effort socket timeout |
 | service / skill | payment-api / unset | Demo fixture service and explicit selected skill |
 | store | none | none, memory, or sqlite |
@@ -97,3 +98,5 @@ The context limit prevents another oversized request; it is not token-aware and 
 ## Independent observability configuration
 
 Logging/metrics sinks are optional and do not change session bindings. See [OBSERVABILITY.md](OBSERVABILITY.md) for their additional configuration fields. They do not log raw scope IDs or stored transcripts.
+
+Definition identity/version and replay policy are now part of session bindings. Use a new session ID for older records when the binding differs; no automatic migration is performed. See [agent definitions](../docs/AGENT_DEFINITIONS.md).

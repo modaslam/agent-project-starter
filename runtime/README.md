@@ -12,7 +12,7 @@ See [OBSERVABILITY.md](OBSERVABILITY.md) for configurable payload-free console/r
 
 ## Run the agent
 
-Run commands from the repository root. No provider SDK or extra runtime dependency is required: the adapters use Python's HTTPS/JSON standard library. Existing PyYAML remains development tooling.
+Run commands from the repository root. No provider SDK or extra runtime dependency is required: the adapters use Python's HTTPS/JSON standard library. Validation, lint/format, and type-checking dependencies remain development-only.
 
 macOS/Linux offline demo (no API key, no model call):
 
@@ -59,7 +59,7 @@ The application loads the configured instructions_file (default `runtime/agent.m
 - Persistence is optional: `none` (default), process-local `memory`, or durable `sqlite`. Sessions, checkpoints, and explicitly saved facts are configurable; see [state configuration](STATE.md). Streaming, automatic retry, retrieval indexing, HTTP serving, and cross-provider session migration remain outside this implementation.
 - Deadline checks and socket timeouts are best-effort controls, not a hard wall-clock cancellation guarantee. DNS and slow-response behavior can exceed them. There is no monetary budget enforcement; call/token caps only bound some inputs to cost.
 
-To build another agent, replace the application prompt and add deliberately allowlisted tools in `agent.py`; update schemas and dispatch together, with independent business validation and actual authorization for any live operations. Add provider contract tests and task-specific behavioral evaluations. The current tool schema validator is specific to the supplied tool; adding arbitrary schemas requires extending validation.
+To build another agent, register an AgentDefinition with its own prompt and ToolRegistry; see [the extension guide](../docs/AGENT_DEFINITIONS.md). Update schemas and independent argument validation together, and enforce actual authorization for live operations. Add provider contract tests and task-specific behavioral evaluations. The current tool schema validator is specific to the supplied tool; adding arbitrary schemas requires extending validation.
 
 Run `.venv/bin/python scripts/project.py check` to execute offline runtime tests along with starter checks. Transport mocks verify payload translation; they do not verify live provider compatibility or model quality. Existing native harness scenarios remain distinct from these application-runtime tests.
 
@@ -97,3 +97,7 @@ Create these modules when you implement the runtime; empty folders are not archi
 Before production: locked dependencies and supported runtime versions; meaningful unit/contract/integration tests; per-provider behavioral evals; injection/exfiltration and authorization tests; cost/latency/load budgets; tested failure/retry/cancellation and crash recovery; migration/rollback procedures; retention/redaction verification; owned monitoring and incident response. Pin CI dependencies, protect deployment credentials, and use staged rollout with a kill switch.
 
 Record exact outcomes, evidence, owner, and residual gaps. Repository structural checks alone satisfy none of the runtime release evidence.
+
+## Definition and error configuration
+
+Select agent_definition through JSON, environment, or CLI. instructions_file=null uses the selected definition’s default. See [agent definitions](../docs/AGENT_DEFINITIONS.md) and [safe provider errors](ERRORS.md).

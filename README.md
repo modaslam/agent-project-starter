@@ -23,12 +23,16 @@ The runtime defaults to no persistence. Select process-local memory or SQLite se
 
 Opt into console/rotating JSONL logs and latest-run Prometheus-format metrics using the existing config/environment/CLI system. No paid service or extra dependency is required. See [observability configuration](runtime/OBSERVABILITY.md) for privacy, collection, and limitations.
 
+## Define your agent
+
+Select a named agent definition that supplies instructions and a tool registry. Keep domain tools under runtime/agents/ and the execution loop unchanged. See [agent definitions](docs/AGENT_DEFINITIONS.md). Safe provider error codes are described in [runtime errors](runtime/ERRORS.md).
+
 ## Work on a task
 
 1. Create a branch and define the task's acceptance criteria.
 2. Share the relevant project context with your harness and implement the change. Add or update a skill when a procedure becomes reusable.
 3. Record verified facts in `knowledge/`, accepted design choices in `docs/decisions/`, and task progress in a filled-in copy of [work/handoff-template.md](work/handoff-template.md).
-4. If skills changed, synchronize the generated Claude copies. Run the starter checks and your application's own checks. Exact commands are in [setup](docs/SETUP.md#daily-development).
+4. If skills changed, synchronize the generated Claude copies. Run the starter checks, [source-quality checks](docs/QUALITY.md), and your application's own checks. Exact commands are in [setup](docs/SETUP.md#daily-development).
 5. Review the diff for unintended changes and sensitive data, commit, and push. Check the GitHub Actions results before merging.
 
 Edit canonical skills in `.agents/skills/`. The `.claude/skills/` files are generated copies; synchronization detects conflicting edits. See [contributing](CONTRIBUTING.md) for skill, adapter, dependency, and evaluation changes.
@@ -49,9 +53,9 @@ The included `investigate-service` and `update-knowledge` skills are examples. T
 
 Share [PROJECT_CONTEXT.md](PROJECT_CONTEXT.md) to explain the architecture, file map, commands, conventions, and verification snapshot. For ongoing work, also share a filled-in task handoff and the relevant current source files or repository. The guide supplies context; a new conversation still needs access to code it must inspect.
 
-## Development dependency
+## Development quality checks
 
-Python 3.11–3.14 is the configured tooling range. [requirements-dev.txt](requirements-dev.txt) pins the sole development dependency, PyYAML, used to validate skill frontmatter. Its SHA-256 hashes allow pip to verify the selected distribution's bytes. Multiple platform/Python distributions are accepted; pip installs the one appropriate for the environment. No model SDK, model calls, or API keys are needed for offline checks.
+Python 3.11–3.14 is the configured tooling range. [requirements-dev.txt](requirements-dev.txt) pins development-only validation, formatting, linting, and type-checking tools, including their explicit transitive requirements. See [quality checks](docs/QUALITY.md). Its SHA-256 hashes allow pip to verify the selected distribution's bytes. Multiple platform/Python distributions are accepted; pip installs the one appropriate for the environment. No model SDK, model calls, or API keys are needed for offline checks.
 
 ## Map
 
