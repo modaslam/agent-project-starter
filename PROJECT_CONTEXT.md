@@ -176,7 +176,7 @@ As of this guide's update:
 | Surface | State |
 | --- | --- |
 | Offline tests | 190 passed locally on Linux; automated live acceptance and remote OS jobs pending |
-| Optional Studio | Phase 4 adds single-turn Playground and offline regression tests; remote Studio matrix and live-provider verification pending. Phase 2 desktop/mobile browser creation, editing and readiness smoke previously passed. |
+| Optional Studio | Phase 5 adds local scoped knowledge notes and offline lexical retrieval; remote Studio matrix and live-provider verification pending. Phase 2 desktop/mobile browser creation, editing and readiness smoke previously passed. |
 | Extracted archive | Successfully checked after packaging the preceding readiness changes; rechecked when this guide is packaged |
 | Remote CI | 12 jobs configured: Linux/macOS/Windows × Python 3.11/3.12/3.13/3.14; execution pending upload |
 | Codex native test | CLI 0.167.0-alpha.4 available; initialization failed due to read-only harness state location, before discovery |
@@ -244,4 +244,4 @@ Optional [Agent Studio](studio/README.md) lives under studio/. Its FastAPI backe
 
 Phase 3 adds Providers with write-only local OpenAI/Claude keys managed through `studio/backend/credentials.py` and the existing scoped API. The demo provider needs no key. See [local environment](docs/ENVIRONMENT.md) for precedence, persistence and trust boundaries. No live requests are made.
 
-Phase 4 adds `studio/backend/playground.py` and the Playground page: effective configuration review, explicit paid consent, single-turn existing runtime execution with no tool dispatch, one in-flight slot, cooperative cancellation and a bounded in-memory result/event projection. Run history, memory retrieval and tool-enabled execution are not exposed through Studio. Future read-only diagrams may consume the event contract; knowledge management is the next phase.
+Phase 4 adds `studio/backend/playground.py` and the Playground page: effective configuration review, explicit paid consent, single-turn existing runtime execution with no tool dispatch, one in-flight slot, cooperative cancellation and a bounded in-memory result/event projection. Run history, memory retrieval and tool-enabled execution are not exposed through Studio. Phase 5 adds `studio/backend/knowledge.py` and the Knowledge page: bounded, revision-checked notes in `.agent-state/studio-knowledge/NAME.json`, local lexical retrieval and explicit excerpt transfer into the editable prompt. No automatic model context injection or remote embeddings. Future read-only diagrams may consume the event contract.

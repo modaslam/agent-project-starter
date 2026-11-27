@@ -64,3 +64,7 @@ The 190 core regression tests, 17 Studio HTTP/API tests and eight frontend behav
 ## Studio Phase 4 update
 
 Local Linux Python 3.12 / Node 24 verification: 182 core regression tests, 23 Studio HTTP/API tests and 11 UI tests passed. Quality checks, schema/client drift, static type checks, lint, formatting and production build passed. New tests cover offline execution, paid approval, stale configuration rejection, no tool dispatch, credential redaction, token projection, cancellation and overlapping-run rejection. Provider responses were mocked; no live model calls were made. Manual browser and live-provider verification remain pending.
+
+## Studio Phase 5 update
+
+Local Linux Python 3.12 / Node 24 verification: 182 core regression tests, 25 Studio HTTP/API tests and 13 UI tests passed. Quality checks, schema/client drift, static type checks, lint, formatting and production build passed. Tests cover knowledge creation, editing, confirmed removal, agent isolation, local search, stale revisions, rejection of credential content and symlinks, and explicit excerpt transfer without initiating a model run. No provider calls were made. Manual browser and remote matrix verification remain pending.

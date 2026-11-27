@@ -955,6 +955,49 @@ svg {
   margin-top: 20px;
   align-items: start;
 }
+.knowledge-agent {
+  margin-top: 16px;
+  max-width: 420px;
+}
+.knowledge-documents {
+  display: grid;
+  gap: 8px;
+}
+.knowledge-document {
+  display: flex;
+  text-align: left;
+  align-items: center;
+  gap: 12px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  overflow-wrap: anywhere;
+}
+.knowledge-document > svg {
+  flex-shrink: 0;
+}
+.knowledge-document > span {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+.knowledge-document small,
+.knowledge-hit small {
+  color: var(--muted);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.knowledge-hit {
+  display: grid;
+  gap: 8px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+.knowledge-hit .button {
+  justify-self: start;
+}
 .playground-card {
   padding: 20px;
   min-width: 0;

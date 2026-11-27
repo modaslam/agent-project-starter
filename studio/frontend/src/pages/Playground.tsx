@@ -1,8 +1,16 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Clock, Play, RefreshCw, Square } from 'lucide-react';
 import { type FormEvent, useState } from 'react';
-import { Link } from 'react-router';
-import { cancelPlaygroundRun, getPlaygroundPlan, getPlaygroundRun, type PlaygroundPlan, type PlaygroundRun, type PlaygroundStart, startPlaygroundRun } from '../api/client';
+import { Link, useLocation } from 'react-router';
+import {
+  cancelPlaygroundRun,
+  getPlaygroundPlan,
+  getPlaygroundRun,
+  type PlaygroundPlan,
+  type PlaygroundRun,
+  type PlaygroundStart,
+  startPlaygroundRun,
+} from '../api/client';
 import { useWorkspace } from '../api/queries';
 import { Field, FormMessage } from '../components/forms';
 import { Badge, ErrorPanel, Loading } from '../components/ui';
@@ -19,8 +27,18 @@ function isActive(run: PlaygroundRun | null | undefined) {
   return run?.status === 'RUNNING' || run?.status === 'CANCELLING';
 }
 
-function RunForm({ plan, busy, onRun }: { plan: PlaygroundPlan; busy: boolean; onRun: (body: PlaygroundStart) => Promise<void> }) {
-  const [prompt, setPrompt] = useState('');
+function RunForm({
+  plan,
+  busy,
+  onRun,
+  initialPrompt,
+}: {
+  plan: PlaygroundPlan;
+  busy: boolean;
+  onRun: (body: PlaygroundStart) => Promise<void>;
+  initialPrompt?: string;
+}) {
+  const [prompt, setPrompt] = useState(initialPrompt ?? '');
   const [approved, setApproved] = useState(false);
   const paid = plan.provider !== 'demo';
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -58,7 +76,8 @@ function RunForm({ plan, busy, onRun }: { plan: PlaygroundPlan; busy: boolean; o
       </div>
       {!plan.ready && (
         <div className="form-message form-warning">
-          Set an agent model and its API key in <Link to="/providers">Providers</Link> before running.
+          Set an agent model and its API key in <Link to="/providers">Providers</Link> before
+          running.
         </div>
       )}
       <Field label="Prompt" help="Single-turn test; no tools or stored conversation history.">
@@ -77,25 +96,59 @@ function RunForm({ plan, busy, onRun }: { plan: PlaygroundPlan; busy: boolean; o
       </Field>
       {paid ? (
         <label className="playground-approval form-message form-warning">
-          <input type="checkbox" checked={approved} disabled={busy || !plan.ready} onChange={(event) => setApproved(event.target.checked)} />
-          <span>I approve one potentially billable request to {plan.provider}. The prompt and agent instructions will be sent to the provider.</span>
+          <input
+            type="checkbox"
+            checked={approved}
+            disabled={busy || !plan.ready}
+            onChange={(event) => setApproved(event.target.checked)}
+          />
+          <span>
+            I approve one potentially billable request to {plan.provider}. The prompt and agent
+            instructions will be sent to the provider.
+          </span>
         </label>
       ) : (
-        <p className="form-description">Offline demo returns a scripted response; it does not perform inference.</p>
+        <p className="form-description">
+          Offline demo returns a scripted response; it does not perform inference.
+        </p>
       )}
-      <button type="submit" className="button primary" disabled={busy || !plan.ready || !prompt.trim() || (paid && !approved)}>
+      <button
+        type="submit"
+        className="button primary"
+        disabled={busy || !plan.ready || !prompt.trim() || (paid && !approved)}
+      >
         <Play size={16} /> Run agent
       </button>
     </form>
   );
 }
 
-function RunResult({ run, busy, onCancel }: { run: PlaygroundRun; busy: boolean; onCancel: () => void }) {
+function RunResult({
+  run,
+  busy,
+  onCancel,
+}: {
+  run: PlaygroundRun;
+  busy: boolean;
+  onCancel: () => void;
+}) {
   return (
     <section className="card playground-card">
       <div className="playground-heading">
         <h2>Latest run</h2>
-        <Badge tone={run.status === 'COMPLETED' ? 'green' : run.status === 'FAILED' ? 'red' : isActive(run) ? 'blue' : 'neutral'}>{run.status}</Badge>
+        <Badge
+          tone={
+            run.status === 'COMPLETED'
+              ? 'green'
+              : run.status === 'FAILED'
+                ? 'red'
+                : isActive(run)
+                  ? 'blue'
+                  : 'neutral'
+          }
+        >
+          {run.status}
+        </Badge>
       </div>
       <p className="form-description">
         {run.agent} · {run.provider} {run.model ? `· ${run.model}` : ''}
@@ -120,7 +173,10 @@ function RunResult({ run, busy, onCancel }: { run: PlaygroundRun; busy: boolean;
         </button>
       )}
       {run.status === 'CANCELLING' && (
-        <div className="form-message form-warning">Waiting for the in-flight request to finish. Cancellation discards the response, but provider charges may still apply.</div>
+        <div className="form-message form-warning">
+          Waiting for the in-flight request to finish. Cancellation discards the response, but
+          provider charges may still apply.
+        </div>
       )}
       {run.outcome && run.status !== 'COMPLETED' && (
         <div className="form-message form-warning" role="status">
@@ -131,7 +187,9 @@ function RunResult({ run, busy, onCancel }: { run: PlaygroundRun; busy: boolean;
       {run.response !== null && run.response !== undefined ? (
         <pre className="playground-response">{run.response}</pre>
       ) : (
-        <p className="form-description">{isActive(run) ? 'Waiting for response…' : 'No response available.'}</p>
+        <p className="form-description">
+          {isActive(run) ? 'Waiting for response…' : 'No response available.'}
+        </p>
       )}
       <h3>Execution timeline</h3>
       <ol className="playground-timeline">
@@ -156,11 +214,17 @@ function RunResult({ run, busy, onCancel }: { run: PlaygroundRun; busy: boolean;
 export function PlaygroundPage() {
   const client = useQueryClient();
   const workspace = useWorkspace();
-  const [selected, setSelected] = useState('');
+  const location = useLocation();
+  const incoming = location.state as { knowledgeAgent?: string; knowledgePrompt?: string } | null;
+  const [selected, setSelected] = useState(incoming?.knowledgeAgent ?? '');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
   const agents = workspace.data?.agents.filter((agent) => agent.config_status !== 'invalid') ?? [];
-  const name = selected || agents.find((agent) => agent.name === 'text-assistant')?.name || agents[0]?.name || '';
+  const name =
+    selected ||
+    agents.find((agent) => agent.name === 'text-assistant')?.name ||
+    agents[0]?.name ||
+    '';
   const plan = useQuery({
     queryKey: ['playground-plan', name],
     queryFn: ({ signal }) => getPlaygroundPlan(name, signal),
@@ -213,7 +277,8 @@ export function PlaygroundPage() {
         <Badge tone="blue">Text-only · No tools</Badge>
       </div>
       <div className="form-message form-warning">
-        Runs use the agent's effective provider and model. No session storage, memory, tools or automatic retries. The latest result stays in server memory for up to 10 minutes of
+        Runs use the agent's effective provider and model. No session storage, memory, tools or
+        automatic retries. The latest result stays in server memory for up to 10 minutes of
         availability.
       </div>
       <FormMessage error={error} />
@@ -221,7 +286,12 @@ export function PlaygroundPage() {
         <section className="card playground-card">
           <div className="playground-heading">
             <h2>Configure run</h2>
-            <button type="button" className="button secondary" disabled={busy || !name || plan.isFetching} onClick={() => void plan.refetch()}>
+            <button
+              type="button"
+              className="button secondary"
+              disabled={busy || !name || plan.isFetching}
+              onClick={() => void plan.refetch()}
+            >
               <RefreshCw size={15} /> Refresh plan
             </button>
           </div>
@@ -234,7 +304,11 @@ export function PlaygroundPage() {
           ) : (
             <>
               <Field label="Agent">
-                <select value={name} disabled={active || busy} onChange={(event) => setSelected(event.target.value)}>
+                <select
+                  value={name}
+                  disabled={active || busy}
+                  onChange={(event) => setSelected(event.target.value)}
+                >
                   {agents.map((agent) => (
                     <option key={agent.name} value={agent.name}>
                       {agent.name}
@@ -252,7 +326,15 @@ export function PlaygroundPage() {
               ) : !plan.data ? (
                 <Loading>Preparing run…</Loading>
               ) : (
-                <RunForm key={plan.data.revision} plan={plan.data} busy={busy || active || !state.data || state.isError || plan.isFetching} onRun={start} />
+                <RunForm
+                  key={plan.data.revision}
+                  plan={plan.data}
+                  busy={busy || active || !state.data || state.isError || plan.isFetching}
+                  onRun={start}
+                  initialPrompt={
+                    name === incoming?.knowledgeAgent ? incoming?.knowledgePrompt : undefined
+                  }
+                />
               )}
             </>
           )}
@@ -266,7 +348,9 @@ export function PlaygroundPage() {
         ) : (
           <section className="card playground-card">
             <h2>Latest run</h2>
-            <p className="form-description">Submit a prompt to see the response, duration, usage and timeline here.</p>
+            <p className="form-description">
+              Submit a prompt to see the response, duration, usage and timeline here.
+            </p>
           </section>
         )}
       </div>

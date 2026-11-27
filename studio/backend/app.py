@@ -13,6 +13,7 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from runtime.definitions import ROOT, toolset_names
 
+from . import knowledge
 from .credentials import Provider, inventory, update
 from .management import ManagementError, create_agent, save_config, save_instructions, snapshot
 from .models import (
@@ -24,6 +25,11 @@ from .models import (
     CredentialEdit,
     Health,
     InstructionsEdit,
+    KnowledgeCollection,
+    KnowledgeEdit,
+    KnowledgeRemove,
+    KnowledgeResults,
+    KnowledgeSearch,
     PlaygroundCancel,
     PlaygroundPlan,
     PlaygroundRun,
@@ -147,6 +153,78 @@ def create_app(root: Path = ROOT, *, serve_frontend: bool = True) -> FastAPI:
     def session(request: Request) -> Session:
         require_scope(request)
         return Session(token=token)
+
+    @app.get(
+        "/api/v1/agents/{name}/knowledge",
+        response_model=KnowledgeCollection,
+        operation_id="getKnowledge",
+    )
+    def get_knowledge(name: str, request: Request) -> KnowledgeCollection:
+        require_token(request)
+        try:
+            with edits:
+                return knowledge.collection(root, name)
+        except ManagementError:
+            raise
+        except (OSError, ValueError, RuntimeError):
+            raise HTTPException(
+                status_code=409, detail="Review the local knowledge collection"
+            ) from None
+
+    @app.put(
+        "/api/v1/agents/{name}/knowledge",
+        response_model=KnowledgeCollection,
+        operation_id="saveKnowledge",
+    )
+    def save_knowledge(
+        name: str, request: KnowledgeEdit, http_request: Request
+    ) -> KnowledgeCollection:
+        require_token(http_request, mutation=True)
+        try:
+            with edits:
+                return knowledge.update(root, name, request)
+        except ManagementError:
+            raise
+        except (OSError, ValueError, RuntimeError):
+            raise HTTPException(status_code=409, detail="Unable to save local knowledge") from None
+
+    @app.post(
+        "/api/v1/agents/{name}/knowledge/remove",
+        response_model=KnowledgeCollection,
+        operation_id="removeKnowledge",
+    )
+    def remove_knowledge(
+        name: str, request: KnowledgeRemove, http_request: Request
+    ) -> KnowledgeCollection:
+        require_token(http_request, mutation=True)
+        try:
+            with edits:
+                return knowledge.update(root, name, request)
+        except ManagementError:
+            raise
+        except (OSError, ValueError, RuntimeError):
+            raise HTTPException(
+                status_code=409, detail="Unable to remove local knowledge"
+            ) from None
+
+    @app.post(
+        "/api/v1/agents/{name}/knowledge/search",
+        response_model=KnowledgeResults,
+        operation_id="searchKnowledge",
+    )
+    def search_knowledge(
+        name: str, request: KnowledgeSearch, http_request: Request
+    ) -> KnowledgeResults:
+        require_token(http_request, mutation=True)
+        try:
+            with edits:
+                return knowledge.search(root, name, request.query)
+        except ManagementError:
+            raise
+        except (OSError, ValueError, RuntimeError):
+            raise HTTPException(
+                status_code=409, detail="Unable to search local knowledge"
+            ) from None
 
     @app.get(
         "/api/v1/agents/{name}/playground",

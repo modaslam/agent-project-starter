@@ -13,6 +13,10 @@ export type PlaygroundPlan = components['schemas']['PlaygroundPlan'];
 export type PlaygroundRun = components['schemas']['PlaygroundRun'];
 export type PlaygroundState = components['schemas']['PlaygroundState'];
 export type PlaygroundStart = components['schemas']['PlaygroundStart'];
+export type KnowledgeCollection = components['schemas']['KnowledgeCollection'];
+export type KnowledgeDocument = components['schemas']['KnowledgeDocument'];
+export type KnowledgeEdit = components['schemas']['KnowledgeEdit'];
+export type KnowledgeHit = components['schemas']['KnowledgeHit'];
 
 const api = createClient<paths>({ baseUrl: '' });
 
@@ -32,6 +36,56 @@ async function sessionHeaders(signal?: AbortSignal): Promise<Record<string, stri
   if (!result.data)
     throw new Error('Could not establish the local Studio session. Reload this page.');
   return { 'X-Studio-Token': result.data.token };
+}
+
+export async function getKnowledge(
+  name: string,
+  signal?: AbortSignal,
+): Promise<KnowledgeCollection> {
+  const result = await api.GET('/api/v1/agents/{name}/knowledge', {
+    params: { path: { name } },
+    headers: await sessionHeaders(signal),
+    signal,
+  });
+  if (!result.data) throw apiError(result.error, 'Could not load knowledge.');
+  return result.data;
+}
+
+export async function saveKnowledge(
+  name: string,
+  body: KnowledgeEdit,
+): Promise<KnowledgeCollection> {
+  const result = await api.PUT('/api/v1/agents/{name}/knowledge', {
+    params: { path: { name } },
+    body,
+    headers: await sessionHeaders(),
+  });
+  if (!result.data) throw apiError(result.error, 'Could not save knowledge.');
+  return result.data;
+}
+
+export async function removeKnowledge(
+  name: string,
+  id: string,
+  revision: string,
+): Promise<KnowledgeCollection> {
+  const result = await api.POST('/api/v1/agents/{name}/knowledge/remove', {
+    params: { path: { name } },
+    body: { id, revision },
+    headers: await sessionHeaders(),
+  });
+  if (!result.data) throw apiError(result.error, 'Could not remove knowledge.');
+  return result.data;
+}
+
+export async function searchKnowledge(name: string, query: string): Promise<KnowledgeHit[]> {
+  const result = await api.POST('/api/v1/agents/{name}/knowledge/search', {
+    params: { path: { name } },
+    body: { query },
+    headers: await sessionHeaders(),
+  });
+  if (!result.data) throw apiError(result.error, 'Could not search knowledge.');
+  return result.data.hits;
 }
 
 export async function getPlaygroundPlan(

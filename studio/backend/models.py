@@ -70,6 +70,51 @@ class CredentialEdit(BaseModel):
     credential: SecretStr | None = Field(max_length=4096)
 
 
+class KnowledgeContent(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    title: str = Field(min_length=1, max_length=120)
+    source: str = Field(min_length=1, max_length=300)
+    text: str = Field(min_length=1, max_length=12000)
+
+
+class KnowledgeDocument(KnowledgeContent):
+    id: str = Field(pattern=r"^[a-f0-9]{32}$")
+    updated_at: str
+
+
+class KnowledgeCollection(BaseModel):
+    revision: str
+    documents: list[KnowledgeDocument]
+
+
+class KnowledgeEdit(KnowledgeContent):
+    revision: str = Field(pattern=r"^[a-f0-9]{64}$")
+    id: str | None = Field(default=None, pattern=r"^[a-f0-9]{32}$")
+
+
+class KnowledgeRemove(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    revision: str = Field(pattern=r"^[a-f0-9]{64}$")
+    id: str = Field(pattern=r"^[a-f0-9]{32}$")
+
+
+class KnowledgeSearch(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    query: str = Field(min_length=1, max_length=500)
+
+
+class KnowledgeHit(BaseModel):
+    id: str
+    title: str
+    source: str
+    excerpt: str
+    matched_terms: int
+
+
+class KnowledgeResults(BaseModel):
+    hits: list[KnowledgeHit]
+
+
 class PlaygroundPlan(BaseModel):
     agent: str
     provider: Literal["demo", "openai", "claude"]

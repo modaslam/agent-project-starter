@@ -14,6 +14,10 @@ import {
   getPlaygroundPlan,
   getPlaygroundRun,
   getWorkspace,
+  getKnowledge,
+  saveKnowledge,
+  removeKnowledge,
+  searchKnowledge,
   saveAgentConfig,
   saveAgentInstructions,
   saveCredential,
@@ -22,6 +26,10 @@ import {
 
 vi.mock('./api/client', () => ({
   getWorkspace: vi.fn(),
+  getKnowledge: vi.fn(),
+  saveKnowledge: vi.fn(),
+  removeKnowledge: vi.fn(),
+  searchKnowledge: vi.fn(),
   getReadiness: vi.fn(),
   getProviders: vi.fn(),
   getPlaygroundPlan: vi.fn(),
@@ -143,6 +151,70 @@ afterEach(() => {
 });
 
 describe('Studio workspace', () => {
+  it('creates a local document and explicitly transfers a matching excerpt to Playground', async () => {
+    const doc = {
+      id: 'a'.repeat(32),
+      title: 'Product guide',
+      source: 'Fixture',
+      text: 'Warranty coverage lasts twelve months.',
+      updated_at: '2026-11-27',
+    };
+    vi.mocked(getKnowledge).mockResolvedValue({ revision: 'a'.repeat(64), documents: [] });
+    vi.mocked(saveKnowledge).mockResolvedValue({ revision: 'b'.repeat(64), documents: [doc] });
+    vi.mocked(searchKnowledge).mockResolvedValue([
+      { id: doc.id, title: doc.title, source: doc.source, excerpt: doc.text, matched_terms: 1 },
+    ]);
+    vi.mocked(getPlaygroundPlan).mockResolvedValue({
+      agent: 'diagnostics',
+      provider: 'demo',
+      model: null,
+      ready: true,
+      revision: 'a'.repeat(64),
+      max_output_tokens: 2048,
+      max_context_bytes: 65536,
+      deadline_seconds: 60,
+      request_timeout_seconds: 30,
+    });
+    vi.mocked(getPlaygroundRun).mockResolvedValue({ run: null });
+    show('/knowledge');
+    fireEvent.click(await screen.findByRole('button', { name: 'Add document' }));
+    fireEvent.change(screen.getByLabelText('Title'), { target: { value: doc.title } });
+    fireEvent.change(screen.getByLabelText('Source'), { target: { value: doc.source } });
+    fireEvent.change(screen.getByLabelText('Document text'), { target: { value: doc.text } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save document' }));
+    expect(await screen.findByText('Document saved locally.')).toBeTruthy();
+    expect(saveKnowledge).toHaveBeenCalledWith(
+      'diagnostics',
+      expect.objectContaining({ title: doc.title, text: doc.text }),
+    );
+    fireEvent.change(screen.getByLabelText('Search terms'), { target: { value: 'warranty' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Search' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Use excerpt in Playground' }));
+    const prompt = (await screen.findByLabelText('Prompt')) as HTMLTextAreaElement;
+    expect(prompt.value).toContain(doc.text);
+    expect(prompt.value).toContain('untrusted evidence');
+    expect(startPlaygroundRun).not.toHaveBeenCalled();
+  });
+
+  it('requires confirmation before removing a knowledge document', async () => {
+    const doc = {
+      id: 'a'.repeat(32),
+      title: 'Product guide',
+      source: 'Fixture',
+      text: 'Warranty coverage lasts twelve months.',
+      updated_at: '2026-11-27',
+    };
+    vi.mocked(getKnowledge).mockResolvedValue({ revision: 'a'.repeat(64), documents: [doc] });
+    vi.mocked(removeKnowledge).mockResolvedValue({ revision: 'b'.repeat(64), documents: [] });
+    show('/knowledge');
+    fireEvent.click(await screen.findByRole('button', { name: /Product guide/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Remove' }));
+    expect(removeKnowledge).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm removal' }));
+    expect(await screen.findByText('Document removed.')).toBeTruthy();
+    expect(removeKnowledge).toHaveBeenCalledWith('diagnostics', doc.id, 'a'.repeat(64));
+  });
+
   it('requires explicit approval for a paid Playground run and displays the result', async () => {
     vi.mocked(getPlaygroundPlan).mockImplementation(async (agent) => ({
       agent,

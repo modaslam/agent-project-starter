@@ -2,7 +2,9 @@
 
 Studio is a local developer UI for the repository's existing Python agent runtime. It is intentionally part of this template so it can evolve alongside the CLI without duplicating configuration and orchestration logic. The core repository has no Studio dependency and works without Node or FastAPI at runtime.
 
-## Phase 4 capabilities
+## Phase 5 capabilities
+
+- Knowledge page: create, edit, remove and search local plain-text/Markdown references scoped to an agent. Search ranks matching words and returns excerpts with provenance. Explicitly transfer a selected excerpt into the editable Playground prompt; no automatic retrieval or model calls are made.
 
 - Playground: select an agent, review its effective model and execution limits, enter a prompt and run a single text-only request. View output, elapsed time, provider-reported token counts and execution timeline. Explicit approval is required for each potentially billable run.
 
@@ -56,7 +58,13 @@ Provider credentials remain in `.env` / exported variables. Open Providers to ma
 3. Run agent. The existing Python run loop performs at most one model request, with zero tool rounds and zero tool calls. Limits are further capped to 4,096 output tokens, 65,536 context bytes and a 60-second runtime deadline; the provider request uses the smaller configured timeout. The network timeout is a socket timeout, not a guaranteed wall-clock interruption of remote work. No retries, SQLite, memory retrieval, telemetry files or other runtime state are enabled by the UI.
 4. Review the response, reported token counts and timeline. A missing usage value remains unknown rather than zero. Failure displays a classified outcome, not raw provider errors. Cancel requests discard the response once the in-flight operation returns; they cannot guarantee a provider stops or avoids charging. A second run remains blocked until the first finishes. Closing the page does not cancel the run; returning shows the latest status. Only one recent result is available, for ten minutes after completion or until the next run/server restart; there is no durable history.
 
-Planned follow-ups: local knowledge management (Phase 5), read-only visual agent/workflow diagrams using the execution-event contract (Phase 6), evaluation review (Phase 7), and session/memory/monitoring views (Phase 8).
+## Manage local knowledge
+
+Choose Knowledge and select an agent. Add a title, source description and document text. Notes are stored as private plaintext JSON under `.agent-state/studio-knowledge/NAME.json`, which is gitignored; they are separate from the repository's tracked `knowledge/` profiles and runtime memory. The UI does not import arbitrary paths or fetch source URLs. Each collection supports at most 24 documents and 128 KiB serialized data, with 12,000 characters per document. Save/remove operations use optimistic file revisions and atomic replacement. Protect the local files and backups; removal is not secure erasure.
+
+Search the collection by words. Deterministic, case-insensitive lexical search ranks excerpts by matched distinct words and returns up to eight documents with a source and excerpt. This is not vector/semantic search; no embeddings, remote requests, model calls or database dependency are used. Select Use excerpt in Playground to prefill the prompt with labeled reference evidence. Edit the question and review the entire prompt before running. This is an explicit copy of the excerpt, not a live attachment or a trusted instruction. Only the existing paid-run approval can send it to a provider. Model output is not written back to knowledge automatically.
+
+Planned follow-ups: optional local semantic retrieval, read-only visual agent/workflow diagrams using the execution-event contract (Phase 6), evaluation review (Phase 7), and session/memory/monitoring views (Phase 8).
 
 ## Stack and boundaries
 
