@@ -942,6 +942,44 @@ svg {
   border-color: #f3e1b4;
   display: block;
 }
+.provider-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+  gap: 16px;
+  margin-top: 20px;
+}
+.provider-card {
+  padding: 20px;
+  min-width: 0;
+}
+.provider-card-heading,
+.provider-card-heading > div,
+.provider-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.provider-card-heading {
+  justify-content: space-between;
+}
+.provider-card-heading h2 {
+  margin: 0;
+  font-size: 17px;
+}
+.provider-variable {
+  font-family: monospace;
+  overflow-wrap: anywhere;
+}
+.provider-form {
+  display: grid;
+  gap: 12px;
+  margin-top: 20px;
+}
+.provider-card p {
+  color: var(--muted);
+  font-size: 13px;
+}
 .wizard-steps {
   display: flex;
   gap: 16px;

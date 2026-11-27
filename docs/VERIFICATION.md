@@ -49,12 +49,14 @@ Added project-wide basic Pyright checking, Ruff lint/format gates, pinned develo
 
 ## Acceptance automation update
 
-190 offline tests pass locally, including environment precedence, safe local parsing, opted-in synthetic execution, actual handler evidence, judge-input roundtrip, no-overwrite and dry-run. See [acceptance workflow](ACCEPTANCE.md) for the earlier user-reported live OpenAI/judge runs and limitations. Automated live acceptance, native harness and remote OS runs remain pending.
+The prior acceptance repository reported 190 passing offline tests, including environment precedence, safe local parsing, opted-in synthetic execution, actual handler evidence, judge-input roundtrip, no-overwrite and dry-run. Its acceptance workflow and tests are not included in this snapshot. Automated live acceptance, native harness and remote OS runs remain pending.
 
 ## Studio Phase 1 update
 
 The optional [Agent Studio](../studio/README.md) passed all 190 core tests plus eight HTTP/API tests and four frontend behavior tests on Linux with Python 3.11 and Node 24. Lint, formatting, backend/frontend type checks, schema/client drift checks and the production build passed. Browser smoke checks against the locally built frontend served by Uvicorn verified the dashboard, agent filtering, readiness switching and responsive layouts at 1440px and 390px with no browser console errors. npm audit reported zero known advisories for the installed frontend lock at the time of verification. No provider requests were made. The remote Studio matrix, live automation, native harnesses and public/multi-user hosting are not verified or enabled by this update.
 
 ## Studio Phase 2 update
+
+Phase 3 local verification (Linux, Python 3.12, Node 24): 19 Studio API tests, 9 UI tests, OpenAPI/client drift, backend and frontend type checks, lint, formatting and production build passed. Core quality and 182 offline regression tests passed. No live provider calls or authentication checks were performed. Remote matrix and manual browser checks for Phase 3 remain pending.
 
 The 190 core regression tests, 17 Studio HTTP/API tests and eight frontend behavior tests passed locally on Linux. Checks cover explicit creation, duplicate rejection, local token/origin validation, allowlisted configuration updates, preserving unexposed settings, stale and external revision conflicts, credentials not echoed, overridden/symlinked files rejected, and real readiness timing. Type, formatting, lint, generated client/schema checks and frontend build passed. Real Chromium smoke testing against a disposable starter copy confirmed the wizard review/creation, separate configuration and prompt saves, persisted bytes, rechecking readiness, and 1440px/390px layouts without browser console errors. Creation through the Vite development proxy also passed. npm audit returned zero known advisories for the updated lock at verification time. No provider calls or runtime state files resulted. Remote cross-platform CI and live execution remain pending.

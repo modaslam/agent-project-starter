@@ -7,6 +7,8 @@ export type Readiness = components['schemas']['Readiness'];
 export type AgentCreate = components['schemas']['AgentCreate'];
 export type AgentEditor = components['schemas']['AgentEditor'];
 export type EditableSettings = components['schemas']['EditableSettings'];
+export type ProviderStatus = components['schemas']['ProviderStatus'];
+export type Providers = components['schemas']['Providers'];
 
 const api = createClient<paths>({ baseUrl: '' });
 
@@ -26,6 +28,29 @@ async function sessionHeaders(signal?: AbortSignal): Promise<Record<string, stri
   if (!result.data)
     throw new Error('Could not establish the local Studio session. Reload this page.');
   return { 'X-Studio-Token': result.data.token };
+}
+
+export async function getProviders(signal?: AbortSignal): Promise<Providers> {
+  const result = await api.GET('/api/v1/providers', {
+    headers: await sessionHeaders(signal),
+    signal,
+  });
+  if (!result.data) throw apiError(result.error, 'Could not load providers.');
+  return result.data;
+}
+
+export async function saveCredential(
+  provider: 'openai' | 'claude',
+  revision: string,
+  credential: string | null,
+): Promise<Providers> {
+  const result = await api.PUT('/api/v1/providers/{provider}', {
+    params: { path: { provider } },
+    body: { revision, credential },
+    headers: await sessionHeaders(),
+  });
+  if (!result.data) throw apiError(result.error, 'Could not save credential.');
+  return result.data;
 }
 
 export async function getCreationOptions(signal?: AbortSignal) {

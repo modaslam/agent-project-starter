@@ -1,10 +1,12 @@
 # ADR 0002: Optional, local Agent Studio
 
-Status: accepted for Phase 1 and extended in Phase 2 (2026-11-27).
+Status: extended in Phase 3 (2026-11-27).
 
 Keep the UI in the starter under studio/, with distinct optional Python and Node dependency locks and a dedicated verification command. The runtime and CLI must not import Studio. Start with a single trusted local workspace; avoid a hosted or multi-tenant assumption. FastAPI handles typed contracts and derives OpenAPI. React/TypeScript/Vite provide a separate application with route boundaries, server-state caching, shared UI tokens, and a generated client. No additional database is required; future session and metric views should use existing runtime abstractions.
 
 The Phase 1 boundary was read-only local inspection. Phase 2 adds local project scaffold creation and scoped configuration/instructions editing. Agency and evaluation execution should remain explicit and bounded. UI milestones:
+
+Phase 3 adds scoped, write-only management of the two supported provider credentials in project-root `.env`, with exported environment precedence, optimistic revision checks and restrictive atomic writes. No API key retrieval, model discovery, authentication test or live prompt call is introduced.
 
 1. Implemented: agent creation and controlled configuration editing via shared initializer/validation functions, with revision checks, no arbitrary paths and no secret file editing. React Hook Form provides reusable typed form state; the generated OpenAPI contract remains authoritative at the HTTP boundary.
 2. Prompt playground using the existing run loop, explicit request approval for live providers, bounded job lifecycle, cancellation semantics, safe trace projection and usage review.

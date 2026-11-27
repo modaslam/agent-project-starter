@@ -269,6 +269,36 @@
         "title": "CreationOptions",
         "type": "object"
       },
+      "CredentialEdit": {
+        "additionalProperties": false,
+        "properties": {
+          "credential": {
+            "anyOf": [
+              {
+                "format": "password",
+                "maxLength": 4096,
+                "type": "string",
+                "writeOnly": true
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Credential"
+          },
+          "revision": {
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Revision",
+            "type": "string"
+          }
+        },
+        "required": [
+          "revision",
+          "credential"
+        ],
+        "title": "CredentialEdit",
+        "type": "object"
+      },
       "EditableSettings": {
         "additionalProperties": false,
         "description": "Allowlisted persisted settings; deliberately excludes paths and transient actions.",
@@ -468,6 +498,66 @@
           "instructions"
         ],
         "title": "InstructionsEdit",
+        "type": "object"
+      },
+      "ProviderStatus": {
+        "properties": {
+          "configured": {
+            "title": "Configured",
+            "type": "boolean"
+          },
+          "provider": {
+            "enum": [
+              "demo",
+              "openai",
+              "claude"
+            ],
+            "title": "Provider",
+            "type": "string"
+          },
+          "saved_locally": {
+            "title": "Saved Locally",
+            "type": "boolean"
+          },
+          "source": {
+            "enum": [
+              "not_required",
+              "missing",
+              "dotenv",
+              "exported"
+            ],
+            "title": "Source",
+            "type": "string"
+          }
+        },
+        "required": [
+          "provider",
+          "source",
+          "configured",
+          "saved_locally"
+        ],
+        "title": "ProviderStatus",
+        "type": "object"
+      },
+      "Providers": {
+        "properties": {
+          "providers": {
+            "items": {
+              "$ref": "#/components/schemas/ProviderStatus"
+            },
+            "title": "Providers",
+            "type": "array"
+          },
+          "revision": {
+            "title": "Revision",
+            "type": "string"
+          }
+        },
+        "required": [
+          "revision",
+          "providers"
+        ],
+        "title": "Providers",
         "type": "object"
       },
       "Readiness": {
@@ -923,6 +1013,77 @@
           }
         },
         "summary": "Health"
+      }
+    },
+    "/api/v1/providers": {
+      "get": {
+        "operationId": "getProviders",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Providers"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Providers"
+      }
+    },
+    "/api/v1/providers/{provider}": {
+      "put": {
+        "operationId": "saveCredential",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "provider",
+            "required": true,
+            "schema": {
+              "enum": [
+                "openai",
+                "claude"
+              ],
+              "title": "Provider",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CredentialEdit"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Providers"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Credential"
       }
     },
     "/api/v1/session": {

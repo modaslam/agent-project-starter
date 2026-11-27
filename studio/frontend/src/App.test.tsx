@@ -9,14 +9,18 @@ import {
   getAgentEditor,
   getCreationOptions,
   getReadiness,
+  getProviders,
   getWorkspace,
   saveAgentConfig,
   saveAgentInstructions,
+  saveCredential,
 } from './api/client';
 
 vi.mock('./api/client', () => ({
   getWorkspace: vi.fn(),
   getReadiness: vi.fn(),
+  getProviders: vi.fn(),
+  saveCredential: vi.fn(),
   createAgent: vi.fn(),
   getAgentEditor: vi.fn(),
   getCreationOptions: vi.fn(),
@@ -218,6 +222,45 @@ describe('Studio workspace', () => {
       'a'.repeat(64),
       expect.objectContaining({ max_calls: 4 }),
     );
+  });
+
+  it('saves a write-only provider key and clears the password field', async () => {
+    const status = {
+      revision: 'a'.repeat(64),
+      providers: [
+        {
+          provider: 'openai' as const,
+          source: 'missing' as const,
+          configured: false,
+          saved_locally: false,
+        },
+        {
+          provider: 'claude' as const,
+          source: 'exported' as const,
+          configured: true,
+          saved_locally: false,
+        },
+      ],
+    };
+    vi.mocked(getProviders).mockResolvedValue(status);
+    vi.mocked(saveCredential).mockResolvedValue({
+      ...status,
+      providers: [
+        { provider: 'openai', source: 'dotenv', configured: true, saved_locally: true },
+        { provider: 'claude', source: 'exported', configured: true, saved_locally: false },
+      ],
+    });
+    show('/providers');
+    await screen.findByRole('heading', { name: 'OpenAI' });
+    const input = screen.getByLabelText('API key') as HTMLInputElement;
+    expect(input.type).toBe('password');
+    fireEvent.change(input, { target: { value: 'synthetic-test-key' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save key' }));
+    expect(await screen.findByText('Local key saved.')).toBeTruthy();
+    expect(input.value).toBe('');
+    expect(saveCredential).toHaveBeenCalledWith('openai', status.revision, 'synthetic-test-key');
+    fireEvent.click(screen.getByRole('button', { name: 'Remove key' }));
+    expect(screen.getByRole('button', { name: 'Confirm removal' })).toBeTruthy();
   });
 
   it('retains instructions after a rejected stale save', async () => {

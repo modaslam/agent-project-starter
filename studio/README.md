@@ -2,7 +2,10 @@
 
 Studio is a local developer UI for the repository's existing Python agent runtime. It is intentionally part of this template so it can evolve alongside the CLI without duplicating configuration and orchestration logic. The core repository has no Studio dependency and works without Node or FastAPI at runtime.
 
-## Phase 2 capabilities
+## Phase 3 capabilities
+
+- Providers page: view offline demo, OpenAI and Claude credential presence and source; add, replace or explicitly remove a local provider key. The API never returns keys, and no provider authentication or model calls occur.
+- Exported environment values take precedence (including empty values); edit those outside Studio. Local changes update only the selected provider assignment in the gitignored project-root `.env`, preserving unrelated lines and using restrictive temporary files and revision checks.
 
 - Workspace overview with counts derived from real registered agent definitions and effective settings.
 - Searchable agent catalog (built-in and project-generated definitions); provider/model and tool count are read-only metadata.
@@ -42,7 +45,7 @@ Project declarations are discovered only under `runtime/agents/NAME/definition.j
 3. Save configuration and instructions separately. Each save checks the current file revision and atomically replaces only its selected file. No extra fields, paths or built-in templates are overwritten. Custom/overridden instruction paths cannot be edited here. External changes are detected by revision check; if rejected, preserve your draft text and select Reload files to reopen the saved values. Avoid simultaneous editing in external editors and Studio; the check is optimistic, not a cross-process transaction. Unsaved changes are marked; leaving an editor within Studio discards unsaved edits.
 4. Open Check readiness for the agent. The checks show a fresh completion timestamp and duration and report local readiness without API authentication or model calls. Review the generated draft knowledge profile separately.
 
-Provider credentials remain in `.env` / exported variables. The editor blocks content containing a known configured provider credential; do not use it as a secret editor. Never copy a credential into the model identifier or instructions. No delete, rename, tool handler code, arbitrary file editing or paid execution endpoints exist in this release.
+Provider credentials remain in `.env` / exported variables. Open Providers to manage local keys. The agent editor blocks content containing a known configured provider credential; do not use it as a secret editor. Never copy a credential into the model identifier or instructions. No agent delete, rename, tool handler code, arbitrary file editing or paid execution endpoints exist in this release.
 
 ## Stack and boundaries
 

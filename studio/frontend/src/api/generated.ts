@@ -123,6 +123,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/providers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Providers */
+        get: operations["getProviders"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/providers/{provider}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Credential */
+        put: operations["saveCredential"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/session": {
         parameters: {
             query?: never;
@@ -236,6 +270,13 @@ export interface components {
             /** Toolsets */
             toolsets: string[];
         };
+        /** CredentialEdit */
+        CredentialEdit: {
+            /** Credential */
+            credential: string | null;
+            /** Revision */
+            revision: string;
+        };
         /**
          * EditableSettings
          * @description Allowlisted persisted settings; deliberately excludes paths and transient actions.
@@ -315,6 +356,30 @@ export interface components {
         InstructionsEdit: {
             /** Instructions */
             instructions: string;
+            /** Revision */
+            revision: string;
+        };
+        /** ProviderStatus */
+        ProviderStatus: {
+            /** Configured */
+            configured: boolean;
+            /**
+             * Provider
+             * @enum {string}
+             */
+            provider: "demo" | "openai" | "claude";
+            /** Saved Locally */
+            saved_locally: boolean;
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "not_required" | "missing" | "dotenv" | "exported";
+        };
+        /** Providers */
+        Providers: {
+            /** Providers */
+            providers: components["schemas"]["ProviderStatus"][];
             /** Revision */
             revision: string;
         };
@@ -615,6 +680,61 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Health"];
+                };
+            };
+        };
+    };
+    getProviders: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Providers"];
+                };
+            };
+        };
+    };
+    saveCredential: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                provider: "openai" | "claude";
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CredentialEdit"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Providers"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

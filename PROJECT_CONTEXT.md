@@ -176,7 +176,7 @@ As of this guide's update:
 | Surface | State |
 | --- | --- |
 | Offline tests | 190 passed locally on Linux; automated live acceptance and remote OS jobs pending |
-| Optional Studio | 17 API + 8 UI tests, local Linux Python 3.11 / Node 24 build and desktop/mobile browser agent creation, editing and readiness smoke passed; remote Studio matrix pending |
+| Optional Studio | Phase 3 adds offline provider credential management and regression tests; remote Studio matrix pending. Phase 2 desktop/mobile browser creation, editing and readiness smoke previously passed. |
 | Extracted archive | Successfully checked after packaging the preceding readiness changes; rechecked when this guide is packaged |
 | Remote CI | 12 jobs configured: Linux/macOS/Windows × Python 3.11/3.12/3.13/3.14; execution pending upload |
 | Codex native test | CLI 0.167.0-alpha.4 available; initialization failed due to read-only harness state location, before discovery |
@@ -238,6 +238,8 @@ Optional judging uses `python -m evals.judge` with separate config, cases, and s
 
 Judge source: evals/judge.py; config: evals/judge-config.example.json; input: evals/judge-input.example.json; offline tests: tests/test_judge.py. Pyright includes evals/.
 
-Acceptance automation: `python -m evals.acceptance --config PATH` uses the synthetic diagnostics registry and [runtime case suite](evals/runtime-cases.json). See [acceptance workflow](docs/ACCEPTANCE.md) for output files, trace evidence and judge integration. [Local environment configuration](docs/ENVIRONMENT.md) is implemented in runtime/environment.py with exported variables overriding `.env`; init ignores local credentials. User-reported manual OpenAI and judge live results were observed in a separate acceptance repository; automated live runs remain pending. New contracts are in tests/test_acceptance.py.
+Acceptance automation was previously described in a separate acceptance repository; `evals.acceptance`, `evals/runtime-cases.json`, `docs/ACCEPTANCE.md` and `tests/test_acceptance.py` are not included in this source snapshot. [Local environment configuration](docs/ENVIRONMENT.md) is implemented in runtime/environment.py with exported variables overriding `.env`; init ignores local credentials. User-reported manual OpenAI and judge live results were observed in the separate acceptance repository; automated live runs remain pending.
 
 Optional [Agent Studio](studio/README.md) lives under studio/. Its FastAPI backend (studio/backend/) reuses runtime definitions, initializer, configuration and doctor, serving the built React frontend (studio/frontend/). Node 24.15+ within 24.x and optional hash-locked Python dependencies are needed only for Studio. Launch with `python -m studio.backend` after building with `npm run build --prefix studio/frontend`; verify with `python -m studio.check`. API schema/type generation is checked; the core CLI does not import Studio. Phase 2 adds scoped local create/save operations with an ephemeral token, browser origin checks and optimistic revisions, reusable forms, and readiness completion timing. No live execution, evaluation, arbitrary paths or runtime state management UI. See [ADR 0002](docs/decisions/0002-agent-studio.md) for release boundaries and architecture.
+
+Phase 3 adds Providers with write-only local OpenAI/Claude keys managed through `studio/backend/credentials.py` and the existing scoped API. The demo provider needs no key. See [local environment](docs/ENVIRONMENT.md) for precedence, persistence and trust boundaries. No live requests are made.

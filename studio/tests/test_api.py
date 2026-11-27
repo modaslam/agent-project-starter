@@ -159,6 +159,8 @@ class StudioApiTests(unittest.IsolatedAsyncioTestCase):
                 "/api/v1/workspace",
                 "/api/v1/agents/{name}/readiness",
                 "/api/v1/session",
+                "/api/v1/providers",
+                "/api/v1/providers/{provider}",
                 "/api/v1/agents/options",
                 "/api/v1/agents",
                 "/api/v1/agents/{name}/editor",
@@ -175,9 +177,60 @@ class StudioApiTests(unittest.IsolatedAsyncioTestCase):
             },
             {
                 ("/api/v1/agents", "post"),
+                ("/api/v1/providers/{provider}", "put"),
                 ("/api/v1/agents/{name}/config", "put"),
                 ("/api/v1/agents/{name}/instructions", "put"),
             },
+        )
+
+    async def test_provider_credentials_write_only_and_revision_checked(self):
+        path = self.root / ".env"
+        path.write_text("# Keep this\nAGENT_MODEL=test-model\nOTHER=value\n", encoding="utf-8")
+        headers = await self.headers()
+        self.assertEqual((await self.client.get("/api/v1/providers")).status_code, 403)
+        initial = await self.client.get("/api/v1/providers", headers=headers)
+        body = {"revision": initial.json()["revision"], "credential": "synthetic-test-key"}
+        url = "/api/v1/providers/openai"
+        self.assertEqual((await self.client.put(url, json=body)).status_code, 403)
+        saved = await self.client.put(url, headers=headers, json=body)
+        self.assertEqual(saved.status_code, 200, saved.text)
+        self.assertNotIn(body["credential"], saved.text)
+        self.assertIn("OTHER=value", path.read_text())
+        self.assertIn("OPENAI_API_KEY=synthetic-test-key", path.read_text())
+        self.assertEqual((await self.client.put(url, headers=headers, json=body)).status_code, 409)
+        body = {"revision": saved.json()["revision"], "credential": "bad\nAGENT_MODEL=other"}
+        invalid = await self.client.put(url, headers=headers, json=body)
+        self.assertEqual(invalid.status_code, 422)
+        self.assertNotIn("AGENT_MODEL", invalid.text)
+        with patch.dict("os.environ", {"OPENAI_API_KEY": ""}):
+            statuses = (await self.client.get("/api/v1/providers", headers=headers)).json()
+            row = next(row for row in statuses["providers"] if row["provider"] == "openai")
+            self.assertEqual(row["source"], "exported")
+            self.assertFalse(row["configured"])
+            self.assertEqual(
+                (
+                    await self.client.put(url, headers=headers, json={**body, "credential": None})
+                ).status_code,
+                409,
+            )
+        removed = await self.client.put(url, headers=headers, json={**body, "credential": None})
+        self.assertEqual(removed.status_code, 200)
+        self.assertEqual(path.read_text(), "# Keep this\nAGENT_MODEL=test-model\nOTHER=value\n")
+
+    async def test_provider_file_creation_and_invalid_env(self):
+        headers = await self.headers()
+        path = self.root / ".env"
+        initial = (await self.client.get("/api/v1/providers", headers=headers)).json()
+        saved = await self.client.put(
+            "/api/v1/providers/claude",
+            headers=headers,
+            json={"revision": initial["revision"], "credential": "synthetic-claude"},
+        )
+        self.assertEqual(saved.status_code, 200)
+        self.assertEqual(path.read_text(), "ANTHROPIC_API_KEY=synthetic-claude\n")
+        path.write_text("ANTHROPIC_API_KEY=one\nANTHROPIC_API_KEY=two\n")
+        self.assertEqual(
+            (await self.client.get("/api/v1/providers", headers=headers)).status_code, 409
         )
 
     async def test_create_requires_token_origin_and_valid_body(self):

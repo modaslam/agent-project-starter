@@ -13,6 +13,7 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from runtime.definitions import ROOT, toolset_names
 
+from .credentials import Provider, inventory, update
 from .management import ManagementError, create_agent, save_config, save_instructions, snapshot
 from .models import (
     AgentCreate,
@@ -20,8 +21,10 @@ from .models import (
     AgentEditor,
     ConfigEdit,
     CreationOptions,
+    CredentialEdit,
     Health,
     InstructionsEdit,
+    Providers,
     Readiness,
     Session,
     Workspace,
@@ -36,6 +39,7 @@ def create_app(root: Path = ROOT, *, serve_frontend: bool = True) -> FastAPI:
     )
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "localhost"])
     token = secrets.token_urlsafe(32)
+    credential_revision_key = secrets.token_urlsafe(32)
     edits = threading.RLock()
 
     @app.exception_handler(RequestValidationError)
@@ -136,6 +140,32 @@ def create_app(root: Path = ROOT, *, serve_frontend: bool = True) -> FastAPI:
     def session(request: Request) -> Session:
         require_scope(request)
         return Session(token=token)
+
+    @app.get("/api/v1/providers", response_model=Providers, operation_id="getProviders")
+    def providers(request: Request) -> Providers:
+        require_token(request)
+        try:
+            with edits:
+                return inventory(root, credential_revision_key)
+        except ManagementError:
+            raise
+        except (OSError, ValueError):
+            raise HTTPException(status_code=409, detail="Review the local .env file") from None
+
+    @app.put(
+        "/api/v1/providers/{provider}", response_model=Providers, operation_id="saveCredential"
+    )
+    def credential(provider: Provider, request: CredentialEdit, http_request: Request) -> Providers:
+        require_token(http_request, mutation=True)
+        try:
+            with edits:
+                return update(root, provider, request, credential_revision_key)
+        except ManagementError:
+            raise
+        except (OSError, ValueError):
+            raise HTTPException(
+                status_code=409, detail="Unable to update the local .env file"
+            ) from None
 
     @app.get(
         "/api/v1/agents/options", response_model=CreationOptions, operation_id="getCreationOptions"
