@@ -1,0 +1,94 @@
+import { Bot, Box, ChevronRight, Gauge, LayoutDashboard, ShieldCheck } from 'lucide-react';
+import { Link, NavLink, Navigate, Route, Routes, useLocation } from 'react-router';
+import { useWorkspace } from './api/queries';
+import { Agents } from './pages/Agents';
+import { Overview } from './pages/Overview';
+import { ReadinessPage } from './pages/Readiness';
+
+const links = [
+  { to: '/', label: 'Overview', icon: LayoutDashboard },
+  { to: '/agents', label: 'Agents', icon: Bot },
+  { to: '/readiness', label: 'Readiness', icon: ShieldCheck },
+];
+
+export function App() {
+  const location = useLocation();
+  const query = useWorkspace();
+  const title = links.find((link) => link.to === location.pathname)?.label ?? 'Workspace';
+  return (
+    <div className="app-shell">
+      <button
+        type="button"
+        className="skip-link"
+        onClick={() => {
+          document.getElementById('main-content')?.focus();
+        }}
+      >
+        Skip to content
+      </button>
+      <aside className="sidebar">
+        <Link to="/" className="brand" aria-label="Agent Studio home">
+          <span className="brand-mark">
+            <Box size={26} strokeWidth={2.2} />
+          </span>
+          <span>
+            <strong>Agent Studio</strong>
+            <small>Developer workspace</small>
+          </span>
+        </Link>
+        <div className="sidebar-section-label">WORKSPACE</div>
+        <nav aria-label="Main navigation">
+          {links.map(({ to, label, icon: Icon }) => (
+            <NavLink
+              to={to}
+              end={to === '/'}
+              key={to}
+              aria-label={label}
+              className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`}
+            >
+              <Icon size={19} />
+              <span>{label}</span>
+              {location.pathname === to && <ChevronRight className="nav-chevron" size={15} />}
+            </NavLink>
+          ))}
+        </nav>
+        <div className="sidebar-bottom">
+          <div className="sidebar-mode">
+            <Gauge size={19} />
+            <span>
+              <strong>Local workspace</strong>
+              <small>Read-only · v0.1</small>
+            </span>
+          </div>
+        </div>
+      </aside>
+      <div className="main-shell">
+        <header className="topbar">
+          <div className="breadcrumbs">
+            <span>Workspace</span>
+            <ChevronRight size={15} />
+            <strong>{title}</strong>
+          </div>
+          <div className="topbar-status">
+            <span
+              className={`status-dot ${query.isSuccess ? 'online' : query.isError ? 'offline' : 'pending'}`}
+            />
+            {query.isSuccess
+              ? 'Connected locally'
+              : query.isError
+                ? 'Backend unavailable'
+                : 'Connecting…'}
+          </div>
+        </header>
+        <main id="main-content" tabIndex={-1} className="content">
+          <Routes>
+            <Route path="/" element={<Overview />} />
+            <Route path="/agents" element={<Agents />} />
+            <Route path="/readiness" element={<ReadinessPage />} />
+            <Route path="*" element={<Navigate to="/" replace />} />
+          </Routes>
+        </main>
+      </div>
+    </div>
+  );
+}

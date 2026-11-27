@@ -1,0 +1,4 @@
+# Optional Studio API and its HTTP contract tests. Core CLI remains independent.
+fastapi==0.165.0
+uvicorn==0.54.0
+httpx==0.28.1

@@ -53,6 +53,11 @@ def toolset_names() -> tuple[str, ...]:
     return tuple(sorted(_TOOLSETS))
 
 
+def builtin_definition_names() -> tuple[str, ...]:
+    """Enumerate explicitly registered definitions without executing their factories."""
+    return tuple(sorted(_DEFINITIONS))
+
+
 def register_toolset(
     name: str, tools: ToolRegistry, demo_factory: Callable[[str], Provider] | None = None
 ) -> None:

@@ -175,7 +175,8 @@ As of this guide's update:
 
 | Surface | State |
 | --- | --- |
-| Offline tests | 182 passed locally on Linux; live judge APIs and remote OS jobs pending |
+| Offline tests | 190 passed locally on Linux; automated live acceptance and remote OS jobs pending |
+| Optional Studio | 8 API + 4 UI tests, local Linux Python 3.11 / Node 24 build and desktop/mobile browser smoke passed; remote Studio matrix pending |
 | Extracted archive | Successfully checked after packaging the preceding readiness changes; rechecked when this guide is packaged |
 | Remote CI | 12 jobs configured: Linux/macOS/Windows × Python 3.11/3.12/3.13/3.14; execution pending upload |
 | Codex native test | CLI 0.167.0-alpha.4 available; initialization failed due to read-only harness state location, before discovery |
@@ -211,7 +212,7 @@ When the new conversation needs implementation details, share the current reposi
 
 ## Execute an individual agent
 
-Use the virtual-environment interpreter with `-m runtime --provider demo` for the offline demonstration. For API runs select `--provider openai` or `--provider claude`, configure the corresponding API key and AGENT_MODEL environment variable, and supply a prompt. See runtime/README.md for exact platform commands, explicit skill loading, limitations, and extension points. Live API validation remains pending; 182 offline tests include mocked provider and judge contracts.
+Use the virtual-environment interpreter with `-m runtime --provider demo` for the offline demonstration. For API runs select `--provider openai` or `--provider claude`, configure the corresponding API key and AGENT_MODEL environment variable, and supply a prompt. See runtime/README.md for exact platform commands, explicit skill loading, limitations, and extension points. The separate acceptance project has user-reported OpenAI live evidence; automated live and Claude validation remain pending.
 
 ## Configurable persistence and explicit facts
 
@@ -236,3 +237,7 @@ Run scripts/quality.py with the virtual-environment Python alongside project.py 
 Optional judging uses `python -m evals.judge` with separate config, cases, and supplied answers/evidence. It never launches agents or tools. Default demo returns REVIEW; API runs require --allow-paid and environment credentials. See evals/LLM_JUDGE.md. Human reports remain separate.
 
 Judge source: evals/judge.py; config: evals/judge-config.example.json; input: evals/judge-input.example.json; offline tests: tests/test_judge.py. Pyright includes evals/.
+
+Acceptance automation: `python -m evals.acceptance --config PATH` uses the synthetic diagnostics registry and [runtime case suite](evals/runtime-cases.json). See [acceptance workflow](docs/ACCEPTANCE.md) for output files, trace evidence and judge integration. [Local environment configuration](docs/ENVIRONMENT.md) is implemented in runtime/environment.py with exported variables overriding `.env`; init ignores local credentials. User-reported manual OpenAI and judge live results were observed in a separate acceptance repository; automated live runs remain pending. New contracts are in tests/test_acceptance.py.
+
+Optional [Agent Studio](studio/README.md) lives under studio/. Its FastAPI backend (studio/backend/) reuses runtime definitions, configuration and doctor, serving a versioned metadata-only API and the built React frontend (studio/frontend/). Node 24 and optional hash-locked Python dependencies are needed only for Studio. Launch with `python -m studio.backend` after building with `npm run build --prefix studio/frontend`; verify with `python -m studio.check`. API schema/type generation is checked; the core CLI does not import Studio. Phase 1 is local, read-only; agent editing, execution, evaluation and state management UI are later phases. See [ADR 0002](docs/decisions/0002-agent-studio.md) for release boundaries and architecture.
