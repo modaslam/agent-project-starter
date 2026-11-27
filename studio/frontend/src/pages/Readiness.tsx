@@ -32,7 +32,8 @@ export function ReadinessPage() {
           disabled={!name || query.isFetching}
           onClick={() => void query.refetch()}
         >
-          <RefreshCw size={17} className={query.isFetching ? 'spin' : ''} /> Run checks
+          <RefreshCw size={17} className={query.isFetching ? 'spin' : ''} />{' '}
+          {query.isFetching ? 'Running checks…' : 'Run checks'}
         </button>
       </div>
       <section className="card readiness-config">
@@ -68,6 +69,33 @@ export function ReadinessPage() {
         <Loading>Running local checks…</Loading>
       ) : (
         <>
+          <div
+            className={`check-completion${query.isFetching ? ' checking' : ''}`}
+            role="status"
+            aria-live="polite"
+          >
+            {query.isFetching ? (
+              <RefreshCw className="spin" size={18} />
+            ) : (
+              <CheckCircle2 size={18} />
+            )}
+            <div>
+              <strong>{query.isFetching ? 'Running checks…' : 'Checks completed'}</strong>
+              <span>
+                Last checked:{' '}
+                {new Date(report.checked_at).toLocaleString(undefined, {
+                  year: 'numeric',
+                  month: 'short',
+                  day: 'numeric',
+                  hour: '2-digit',
+                  minute: '2-digit',
+                  second: '2-digit',
+                  fractionalSecondDigits: 3,
+                })}{' '}
+                · {report.duration_ms.toLocaleString(undefined, { maximumFractionDigits: 2 })} ms
+              </span>
+            </div>
+          </div>
           <div className="readiness-hero card" aria-live="polite">
             <span className={`readiness-symbol ${report.status === 'READY' ? 'ready' : 'blocked'}`}>
               {report.status === 'READY' ? <CheckCircle2 size={33} /> : <AlertCircle size={33} />}

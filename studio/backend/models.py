@@ -2,7 +2,7 @@
 
 from typing import Literal
 
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict, Field
 
 
 class AgentSummary(BaseModel):
@@ -20,7 +20,7 @@ class AgentSummary(BaseModel):
 class Workspace(BaseModel):
     name: str
     api_version: Literal["v1"] = "v1"
-    mode: Literal["local-read-only"] = "local-read-only"
+    mode: Literal["local-workspace"] = "local-workspace"
     agents: list[AgentSummary]
     environment_status: Literal["ready", "invalid"]
 
@@ -39,8 +39,76 @@ class Readiness(BaseModel):
     write_probe: Literal[False] = False
     checks: list[ReadinessCheck]
     notes: list[str]
+    checked_at: str
+    duration_ms: float
 
 
 class Health(BaseModel):
     status: Literal["OK"] = "OK"
     api_version: Literal["v1"] = "v1"
+
+
+class Session(BaseModel):
+    token: str
+
+
+class CreationOptions(BaseModel):
+    toolsets: list[str]
+
+
+class AgentCreate(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    name: str = Field(min_length=1, max_length=64)
+    purpose: str = Field(min_length=1, max_length=2000)
+    provider: Literal["demo", "openai", "claude"]
+    model: str | None = Field(max_length=128)
+    toolset: str = Field(min_length=1, max_length=64)
+
+
+class AgentCreated(BaseModel):
+    name: str
+
+
+class EditableSettings(BaseModel):
+    """Allowlisted persisted settings; deliberately excludes paths and transient actions."""
+
+    model_config = ConfigDict(extra="forbid", strict=True)
+    provider: Literal["demo", "openai", "claude"]
+    model: str | None = Field(max_length=128)
+    max_output_tokens: int = Field(ge=1, le=1_000_000)
+    max_rounds: int = Field(ge=0, le=1000)
+    max_calls: int = Field(ge=0, le=10000)
+    request_timeout: float = Field(gt=0, le=86400, allow_inf_nan=False)
+    deadline: float = Field(gt=0, le=86400, allow_inf_nan=False)
+    max_context_bytes: int = Field(ge=1, le=100_000_000)
+    store: Literal["none", "memory", "sqlite"]
+    enable_memory: bool
+    ttl_seconds: int = Field(ge=1, le=315360000)
+    recover_read_only: bool
+    log_backend: Literal["none", "console", "jsonl", "both"]
+    log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"]
+    log_max_bytes: int = Field(ge=1, le=1_000_000_000)
+    log_backup_count: int = Field(ge=1, le=1000)
+    metrics_backend: Literal["none", "prometheus_textfile"]
+
+
+class ConfigEdit(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    revision: str = Field(pattern=r"^[a-f0-9]{64}$")
+    settings: EditableSettings
+
+
+class InstructionsEdit(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    revision: str = Field(pattern=r"^[a-f0-9]{64}$")
+    instructions: str = Field(min_length=1, max_length=32768)
+
+
+class AgentEditor(BaseModel):
+    name: str
+    toolset: str
+    settings: EditableSettings
+    config_revision: str
+    instructions: str | None
+    instructions_revision: str | None
+    environment_overrides: list[str]

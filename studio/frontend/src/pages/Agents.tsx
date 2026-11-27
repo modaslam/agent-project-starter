@@ -1,5 +1,6 @@
-import { Filter, RefreshCw, Search } from 'lucide-react';
+import { Filter, Plus, RefreshCw, Search } from 'lucide-react';
 import { useState } from 'react';
+import { Link } from 'react-router';
 import { useWorkspace } from '../api/queries';
 import { AgentTable, ErrorPanel, Loading } from '../components/ui';
 
@@ -23,14 +24,19 @@ export function Agents() {
           <h1>Agent library</h1>
           <p>Inspect the definitions and effective configurations in your workspace.</p>
         </div>
-        <button
-          type="button"
-          className="button secondary"
-          disabled={query.isFetching}
-          onClick={() => void query.refetch()}
-        >
-          <RefreshCw className={query.isFetching ? 'spin' : ''} size={16} /> Refresh
-        </button>
+        <div className="heading-actions">
+          <button
+            type="button"
+            className="button secondary"
+            disabled={query.isFetching}
+            onClick={() => void query.refetch()}
+          >
+            <RefreshCw className={query.isFetching ? 'spin' : ''} size={16} /> Refresh
+          </button>
+          <Link className="button primary" to="/agents/new">
+            <Plus size={17} /> Create agent
+          </Link>
+        </div>
       </div>
       <section className="card">
         <div className="card-heading">
@@ -64,8 +70,8 @@ export function Agents() {
         <AgentTable agents={agents} />
       </section>
       <div className="quiet-note">
-        Agent management is read-only for this release. Use the runtime initializer to create
-        definitions, then refresh this catalog.
+        Create and edit project agents here. Built-in agents are templates; create a project agent
+        to customize it.
       </div>
     </>
   );

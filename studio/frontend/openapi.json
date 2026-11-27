@@ -1,6 +1,131 @@
 {
   "components": {
     "schemas": {
+      "AgentCreate": {
+        "additionalProperties": false,
+        "properties": {
+          "model": {
+            "anyOf": [
+              {
+                "maxLength": 128,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model"
+          },
+          "name": {
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "provider": {
+            "enum": [
+              "demo",
+              "openai",
+              "claude"
+            ],
+            "title": "Provider",
+            "type": "string"
+          },
+          "purpose": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Purpose",
+            "type": "string"
+          },
+          "toolset": {
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Toolset",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "purpose",
+          "provider",
+          "model",
+          "toolset"
+        ],
+        "title": "AgentCreate",
+        "type": "object"
+      },
+      "AgentCreated": {
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "AgentCreated",
+        "type": "object"
+      },
+      "AgentEditor": {
+        "properties": {
+          "config_revision": {
+            "title": "Config Revision",
+            "type": "string"
+          },
+          "environment_overrides": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Environment Overrides",
+            "type": "array"
+          },
+          "instructions": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Instructions"
+          },
+          "instructions_revision": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Instructions Revision"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "settings": {
+            "$ref": "#/components/schemas/EditableSettings"
+          },
+          "toolset": {
+            "title": "Toolset",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "toolset",
+          "settings",
+          "config_revision",
+          "instructions",
+          "instructions_revision",
+          "environment_overrides"
+        ],
+        "title": "AgentEditor",
+        "type": "object"
+      },
       "AgentSummary": {
         "properties": {
           "config_file": {
@@ -109,6 +234,189 @@
         "title": "AgentSummary",
         "type": "object"
       },
+      "ConfigEdit": {
+        "additionalProperties": false,
+        "properties": {
+          "revision": {
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Revision",
+            "type": "string"
+          },
+          "settings": {
+            "$ref": "#/components/schemas/EditableSettings"
+          }
+        },
+        "required": [
+          "revision",
+          "settings"
+        ],
+        "title": "ConfigEdit",
+        "type": "object"
+      },
+      "CreationOptions": {
+        "properties": {
+          "toolsets": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Toolsets",
+            "type": "array"
+          }
+        },
+        "required": [
+          "toolsets"
+        ],
+        "title": "CreationOptions",
+        "type": "object"
+      },
+      "EditableSettings": {
+        "additionalProperties": false,
+        "description": "Allowlisted persisted settings; deliberately excludes paths and transient actions.",
+        "properties": {
+          "deadline": {
+            "exclusiveMinimum": 0.0,
+            "maximum": 86400.0,
+            "title": "Deadline",
+            "type": "number"
+          },
+          "enable_memory": {
+            "title": "Enable Memory",
+            "type": "boolean"
+          },
+          "log_backend": {
+            "enum": [
+              "none",
+              "console",
+              "jsonl",
+              "both"
+            ],
+            "title": "Log Backend",
+            "type": "string"
+          },
+          "log_backup_count": {
+            "maximum": 1000.0,
+            "minimum": 1.0,
+            "title": "Log Backup Count",
+            "type": "integer"
+          },
+          "log_level": {
+            "enum": [
+              "DEBUG",
+              "INFO",
+              "WARNING",
+              "ERROR",
+              "CRITICAL"
+            ],
+            "title": "Log Level",
+            "type": "string"
+          },
+          "log_max_bytes": {
+            "maximum": 1000000000.0,
+            "minimum": 1.0,
+            "title": "Log Max Bytes",
+            "type": "integer"
+          },
+          "max_calls": {
+            "maximum": 10000.0,
+            "minimum": 0.0,
+            "title": "Max Calls",
+            "type": "integer"
+          },
+          "max_context_bytes": {
+            "maximum": 100000000.0,
+            "minimum": 1.0,
+            "title": "Max Context Bytes",
+            "type": "integer"
+          },
+          "max_output_tokens": {
+            "maximum": 1000000.0,
+            "minimum": 1.0,
+            "title": "Max Output Tokens",
+            "type": "integer"
+          },
+          "max_rounds": {
+            "maximum": 1000.0,
+            "minimum": 0.0,
+            "title": "Max Rounds",
+            "type": "integer"
+          },
+          "metrics_backend": {
+            "enum": [
+              "none",
+              "prometheus_textfile"
+            ],
+            "title": "Metrics Backend",
+            "type": "string"
+          },
+          "model": {
+            "anyOf": [
+              {
+                "maxLength": 128,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model"
+          },
+          "provider": {
+            "enum": [
+              "demo",
+              "openai",
+              "claude"
+            ],
+            "title": "Provider",
+            "type": "string"
+          },
+          "recover_read_only": {
+            "title": "Recover Read Only",
+            "type": "boolean"
+          },
+          "request_timeout": {
+            "exclusiveMinimum": 0.0,
+            "maximum": 86400.0,
+            "title": "Request Timeout",
+            "type": "number"
+          },
+          "store": {
+            "enum": [
+              "none",
+              "memory",
+              "sqlite"
+            ],
+            "title": "Store",
+            "type": "string"
+          },
+          "ttl_seconds": {
+            "maximum": 315360000.0,
+            "minimum": 1.0,
+            "title": "Ttl Seconds",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "provider",
+          "model",
+          "max_output_tokens",
+          "max_rounds",
+          "max_calls",
+          "request_timeout",
+          "deadline",
+          "max_context_bytes",
+          "store",
+          "enable_memory",
+          "ttl_seconds",
+          "recover_read_only",
+          "log_backend",
+          "log_level",
+          "log_max_bytes",
+          "log_backup_count",
+          "metrics_backend"
+        ],
+        "title": "EditableSettings",
+        "type": "object"
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -140,10 +448,36 @@
         "title": "Health",
         "type": "object"
       },
+      "InstructionsEdit": {
+        "additionalProperties": false,
+        "properties": {
+          "instructions": {
+            "maxLength": 32768,
+            "minLength": 1,
+            "title": "Instructions",
+            "type": "string"
+          },
+          "revision": {
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Revision",
+            "type": "string"
+          }
+        },
+        "required": [
+          "revision",
+          "instructions"
+        ],
+        "title": "InstructionsEdit",
+        "type": "object"
+      },
       "Readiness": {
         "properties": {
           "agent": {
             "$ref": "#/components/schemas/AgentSummary"
+          },
+          "checked_at": {
+            "title": "Checked At",
+            "type": "string"
           },
           "checks": {
             "items": {
@@ -151,6 +485,10 @@
             },
             "title": "Checks",
             "type": "array"
+          },
+          "duration_ms": {
+            "title": "Duration Ms",
+            "type": "number"
           },
           "network_checked": {
             "const": false,
@@ -184,7 +522,9 @@
           "agent",
           "status",
           "checks",
-          "notes"
+          "notes",
+          "checked_at",
+          "duration_ms"
         ],
         "title": "Readiness",
         "type": "object"
@@ -220,6 +560,19 @@
           "detail"
         ],
         "title": "ReadinessCheck",
+        "type": "object"
+      },
+      "Session": {
+        "properties": {
+          "token": {
+            "title": "Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "token"
+        ],
+        "title": "Session",
         "type": "object"
       },
       "ValidationError": {
@@ -286,8 +639,8 @@
             "type": "string"
           },
           "mode": {
-            "const": "local-read-only",
-            "default": "local-read-only",
+            "const": "local-workspace",
+            "default": "local-workspace",
             "title": "Mode",
             "type": "string"
           },
@@ -312,6 +665,199 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/api/v1/agents": {
+      "post": {
+        "operationId": "createAgent",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AgentCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentCreated"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create"
+      }
+    },
+    "/api/v1/agents/options": {
+      "get": {
+        "operationId": "getCreationOptions",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreationOptions"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Options"
+      }
+    },
+    "/api/v1/agents/{name}/config": {
+      "put": {
+        "operationId": "saveAgentConfig",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "title": "Name",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConfigEdit"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentEditor"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Config Edit"
+      }
+    },
+    "/api/v1/agents/{name}/editor": {
+      "get": {
+        "operationId": "getAgentEditor",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "title": "Name",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentEditor"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Editor"
+      }
+    },
+    "/api/v1/agents/{name}/instructions": {
+      "put": {
+        "operationId": "saveAgentInstructions",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "title": "Name",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InstructionsEdit"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentEditor"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Instructions Edit"
+      }
+    },
     "/api/v1/agents/{name}/readiness": {
       "get": {
         "operationId": "getReadiness",
@@ -377,6 +923,24 @@
           }
         },
         "summary": "Health"
+      }
+    },
+    "/api/v1/session": {
+      "get": {
+        "operationId": "getSession",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Session"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Session"
       }
     },
     "/api/v1/workspace": {

@@ -46,3 +46,15 @@ Added project-wide basic Pyright checking, Ruff lint/format gates, pinned develo
 ## Optional judge update
 
 182 offline tests pass with lint, formatting, and basic type checks clean. Judge tests cover input/output validation, uncertain scores, evidence IDs, explicit API opt-in, no-tool adapters, safe errors, report no-overwrite, deadlines, and call limits. No live judge API was called; score calibration, injection resistance on real models, and updated remote OS jobs remain unverified. Earlier counts record prior checkpoints.
+
+## Acceptance automation update
+
+190 offline tests pass locally, including environment precedence, safe local parsing, opted-in synthetic execution, actual handler evidence, judge-input roundtrip, no-overwrite and dry-run. See [acceptance workflow](ACCEPTANCE.md) for the earlier user-reported live OpenAI/judge runs and limitations. Automated live acceptance, native harness and remote OS runs remain pending.
+
+## Studio Phase 1 update
+
+The optional [Agent Studio](../studio/README.md) passed all 190 core tests plus eight HTTP/API tests and four frontend behavior tests on Linux with Python 3.11 and Node 24. Lint, formatting, backend/frontend type checks, schema/client drift checks and the production build passed. Browser smoke checks against the locally built frontend served by Uvicorn verified the dashboard, agent filtering, readiness switching and responsive layouts at 1440px and 390px with no browser console errors. npm audit reported zero known advisories for the installed frontend lock at the time of verification. No provider requests were made. The remote Studio matrix, live automation, native harnesses and public/multi-user hosting are not verified or enabled by this update.
+
+## Studio Phase 2 update
+
+The 190 core regression tests, 17 Studio HTTP/API tests and eight frontend behavior tests passed locally on Linux. Checks cover explicit creation, duplicate rejection, local token/origin validation, allowlisted configuration updates, preserving unexposed settings, stale and external revision conflicts, credentials not echoed, overridden/symlinked files rejected, and real readiness timing. Type, formatting, lint, generated client/schema checks and frontend build passed. Real Chromium smoke testing against a disposable starter copy confirmed the wizard review/creation, separate configuration and prompt saves, persisted bytes, rechecking readiness, and 1440px/390px layouts without browser console errors. Creation through the Vite development proxy also passed. npm audit returned zero known advisories for the updated lock at verification time. No provider calls or runtime state files resulted. Remote cross-platform CI and live execution remain pending.

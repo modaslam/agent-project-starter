@@ -1,16 +1,31 @@
 """Local-only FastAPI app; serves the compiled frontend on the same origin."""
 
 import re
+import secrets
+import threading
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from runtime.definitions import ROOT
+from runtime.definitions import ROOT, toolset_names
 
-from .models import Health, Readiness, Workspace
+from .management import ManagementError, create_agent, save_config, save_instructions, snapshot
+from .models import (
+    AgentCreate,
+    AgentCreated,
+    AgentEditor,
+    ConfigEdit,
+    CreationOptions,
+    Health,
+    InstructionsEdit,
+    Readiness,
+    Session,
+    Workspace,
+)
 from .service import UnknownAgent, readiness, workspace
 
 
@@ -20,6 +35,43 @@ def create_app(root: Path = ROOT, *, serve_frontend: bool = True) -> FastAPI:
         title="Agent Studio", version="1.0.0", docs_url=None, redoc_url=None, openapi_url=None
     )
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "localhost"])
+    token = secrets.token_urlsafe(32)
+    edits = threading.RLock()
+
+    @app.exception_handler(RequestValidationError)
+    async def invalid_input(request: Request, exc: RequestValidationError):
+        # Pydantic's default validation response includes submitted input. Do not
+        # echo arbitrary authored prompts, malformed objects or credential strings.
+        return JSONResponse(
+            {"detail": "Invalid request; review field values and required settings."},
+            status_code=422,
+        )
+
+    @app.exception_handler(ManagementError)
+    async def management_error(request: Request, exc: ManagementError):
+        return JSONResponse({"detail": str(exc)}, status_code=exc.status)
+
+    def require_scope(request: Request, *, mutation: bool = False) -> None:
+        host = request.headers.get("host", "")
+        allowed = {"http://" + host}
+        # The fixed Vite proxy rewrites Host but preserves the browser Origin.
+        if host == "127.0.0.1:8765":
+            allowed.add("http://127.0.0.1:5173")
+        origin = request.headers.get("origin")
+        if (
+            request.headers.get("sec-fetch-site") not in (None, "none", "same-origin")
+            or (origin is not None and origin not in allowed)
+            or (mutation and origin not in allowed)
+        ):
+            raise HTTPException(
+                status_code=403, detail="Studio accepts same-origin local requests only"
+            )
+
+    def require_token(request: Request, *, mutation: bool = False) -> None:
+        require_scope(request, mutation=mutation)
+        supplied = request.headers.get("x-studio-token", "")
+        if not secrets.compare_digest(supplied.encode(), token.encode()):
+            raise HTTPException(status_code=403, detail="Studio session expired; reload this page")
 
     @app.middleware("http")
     async def local_boundary(request: Request, call_next):
@@ -30,6 +82,24 @@ def create_app(root: Path = ROOT, *, serve_frontend: bool = True) -> FastAPI:
             and not re.fullmatch(r"http://(?:127\.0\.0\.1|localhost)(?::[0-9]{1,5})?", origin)
         ) or request.headers.get("sec-fetch-site") == "cross-site":
             return JSONResponse({"detail": "Local requests only"}, status_code=403)
+        if request.method in ("POST", "PUT", "PATCH", "DELETE") and request.url.path.startswith(
+            "/api/v1/"
+        ):
+            try:
+                require_token(request, mutation=True)
+            except HTTPException as exc:
+                return JSONResponse({"detail": exc.detail}, status_code=exc.status_code)
+            try:
+                content_length = int(request.headers.get("content-length", "-1"))
+            except ValueError:
+                content_length = -1
+            if not 0 <= content_length <= 262144 or request.headers.get("transfer-encoding"):
+                return JSONResponse({"detail": "Request body size is unsupported"}, status_code=413)
+            if (
+                request.headers.get("content-type", "").split(";", 1)[0].strip().lower()
+                != "application/json"
+            ):
+                return JSONResponse({"detail": "Expected JSON request"}, status_code=415)
         response = await call_next(request)
         response.headers["Cache-Control"] = "no-store"
         response.headers["X-Content-Type-Options"] = "nosniff"
@@ -61,6 +131,84 @@ def create_app(root: Path = ROOT, *, serve_frontend: bool = True) -> FastAPI:
             raise HTTPException(status_code=404, detail="Agent not found") from None
         except (OSError, ValueError, RuntimeError):
             raise HTTPException(status_code=503, detail="Readiness check unavailable") from None
+
+    @app.get("/api/v1/session", response_model=Session, operation_id="getSession")
+    def session(request: Request) -> Session:
+        require_scope(request)
+        return Session(token=token)
+
+    @app.get(
+        "/api/v1/agents/options", response_model=CreationOptions, operation_id="getCreationOptions"
+    )
+    def options() -> CreationOptions:
+        return CreationOptions(toolsets=list(toolset_names()))
+
+    @app.post(
+        "/api/v1/agents", response_model=AgentCreated, status_code=201, operation_id="createAgent"
+    )
+    def create(request: AgentCreate, http_request: Request) -> AgentCreated:
+        require_token(http_request, mutation=True)
+        try:
+            with edits:
+                name = create_agent(root, request)
+                return AgentCreated(name=name)
+        except ManagementError:
+            raise
+        except (OSError, ValueError, RuntimeError):
+            raise HTTPException(
+                status_code=422, detail="Unable to create agent; check inputs and local permissions"
+            ) from None
+
+    @app.get(
+        "/api/v1/agents/{name}/editor", response_model=AgentEditor, operation_id="getAgentEditor"
+    )
+    def editor(name: str, request: Request) -> AgentEditor:
+        require_token(request)
+        try:
+            with edits:
+                return snapshot(root, name)[0]
+        except ManagementError:
+            raise
+        except (OSError, ValueError, RuntimeError):
+            raise HTTPException(
+                status_code=409,
+                detail="Agent files cannot be safely edited in Studio; review them locally",
+            ) from None
+
+    @app.put(
+        "/api/v1/agents/{name}/config", response_model=AgentEditor, operation_id="saveAgentConfig"
+    )
+    def config_edit(name: str, request: ConfigEdit, http_request: Request) -> AgentEditor:
+        require_token(http_request, mutation=True)
+        try:
+            with edits:
+                return save_config(root, name, request)
+        except ManagementError:
+            raise
+        except (OSError, ValueError, RuntimeError):
+            raise HTTPException(
+                status_code=422,
+                detail="Configuration rejected; review settings, scope, and local files",
+            ) from None
+
+    @app.put(
+        "/api/v1/agents/{name}/instructions",
+        response_model=AgentEditor,
+        operation_id="saveAgentInstructions",
+    )
+    def instructions_edit(
+        name: str, request: InstructionsEdit, http_request: Request
+    ) -> AgentEditor:
+        require_token(http_request, mutation=True)
+        try:
+            with edits:
+                return save_instructions(root, name, request)
+        except ManagementError:
+            raise
+        except (OSError, ValueError, RuntimeError):
+            raise HTTPException(
+                status_code=422, detail="Instructions rejected; review local files and text"
+            ) from None
 
     # Do not let unknown API routes fall through to the SPA or static tree.
     @app.get("/api/{path:path}", include_in_schema=False)

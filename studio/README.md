@@ -2,18 +2,21 @@
 
 Studio is a local developer UI for the repository's existing Python agent runtime. It is intentionally part of this template so it can evolve alongside the CLI without duplicating configuration and orchestration logic. The core repository has no Studio dependency and works without Node or FastAPI at runtime.
 
-## Phase 1 capabilities
+## Phase 2 capabilities
 
 - Workspace overview with counts derived from real registered agent definitions and effective settings.
 - Searchable agent catalog (built-in and project-generated definitions); provider/model and tool count are read-only metadata.
 - Doctor dashboard with selectable agent, optional developer checks, refresh and detailed statuses. It calls the same `runtime.doctor.diagnose()` service as the CLI with write probes disabled.
 - Local-only HTTP API, generated TypeScript client, shared UI tokens, responsive navigation, type checking, API/UI tests and a dedicated CI workflow.
+- Two-step **Create agent** wizard using the shared initializer. Review the name, purpose, registered toolset, provider and model before creating the five scaffold files.
+- Project agent editor for provider/model, execution limits, storage, explicit memory, retention, recovery and observability settings. Separately save the agent's own Markdown instructions. Built-in definitions, toolsets, arbitrary paths, scope IDs and transient run actions remain CLI/code-managed.
+- Readiness displays completed status, last checked time and elapsed duration, with a running state and optional developer tooling.
 
-Phase 1 does not include agent creation/editing, running prompts, live evaluation, stored-session editing, or log browsing through the UI. Existing CLI workflows remain available. No model or tool is called by Studio.
+Studio does not run prompts, execute tools, perform live evaluation, edit stored sessions or browse logs yet. Existing CLI workflows remain available. Creating or editing an agent makes no API requests to model providers and creates no runtime state files.
 
 ## Start locally
 
-Use Python 3.11–3.14 and **Node.js 24** (Studio only). First create/activate the project Python virtual environment as in [setup](../docs/SETUP.md). From the repository root:
+Use Python 3.11–3.14 and **Node.js 24.15+ within the 24.x series** (Studio only). First create/activate the project Python virtual environment as in [setup](../docs/SETUP.md). From the repository root:
 
 ```sh
 python -m pip install --require-hashes -r requirements-dev.txt -r studio/requirements.txt
@@ -24,13 +27,22 @@ python -m studio.backend
 
 Open [Agent Studio](http://127.0.0.1:8765/) in a browser. Stop the server with Ctrl+C. No provider credential is required to open the UI. Doctor will report whether the selected provider credential is present. Credentials belong in the project-root `.env` or exported environment; see [environment setup](../docs/ENVIRONMENT.md). Never put keys into the frontend or its public build assets.
 
-The backend binds to `127.0.0.1` only; `--port PORT` selects an alternative local port for the built version. No public deployment or multi-user authentication has been designed. Do not expose it through a reverse proxy, tunnel, public interface, or shared host. The app assumes a trusted local repository and developer. A future mutating API must introduce authentication, authorization, origin/CSRF protection, revision checks, and explicit execution approvals before exposing controls. Loopback binding and read-only endpoints do not replace those protections.
+The backend binds to `127.0.0.1` only; `--port PORT` selects an alternative local port for the built version. No public deployment or multi-user authentication has been designed. Do not expose it through a reverse proxy, tunnel, public interface, or shared host. The app assumes a trusted local repository and developer. Phase 2 uses a random process-scoped token, strict browser origin/fetch-site and Host checks, JSON request bounds, no CORS, allowlisted operations, revision checks and single-file atomic replacement. This protects the local browser workflow against cross-origin requests; it does not authenticate an OS user or protect against malicious local processes/extensions or concurrent external edits at the filesystem level. Public hosting and paid execution need additional authentication, authorization and approval design.
 
 ## Development
 
-Run `python -m studio.backend` in one terminal and `npm run dev --prefix studio/frontend` in another. Open [Vite development UI](http://127.0.0.1:5173/). Vite proxies `/api` to the backend at `127.0.0.1:8765`. Both listeners are loopback-only; built assets are served by FastAPI at the same origin for regular use. There is no configured CORS and no SDK or secret access from JavaScript. The browser receives a restricted metadata projection, not raw environment/configuration files, instructions, keys, provider history, or absolute output paths. Treat agent names and model identifiers as shareable metadata; do not use secrets in names or configuration labels.
+Run `python -m studio.backend` in one terminal and `npm run dev --prefix studio/frontend` in another. Open [Vite development UI](http://127.0.0.1:5173/) (the exact development origin matters for writes). Vite proxies `/api` to the backend at `127.0.0.1:8765`. Both listeners are loopback-only; built assets are served by FastAPI at the same origin for regular use. There is no configured CORS and no SDK or provider secret access from JavaScript. The browser receives restricted metadata, a local scope token, and the editable settings/instructions for the specifically selected project agent, not raw environment files, keys, provider history, or arbitrary paths. Treat agent names and model identifiers as shareable metadata; do not use secrets in names, configuration or instructions.
 
 Project declarations are discovered only under `runtime/agents/NAME/definition.json` and through the trusted Python registry. A project config is loaded from its sibling config.json if present; built-in definitions use runtime defaults. Studio specifies the selected definition explicitly, and other normal environment overrides apply. Invalid declarations or configs are shown as needing attention; doctor checks credential presence rather than authentication or model access.
+
+## Create and edit an agent
+
+1. Open Agents → Create agent. Supply a name, purpose, registered toolset (none is the default), provider and optional model identifier. Review and explicitly select Create agent. The shared initializer creates a declaration, config, prompt, README and draft knowledge profile; repeated or conflicting names cannot overwrite an existing agent.
+2. Select Edit in the project agent row. Settings are the saved JSON values, without applying `.env` or exported overrides; override names are listed because they take precedence at runtime. Select storage before enabling memory. Retention must exceed the configured deadline by 60 seconds when storage is enabled. Studio validates fields, scope and runtime config before writing. Editor limits are bounded; larger or custom configurations should be managed locally.
+3. Save configuration and instructions separately. Each save checks the current file revision and atomically replaces only its selected file. No extra fields, paths or built-in templates are overwritten. Custom/overridden instruction paths cannot be edited here. External changes are detected by revision check; if rejected, preserve your draft text and select Reload files to reopen the saved values. Avoid simultaneous editing in external editors and Studio; the check is optimistic, not a cross-process transaction. Unsaved changes are marked; leaving an editor within Studio discards unsaved edits.
+4. Open Check readiness for the agent. The checks show a fresh completion timestamp and duration and report local readiness without API authentication or model calls. Review the generated draft knowledge profile separately.
+
+Provider credentials remain in `.env` / exported variables. The editor blocks content containing a known configured provider credential; do not use it as a secret editor. Never copy a credential into the model identifier or instructions. No delete, rename, tool handler code, arbitrary file editing or paid execution endpoints exist in this release.
 
 ## Stack and boundaries
 
@@ -40,7 +52,7 @@ Project declarations are discovered only under `runtime/agents/NAME/definition.j
 | Client | React, TypeScript, Vite, React Router |
 | Server state | TanStack Query |
 | HTTP contract | FastAPI OpenAPI → openapi-typescript → openapi-fetch |
-| UI | CSS design tokens and Lucide icons; no remote fonts or CDN |
+| UI | CSS design tokens, Lucide icons, React Hook Form; no remote fonts or CDN |
 | Verification | Python unittest, Pyright, Ruff; Vitest, Testing Library, Biome, TypeScript and Vite build |
 
 The dependency sets are isolated: `requirements.in` plus hash-locked `requirements.txt` for Studio Python, `package.json` and `package-lock.json` for the frontend (install with npm ci). TypeScript 5.9 is pinned because the chosen OpenAPI client generator requires the TypeScript 5 peer range; avoid forcing unsupported versions. Node 24 is an explicit tested baseline, independent of other repos. Dependencies are open source; this phase makes no billable requests.

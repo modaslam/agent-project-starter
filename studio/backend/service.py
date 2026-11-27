@@ -1,8 +1,10 @@
 """Shared runtime adapters for read-only workspace discovery and doctor."""
 
 import re
+import time
 from collections import Counter
 from collections.abc import Mapping
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Literal, cast
 
@@ -117,6 +119,7 @@ def workspace(root: Path) -> Workspace:
 
 
 def readiness(root: Path, name: str, *, include_dev: bool = False) -> Readiness:
+    started = time.perf_counter()
     names = agent_names(root)
     if name not in names:
         raise UnknownAgent()
@@ -135,6 +138,8 @@ def readiness(root: Path, name: str, *, include_dev: bool = False) -> Readiness:
                 )
             ],
             notes=["No provider calls or write probes were performed."],
+            checked_at=datetime.now(timezone.utc).isoformat(),
+            duration_ms=round((time.perf_counter() - started) * 1000, 2),
         )
     report = diagnose(c, root=root, environ=env, include_dev=include_dev, probe_writes=False)
     occurrences: Counter[str] = Counter()
@@ -143,4 +148,12 @@ def readiness(root: Path, name: str, *, include_dev: bool = False) -> Readiness:
         code = check["code"]
         occurrences[code] += 1
         checks.append({**check, "id": f"{code}:{occurrences[code]}"})
-    return Readiness.model_validate({**report, "agent": agent, "checks": checks})
+    return Readiness.model_validate(
+        {
+            **report,
+            "agent": agent,
+            "checks": checks,
+            "checked_at": datetime.now(timezone.utc).isoformat(),
+            "duration_ms": round((time.perf_counter() - started) * 1000, 2),
+        }
+    )

@@ -2,6 +2,8 @@ import { Bot, Box, ChevronRight, Gauge, LayoutDashboard, ShieldCheck } from 'luc
 import { Link, NavLink, Navigate, Route, Routes, useLocation } from 'react-router';
 import { useWorkspace } from './api/queries';
 import { Agents } from './pages/Agents';
+import { AgentEditorPage } from './pages/AgentEditor';
+import { CreateAgentPage } from './pages/CreateAgent';
 import { Overview } from './pages/Overview';
 import { ReadinessPage } from './pages/Readiness';
 
@@ -14,7 +16,9 @@ const links = [
 export function App() {
   const location = useLocation();
   const query = useWorkspace();
-  const title = links.find((link) => link.to === location.pathname)?.label ?? 'Workspace';
+  const title =
+    links.find((link) => link.to === location.pathname)?.label ??
+    (location.pathname.startsWith('/agents/') ? 'Agents' : 'Workspace');
   return (
     <div className="app-shell">
       <button
@@ -57,7 +61,7 @@ export function App() {
             <Gauge size={19} />
             <span>
               <strong>Local workspace</strong>
-              <small>Read-only · v0.1</small>
+              <small>Agent management · v0.2</small>
             </span>
           </div>
         </div>
@@ -84,6 +88,11 @@ export function App() {
           <Routes>
             <Route path="/" element={<Overview />} />
             <Route path="/agents" element={<Agents />} />
+            <Route path="/agents/new" element={<CreateAgentPage />} />
+            <Route
+              path="/agents/:name/edit"
+              element={<AgentEditorPage key={location.pathname} />}
+            />
             <Route path="/readiness" element={<ReadinessPage />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>

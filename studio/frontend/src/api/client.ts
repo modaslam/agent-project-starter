@@ -4,8 +4,79 @@ import type { components, paths } from './generated';
 export type Agent = components['schemas']['AgentSummary'];
 export type Workspace = components['schemas']['Workspace'];
 export type Readiness = components['schemas']['Readiness'];
+export type AgentCreate = components['schemas']['AgentCreate'];
+export type AgentEditor = components['schemas']['AgentEditor'];
+export type EditableSettings = components['schemas']['EditableSettings'];
 
 const api = createClient<paths>({ baseUrl: '' });
+
+function apiError(error: unknown, fallback: string): Error {
+  if (
+    typeof error === 'object' &&
+    error !== null &&
+    'detail' in error &&
+    typeof error.detail === 'string'
+  )
+    return new Error(error.detail);
+  return new Error(fallback);
+}
+
+async function sessionHeaders(signal?: AbortSignal): Promise<Record<string, string>> {
+  const result = await api.GET('/api/v1/session', { signal });
+  if (!result.data)
+    throw new Error('Could not establish the local Studio session. Reload this page.');
+  return { 'X-Studio-Token': result.data.token };
+}
+
+export async function getCreationOptions(signal?: AbortSignal) {
+  const result = await api.GET('/api/v1/agents/options', { signal });
+  if (!result.data) throw new Error('Could not load registered toolsets.');
+  return result.data;
+}
+
+export async function createAgent(body: AgentCreate) {
+  const result = await api.POST('/api/v1/agents', { body, headers: await sessionHeaders() });
+  if (!result.data) throw apiError(result.error, 'Could not create the agent.');
+  return result.data;
+}
+
+export async function getAgentEditor(name: string, signal?: AbortSignal): Promise<AgentEditor> {
+  const result = await api.GET('/api/v1/agents/{name}/editor', {
+    params: { path: { name } },
+    headers: await sessionHeaders(signal),
+    signal,
+  });
+  if (!result.data) throw apiError(result.error, 'Could not load agent settings.');
+  return result.data;
+}
+
+export async function saveAgentConfig(
+  name: string,
+  revision: string,
+  settings: EditableSettings,
+): Promise<AgentEditor> {
+  const result = await api.PUT('/api/v1/agents/{name}/config', {
+    params: { path: { name } },
+    body: { revision, settings },
+    headers: await sessionHeaders(),
+  });
+  if (!result.data) throw apiError(result.error, 'Could not save configuration.');
+  return result.data;
+}
+
+export async function saveAgentInstructions(
+  name: string,
+  revision: string,
+  instructions: string,
+): Promise<AgentEditor> {
+  const result = await api.PUT('/api/v1/agents/{name}/instructions', {
+    params: { path: { name } },
+    body: { revision, instructions },
+    headers: await sessionHeaders(),
+  });
+  if (!result.data) throw apiError(result.error, 'Could not save instructions.');
+  return result.data;
+}
 
 export async function getWorkspace(signal?: AbortSignal): Promise<Workspace> {
   const result = await api.GET('/api/v1/workspace', { signal });

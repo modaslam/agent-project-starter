@@ -1,5 +1,6 @@
 """Exercise Studio through ASGI; model providers must never be constructed."""
 
+import json
 import shutil
 import tempfile
 import unittest
@@ -46,6 +47,17 @@ class StudioApiTests(unittest.IsolatedAsyncioTestCase):
         self.env = patch.dict("os.environ", {}, clear=True)
         self.env.start()
         self.addCleanup(self.env.stop)
+
+    async def headers(self):
+        token = (await self.client.get("/api/v1/session")).json()["token"]
+        return {"Origin": "http://127.0.0.1", "X-Studio-Token": token}
+
+    async def editor(self):
+        response = await self.client.get(
+            "/api/v1/agents/my-test-agent/editor", headers=await self.headers()
+        )
+        self.assertEqual(response.status_code, 200)
+        return response.json()
 
     async def test_catalog_discovers_builtin_and_project_agents(self):
         raw = await self.client.get("/api/v1/workspace")
@@ -128,7 +140,7 @@ class StudioApiTests(unittest.IsolatedAsyncioTestCase):
             ).status_code,
             403,
         )
-        self.assertEqual((await self.client.post("/api/v1/workspace", json={})).status_code, 405)
+        self.assertEqual((await self.client.post("/api/v1/workspace", json={})).status_code, 403)
         self.assertEqual(
             (await self.client.get("/api/v1/agents/not-found/readiness")).status_code, 404
         )
@@ -138,10 +150,256 @@ class StudioApiTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(headers["cache-control"], "no-store")
         self.assertEqual(headers["x-frame-options"], "DENY")
 
-    async def test_schema_contains_only_public_read_endpoints(self):
+    async def test_schema_has_only_intended_endpoints(self):
         schema = self.app.openapi()
         self.assertEqual(
             set(schema["paths"]),
-            {"/api/v1/health", "/api/v1/workspace", "/api/v1/agents/{name}/readiness"},
+            {
+                "/api/v1/health",
+                "/api/v1/workspace",
+                "/api/v1/agents/{name}/readiness",
+                "/api/v1/session",
+                "/api/v1/agents/options",
+                "/api/v1/agents",
+                "/api/v1/agents/{name}/editor",
+                "/api/v1/agents/{name}/config",
+                "/api/v1/agents/{name}/instructions",
+            },
         )
-        self.assertTrue(all(set(methods) == {"get"} for methods in schema["paths"].values()))
+        self.assertEqual(
+            {
+                (path, method)
+                for path, methods in schema["paths"].items()
+                for method in methods
+                if method != "get"
+            },
+            {
+                ("/api/v1/agents", "post"),
+                ("/api/v1/agents/{name}/config", "put"),
+                ("/api/v1/agents/{name}/instructions", "put"),
+            },
+        )
+
+    async def test_create_requires_token_origin_and_valid_body(self):
+        body = {
+            "name": "fresh-test-agent",
+            "purpose": "Synthetic reporting",
+            "provider": "demo",
+            "model": None,
+            "toolset": "none",
+        }
+        path = "/api/v1/agents"
+        self.assertEqual((await self.client.post(path, json=body)).status_code, 403)
+        headers = await self.headers()
+        self.assertEqual(
+            (
+                await self.client.post(
+                    path, json=body, headers={**headers, "Origin": "http://127.0.0.1:9999"}
+                )
+            ).status_code,
+            403,
+        )
+        self.assertEqual(
+            (
+                await self.client.post(
+                    path, json=body, headers={**headers, "Sec-Fetch-Site": "same-site"}
+                )
+            ).status_code,
+            403,
+        )
+        self.assertEqual(
+            (
+                await self.client.post(
+                    path, json=body, headers={"X-Studio-Token": headers["X-Studio-Token"]}
+                )
+            ).status_code,
+            403,
+        )
+        bad = await self.client.post(
+            path, json={**body, "api_key": "private-value"}, headers=headers
+        )
+        self.assertEqual(bad.status_code, 422)
+        self.assertNotIn("private-value", bad.text)
+        self.assertFalse((self.root / "runtime/agents/fresh-test-agent").exists())
+        created = await self.client.post(path, json=body, headers=headers)
+        self.assertEqual(created.status_code, 201)
+        self.assertEqual(created.json()["name"], "fresh-test-agent")
+        folder = self.root / "runtime/agents/fresh-test-agent"
+        self.assertEqual(
+            {p.name for p in folder.iterdir()},
+            {"definition.json", "config.json", "instructions.md", "README.md"},
+        )
+        self.assertTrue((self.root / "knowledge/projects/fresh-test-agent.md").is_file())
+        before = (folder / "instructions.md").read_bytes()
+        self.assertEqual(
+            (await self.client.post(path, json=body, headers=headers)).status_code, 409
+        )
+        self.assertEqual((folder / "instructions.md").read_bytes(), before)
+
+    async def test_config_update_preserves_paths_and_rejects_stale_revision(self):
+        editor = await self.editor()
+        path = self.root / "runtime/agents/my-test-agent/config.json"
+        original = json.loads(path.read_text())
+        updated = {
+            **editor["settings"],
+            "store": "sqlite",
+            "enable_memory": True,
+            "max_calls": 2,
+            "log_backend": "jsonl",
+        }
+        route = "/api/v1/agents/my-test-agent/config"
+        response = await self.client.put(
+            route,
+            json={"revision": editor["config_revision"], "settings": updated},
+            headers=await self.headers(),
+        )
+        self.assertEqual(response.status_code, 200, response.text)
+        actual = json.loads(path.read_text())
+        self.assertEqual(actual["store"], "sqlite")
+        self.assertEqual(actual["database"], original["database"])
+        self.assertEqual(actual["agent_definition"], original["agent_definition"])
+        self.assertFalse((self.root / ".agent-state").exists())
+        self.assertEqual(
+            (
+                await self.client.put(
+                    route,
+                    json={"revision": editor["config_revision"], "settings": updated},
+                    headers=await self.headers(),
+                )
+            ).status_code,
+            409,
+        )
+        self.assertEqual(json.loads(path.read_text()), actual)
+
+    async def test_invalid_settings_never_write(self):
+        editor = await self.editor()
+        path = self.root / "runtime/agents/my-test-agent/config.json"
+        before = path.read_bytes()
+        route = "/api/v1/agents/my-test-agent/config"
+        for patch_settings in (
+            {"max_rounds": -1},
+            {"store": "none", "enable_memory": True},
+            {"store": "sqlite", "ttl_seconds": 1},
+            {"database": "/tmp/other"},
+        ):
+            response = await self.client.put(
+                route,
+                json={
+                    "revision": editor["config_revision"],
+                    "settings": {**editor["settings"], **patch_settings},
+                },
+                headers=await self.headers(),
+            )
+            self.assertEqual(response.status_code, 422, response.text)
+            self.assertEqual(path.read_bytes(), before)
+
+    async def test_instructions_edit_uses_revision_and_local_path(self):
+        editor = await self.editor()
+        route = "/api/v1/agents/my-test-agent/instructions"
+        response = await self.client.put(
+            route,
+            json={
+                "revision": editor["instructions_revision"],
+                "instructions": "# Revised prompt\nUse synthetic evidence.",
+            },
+            headers=await self.headers(),
+        )
+        self.assertEqual(response.status_code, 200, response.text)
+        path = self.root / "runtime/agents/my-test-agent/instructions.md"
+        self.assertIn("Revised prompt", path.read_text())
+        self.assertEqual(
+            (
+                await self.client.put(
+                    route,
+                    json={"revision": editor["instructions_revision"], "instructions": "stale"},
+                    headers=await self.headers(),
+                )
+            ).status_code,
+            409,
+        )
+        self.assertNotIn("stale", path.read_text())
+
+    async def test_sensitive_editor_scope_and_overridden_instructions(self):
+        route = "/api/v1/agents/my-test-agent/editor"
+        self.assertEqual((await self.client.get(route)).status_code, 403)
+        self.assertEqual(
+            (
+                await self.client.get("/api/v1/session", headers={"Sec-Fetch-Site": "same-site"})
+            ).status_code,
+            403,
+        )
+        self.assertEqual(
+            (
+                await self.client.get(
+                    "/api/v1/agents/diagnostics/editor", headers=await self.headers()
+                )
+            ).status_code,
+            409,
+        )
+        (self.root / ".env").write_text(
+            "AGENT_INSTRUCTIONS_FILE=runtime/agent.md\nAGENT_MODEL=overridden\n", encoding="utf-8"
+        )
+        editor = await self.editor()
+        self.assertIsNone(editor["instructions"])
+        self.assertEqual(editor["settings"]["model"], "test-model")
+        self.assertIn("model", editor["environment_overrides"])
+        self.assertIsNone(editor["instructions_revision"])
+
+    async def test_known_credentials_not_returned_in_editor(self):
+        (self.root / ".env").write_text(
+            "OPENAI_API_KEY=private-key-placeholder\n", encoding="utf-8"
+        )
+        path = self.root / "runtime/agents/my-test-agent/instructions.md"
+        path.write_text("private-key-placeholder", encoding="utf-8")
+        result = await self.client.get(
+            "/api/v1/agents/my-test-agent/editor", headers=await self.headers()
+        )
+        self.assertEqual(result.status_code, 409)
+        self.assertNotIn("private-key-placeholder", result.text)
+
+    async def test_readiness_reports_real_completion_timestamp_and_duration(self):
+        one = (await self.client.get("/api/v1/agents/diagnostics/readiness")).json()
+        two = (await self.client.get("/api/v1/agents/diagnostics/readiness")).json()
+        self.assertNotEqual(one["checked_at"], two["checked_at"])
+        self.assertGreaterEqual(one["duration_ms"], 0)
+
+    async def test_external_edit_is_not_overwritten(self):
+        editor = await self.editor()
+        path = self.root / "runtime/agents/my-test-agent/config.json"
+        config = json.loads(path.read_text())
+        config["max_rounds"] = 1
+        path.write_text(json.dumps(config), encoding="utf-8")
+        before = path.read_bytes()
+        result = await self.client.put(
+            "/api/v1/agents/my-test-agent/config",
+            json={
+                "revision": editor["config_revision"],
+                "settings": {**editor["settings"], "max_rounds": 2},
+            },
+            headers=await self.headers(),
+        )
+        self.assertEqual(result.status_code, 409)
+        self.assertEqual(path.read_bytes(), before)
+
+    async def test_symlinked_agent_file_is_not_exposed_or_edited(self):
+        editor = await self.editor()
+        path = self.root / "runtime/agents/my-test-agent/instructions.md"
+        target = self.root / "other.md"
+        target.write_text("external content", encoding="utf-8")
+        path.unlink()
+        try:
+            path.symlink_to(target)
+        except (OSError, NotImplementedError):
+            self.skipTest("File symlinks unavailable")
+        response = await self.client.get(
+            "/api/v1/agents/my-test-agent/editor", headers=await self.headers()
+        )
+        self.assertNotEqual(response.status_code, 200)
+        self.assertNotIn("external content", response.text)
+        response = await self.client.put(
+            "/api/v1/agents/my-test-agent/instructions",
+            json={"revision": editor["instructions_revision"], "instructions": "replacement"},
+            headers=await self.headers(),
+        )
+        self.assertNotEqual(response.status_code, 200)
+        self.assertEqual(target.read_text(encoding="utf-8"), "external content")

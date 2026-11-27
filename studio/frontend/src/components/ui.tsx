@@ -75,7 +75,7 @@ export function AgentTable({ agents }: { agents: Agent[] }) {
             <th scope="col">Provider / model</th>
             <th scope="col">Tools</th>
             <th scope="col">Configuration</th>
-            <th scope="col">Readiness</th>
+            <th scope="col">Actions</th>
           </tr>
         </thead>
         <tbody>
@@ -107,12 +107,22 @@ export function AgentTable({ agents }: { agents: Agent[] }) {
                 <ConfigBadge status={agent.config_status} />
               </td>
               <td>
-                <Link
-                  className="text-link"
-                  to={`/readiness?agent=${encodeURIComponent(agent.name)}`}
-                >
-                  Check <ArrowUpRight size={14} aria-hidden="true" />
-                </Link>
+                <div className="agent-actions">
+                  {agent.source === 'project' && agent.config_status === 'configured' && (
+                    <Link
+                      className="text-link"
+                      to={`/agents/${encodeURIComponent(agent.name)}/edit`}
+                    >
+                      Edit
+                    </Link>
+                  )}
+                  <Link
+                    className="text-link"
+                    to={`/readiness?agent=${encodeURIComponent(agent.name)}`}
+                  >
+                    Check <ArrowUpRight size={14} aria-hidden="true" />
+                  </Link>
+                </div>
               </td>
             </tr>
           ))}

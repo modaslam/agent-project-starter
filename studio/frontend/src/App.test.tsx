@@ -3,10 +3,26 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { MemoryRouter } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from './App';
-import type { Agent, Workspace } from './api/client';
-import { getReadiness, getWorkspace } from './api/client';
+import type { Agent, AgentEditor, Workspace } from './api/client';
+import {
+  createAgent,
+  getAgentEditor,
+  getCreationOptions,
+  getReadiness,
+  getWorkspace,
+  saveAgentConfig,
+  saveAgentInstructions,
+} from './api/client';
 
-vi.mock('./api/client', () => ({ getWorkspace: vi.fn(), getReadiness: vi.fn() }));
+vi.mock('./api/client', () => ({
+  getWorkspace: vi.fn(),
+  getReadiness: vi.fn(),
+  createAgent: vi.fn(),
+  getAgentEditor: vi.fn(),
+  getCreationOptions: vi.fn(),
+  saveAgentConfig: vi.fn(),
+  saveAgentInstructions: vi.fn(),
+}));
 
 const diagnostics: Agent = {
   name: 'diagnostics',
@@ -30,9 +46,37 @@ const example: Agent = {
 const workspace: Workspace = {
   name: 'test-workspace',
   api_version: 'v1',
-  mode: 'local-read-only',
+  mode: 'local-workspace',
   agents: [diagnostics, example],
   environment_status: 'ready',
+};
+
+const editor: AgentEditor = {
+  name: 'test-agent',
+  toolset: 'diagnostics',
+  config_revision: 'a'.repeat(64),
+  instructions_revision: 'b'.repeat(64),
+  instructions: '# Test prompt',
+  environment_overrides: [],
+  settings: {
+    provider: 'openai',
+    model: 'test-model',
+    max_output_tokens: 2048,
+    max_rounds: 3,
+    max_calls: 8,
+    request_timeout: 30,
+    deadline: 90,
+    max_context_bytes: 262144,
+    store: 'none',
+    enable_memory: false,
+    ttl_seconds: 86400,
+    recover_read_only: false,
+    log_backend: 'none',
+    log_level: 'INFO',
+    log_max_bytes: 1048576,
+    log_backup_count: 3,
+    metrics_backend: 'none',
+  },
 };
 
 function show(path = '/') {
@@ -48,6 +92,21 @@ function show(path = '/') {
 
 beforeEach(() => {
   vi.mocked(getWorkspace).mockResolvedValue(workspace);
+  vi.mocked(getCreationOptions).mockResolvedValue({ toolsets: ['none', 'diagnostics'] });
+  vi.mocked(createAgent).mockImplementation(async (data) => ({ name: data.name }));
+  vi.mocked(getAgentEditor).mockImplementation(async (name) => ({ ...editor, name }));
+  vi.mocked(saveAgentConfig).mockImplementation(async (name, _revision, settings) => ({
+    ...editor,
+    name,
+    settings,
+    config_revision: 'c'.repeat(64),
+  }));
+  vi.mocked(saveAgentInstructions).mockImplementation(async (name, _revision, instructions) => ({
+    ...editor,
+    name,
+    instructions,
+    instructions_revision: 'd'.repeat(64),
+  }));
   vi.mocked(getReadiness).mockImplementation(async (name) => ({
     agent: name === 'test-agent' ? example : diagnostics,
     status: name === 'test-agent' ? 'NOT_READY' : 'READY',
@@ -62,6 +121,8 @@ beforeEach(() => {
       },
     ],
     notes: ['No provider requests.'],
+    checked_at: new Date().toISOString(),
+    duration_ms: 2.5,
   }));
 });
 afterEach(() => {
@@ -113,5 +174,63 @@ describe('Studio workspace', () => {
     expect(await screen.findByRole('alert')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
     expect(await screen.findByRole('heading', { name: 'Your agent workspace' })).toBeTruthy();
+  });
+
+  it('shows completion feedback for explicit readiness checks', async () => {
+    show('/readiness');
+    expect(await screen.findByText('Checks completed')).toBeTruthy();
+    expect(screen.getByText(/Last checked:/)).toBeTruthy();
+    expect(screen.getByText(/2.5 ms/)).toBeTruthy();
+    const previous = vi.mocked(getReadiness).mock.calls.length;
+    fireEvent.click(screen.getByRole('button', { name: 'Run checks' }));
+    await waitFor(() => expect(vi.mocked(getReadiness).mock.calls.length).toBe(previous + 1));
+  });
+
+  it('reviews and creates an agent only after explicit confirmation', async () => {
+    show('/agents/new');
+    await screen.findByRole('heading', { name: 'Create agent' });
+    fireEvent.change(screen.getByLabelText(/Agent name/), { target: { value: 'fresh-agent' } });
+    fireEvent.change(screen.getByLabelText(/Purpose/), {
+      target: { value: 'Summarize synthetic data' },
+    });
+    fireEvent.change(screen.getByLabelText(/Toolset/), { target: { value: 'diagnostics' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Review agent' }));
+    await screen.findByText('Review your new agent');
+    expect(createAgent).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Create agent' }));
+    expect(await screen.findByRole('heading', { name: 'fresh-agent' })).toBeTruthy();
+    expect(createAgent).toHaveBeenCalledWith(
+      expect.objectContaining({ name: 'fresh-agent', toolset: 'diagnostics' }),
+      expect.anything(),
+    );
+  });
+
+  it('saves settings using the loaded revision and reports success', async () => {
+    show('/agents/test-agent/edit');
+    await screen.findByRole('heading', { name: 'test-agent' });
+    fireEvent.change(screen.getByLabelText('Max tool calls'), { target: { value: '4' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save configuration' }));
+    expect(
+      await screen.findByText('Configuration saved. Run readiness to verify effective settings.'),
+    ).toBeTruthy();
+    expect(saveAgentConfig).toHaveBeenCalledWith(
+      'test-agent',
+      'a'.repeat(64),
+      expect.objectContaining({ max_calls: 4 }),
+    );
+  });
+
+  it('retains instructions after a rejected stale save', async () => {
+    vi.mocked(saveAgentInstructions).mockRejectedValueOnce(
+      new Error('Instructions changed; reload before saving'),
+    );
+    show('/agents/test-agent/edit');
+    await screen.findByRole('heading', { name: 'test-agent' });
+    const input = screen.getByLabelText(/Agent instructions/);
+    fireEvent.change(input, { target: { value: 'New draft' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save instructions' }));
+    expect(await screen.findByRole('alert')).toBeTruthy();
+    expect((input as HTMLTextAreaElement).value).toBe('New draft');
+    expect(saveAgentInstructions).toHaveBeenCalledWith('test-agent', 'b'.repeat(64), 'New draft');
   });
 });

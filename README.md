@@ -105,4 +105,4 @@ Use the separate [LLM judge](evals/LLM_JUDGE.md) to assess supplied answers agai
 
 ## Optional Agent Studio
 
-Use the [local Studio UI](studio/README.md) for workspace overview, agent discovery and runtime readiness checks. It has a separate locked dependency set and requires no model calls. The existing CLI remains the execution interface in Phase 1.
+Use the [local Studio UI](studio/README.md) for workspace overview, agent creation and configuration/instructions editing, and runtime readiness checks. It has a separate locked dependency set and requires no model calls. The existing CLI remains the execution interface in Phase 2.

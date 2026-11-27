@@ -1,0 +1,375 @@
+import { useIsMutating, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { ArrowLeft, FileText, RefreshCw, Save, Settings2, ShieldCheck } from 'lucide-react';
+import { useState } from 'react';
+import { useForm } from 'react-hook-form';
+import { Link, useLocation, useParams } from 'react-router';
+import type { AgentEditor, EditableSettings } from '../api/client';
+import { getAgentEditor, saveAgentConfig, saveAgentInstructions } from '../api/client';
+import { Field, FormMessage, FormSection, useUnsavedWarning } from '../components/forms';
+import { Badge, ErrorPanel, Loading } from '../components/ui';
+
+type NumericKey = {
+  [K in keyof EditableSettings]: EditableSettings[K] extends number ? K : never;
+}[keyof EditableSettings];
+const limits: Array<{ key: NumericKey; label: string; min: number; max: number; step?: string }> = [
+  { key: 'max_output_tokens', label: 'Output tokens per request', min: 1, max: 1000000 },
+  { key: 'max_rounds', label: 'Max tool rounds', min: 0, max: 1000 },
+  { key: 'max_calls', label: 'Max tool calls', min: 0, max: 10000 },
+  {
+    key: 'request_timeout',
+    label: 'Request timeout (seconds)',
+    min: 0.001,
+    max: 86400,
+    step: 'any',
+  },
+  { key: 'deadline', label: 'Run deadline (seconds)', min: 0.001, max: 86400, step: 'any' },
+  { key: 'max_context_bytes', label: 'Context limit (bytes)', min: 1, max: 100000000 },
+];
+
+function ConfigForm({
+  editor,
+  onSaved,
+}: {
+  editor: AgentEditor;
+  onSaved: (value: AgentEditor) => void;
+}) {
+  const {
+    register,
+    handleSubmit,
+    reset,
+    formState: { isDirty },
+  } = useForm<EditableSettings>({ defaultValues: editor.settings });
+  const mutation = useMutation({
+    mutationKey: ['agent-save', editor.name],
+    mutationFn: (settings: EditableSettings) =>
+      saveAgentConfig(editor.name, editor.config_revision, settings),
+    onSuccess: (value) => {
+      reset(value.settings);
+      onSaved(value);
+    },
+  });
+  const busy = useIsMutating({ mutationKey: ['agent-save', editor.name] }) > 0;
+  useUnsavedWarning(isDirty);
+  return (
+    <form className="card editor-card" onSubmit={handleSubmit((data) => mutation.mutate(data))}>
+      <div className="card-heading editor-title">
+        <div>
+          <h2>
+            <Settings2 size={20} /> Configuration
+          </h2>
+          <p>Saved file settings. Environment overrides take precedence at execution.</p>
+        </div>
+        {isDirty && <Badge tone="amber">Unsaved changes</Badge>}
+      </div>
+      <fieldset className="editor-body" disabled={busy}>
+        <FormSection
+          title="Model"
+          description="Provider credentials are always configured outside Studio."
+        >
+          <Field label="Provider">
+            <select {...register('provider')}>
+              <option value="demo">Demo</option>
+              <option value="openai">OpenAI</option>
+              <option value="claude">Claude</option>
+            </select>
+          </Field>
+          <Field label="Model identifier">
+            <input
+              {...register('model', {
+                setValueAs: (value) => (typeof value === 'string' ? value.trim() || null : null),
+              })}
+              maxLength={128}
+              autoComplete="off"
+              placeholder="Model ID"
+            />
+          </Field>
+        </FormSection>
+        <FormSection
+          title="Execution limits"
+          description="These settings constrain runtime execution; Studio does not run the agent."
+        >
+          {limits.map((field) => (
+            <Field label={field.label} key={field.key}>
+              <input
+                type="number"
+                {...register(field.key, { valueAsNumber: true })}
+                min={field.min}
+                max={field.max}
+                step={field.step ?? '1'}
+                required
+              />
+            </Field>
+          ))}
+        </FormSection>
+        <FormSection
+          title="State and memory"
+          description="Select persistent SQLite or in-process storage. Explicit memory requires storage."
+        >
+          <Field label="Storage">
+            <select {...register('store')}>
+              <option value="none">None</option>
+              <option value="memory">In-process memory</option>
+              <option value="sqlite">SQLite</option>
+            </select>
+          </Field>
+          <Field label="Session retention (seconds)">
+            <input
+              type="number"
+              {...register('ttl_seconds', { valueAsNumber: true })}
+              min={1}
+              max={315360000}
+              required
+            />
+          </Field>
+          <label className="checkbox-label">
+            <input type="checkbox" {...register('enable_memory')} /> Enable explicit memory
+          </label>
+          <label className="checkbox-label">
+            <input type="checkbox" {...register('recover_read_only')} /> Recover read-only tools
+          </label>
+        </FormSection>
+        <FormSection
+          title="Observability"
+          description="Existing file destinations are preserved. No log or metrics files are created by saving."
+        >
+          <Field label="Logging backend">
+            <select {...register('log_backend')}>
+              <option value="none">None</option>
+              <option value="console">Console</option>
+              <option value="jsonl">JSONL</option>
+              <option value="both">Console + JSONL</option>
+            </select>
+          </Field>
+          <Field label="Log level">
+            <select {...register('log_level')}>
+              {['DEBUG', 'INFO', 'WARNING', 'ERROR', 'CRITICAL'].map((level) => (
+                <option key={level}>{level}</option>
+              ))}
+            </select>
+          </Field>
+          <Field label="Log rotation (bytes)">
+            <input
+              type="number"
+              {...register('log_max_bytes', { valueAsNumber: true })}
+              min={1}
+              max={1000000000}
+              required
+            />
+          </Field>
+          <Field label="Backup count">
+            <input
+              type="number"
+              {...register('log_backup_count', { valueAsNumber: true })}
+              min={1}
+              max={1000}
+              required
+            />
+          </Field>
+          <Field label="Metrics backend">
+            <select {...register('metrics_backend')}>
+              <option value="none">None</option>
+              <option value="prometheus_textfile">Prometheus textfile</option>
+            </select>
+          </Field>
+        </FormSection>
+      </fieldset>
+      <FormMessage error={mutation.error?.message} />
+      <div className="editor-actions">
+        <button
+          type="button"
+          className="button secondary"
+          disabled={!isDirty || busy}
+          onClick={() => {
+            reset();
+            mutation.reset();
+          }}
+        >
+          Reset changes
+        </button>
+        <button type="submit" className="button primary" disabled={!isDirty || busy}>
+          <Save size={17} />
+          {mutation.isPending ? 'Saving…' : 'Save configuration'}
+        </button>
+      </div>
+    </form>
+  );
+}
+
+function InstructionsForm({
+  editor,
+  onSaved,
+}: {
+  editor: AgentEditor;
+  onSaved: (value: AgentEditor) => void;
+}) {
+  const {
+    register,
+    handleSubmit,
+    reset,
+    formState: { isDirty },
+  } = useForm<{ instructions: string }>({
+    defaultValues: { instructions: editor.instructions ?? '' },
+  });
+  const mutation = useMutation({
+    mutationKey: ['agent-save', editor.name],
+    mutationFn: (data: { instructions: string }) =>
+      saveAgentInstructions(editor.name, editor.instructions_revision ?? '', data.instructions),
+    onSuccess: (value) => {
+      reset({ instructions: value.instructions ?? '' });
+      onSaved(value);
+    },
+  });
+  const busy = useIsMutating({ mutationKey: ['agent-save', editor.name] }) > 0;
+  useUnsavedWarning(isDirty);
+  if (editor.instructions === null || !editor.instructions_revision)
+    return (
+      <section className="card editor-card">
+        <div className="card-heading">
+          <div>
+            <h2>Instructions</h2>
+            <p>
+              This agent uses an external or overridden instructions path. Edit that file locally.
+            </p>
+          </div>
+        </div>
+      </section>
+    );
+  return (
+    <form className="card editor-card" onSubmit={handleSubmit((data) => mutation.mutate(data))}>
+      <div className="card-heading editor-title">
+        <div>
+          <h2>
+            <FileText size={20} /> Instructions
+          </h2>
+          <p>Application prompt stored in the agent's own instructions.md.</p>
+        </div>
+        {isDirty && <Badge tone="amber">Unsaved changes</Badge>}
+      </div>
+      <div className="instructions-body">
+        <Field
+          label="Agent instructions"
+          help="Markdown is edited as plain text. Never include credentials or sensitive data."
+        >
+          <textarea
+            className="instructions-input"
+            {...register('instructions', { required: true })}
+            rows={16}
+            required
+            maxLength={32768}
+            disabled={busy}
+          />
+        </Field>
+      </div>
+      <FormMessage error={mutation.error?.message} />
+      <div className="editor-actions">
+        <button
+          type="button"
+          className="button secondary"
+          disabled={!isDirty || busy}
+          onClick={() => {
+            reset();
+            mutation.reset();
+          }}
+        >
+          Reset changes
+        </button>
+        <button type="submit" className="button primary" disabled={!isDirty || busy}>
+          <Save size={17} />
+          {mutation.isPending ? 'Saving…' : 'Save instructions'}
+        </button>
+      </div>
+    </form>
+  );
+}
+
+export function AgentEditorPage() {
+  const { name = '' } = useParams();
+  const location = useLocation();
+  const client = useQueryClient();
+  const [message, setMessage] = useState(
+    location.state?.created ? 'Agent created. Review its configuration and instructions.' : '',
+  );
+  const [reloadVersion, setReloadVersion] = useState(0);
+  const busy = useIsMutating({ mutationKey: ['agent-save', name] }) > 0;
+  const query = useQuery({
+    queryKey: ['agent-editor', name],
+    queryFn: ({ signal }) => getAgentEditor(name, signal),
+    enabled: !!name,
+    staleTime: Infinity,
+    gcTime: 0,
+  });
+  if (query.isError)
+    return (
+      <>
+        <Link className="text-link" to="/agents">
+          <ArrowLeft size={16} /> All agents
+        </Link>
+        <ErrorPanel message={query.error.message} onRetry={() => void query.refetch()} />
+      </>
+    );
+  if (!query.data) return <Loading>Loading agent configuration…</Loading>;
+  const editor = query.data;
+  const updated = (value: AgentEditor, what: string) => {
+    client.setQueryData(['agent-editor', name], value);
+    void client.invalidateQueries({ queryKey: ['workspace'] });
+    void client.invalidateQueries({ queryKey: ['readiness', name] });
+    setMessage(`${what} saved. Run readiness to verify effective settings.`);
+  };
+  return (
+    <>
+      <div className="page-heading">
+        <div>
+          <Link className="text-link" to="/agents">
+            <ArrowLeft size={16} /> All agents
+          </Link>
+          <h1>{editor.name}</h1>
+          <p>Project agent · Registered toolset: {editor.toolset}</p>
+        </div>
+        <div className="heading-actions">
+          <button
+            type="button"
+            className="button secondary"
+            disabled={busy || query.isFetching}
+            onClick={async () => {
+              if (
+                !window.confirm(
+                  'Reload settings and instructions from disk? Unsaved edits will be discarded.',
+                )
+              )
+                return;
+              const result = await query.refetch();
+              if (result.isSuccess) {
+                setReloadVersion((value) => value + 1);
+                setMessage('Agent files reloaded.');
+              }
+            }}
+          >
+            <RefreshCw size={16} /> Reload files
+          </button>
+          <Link className="button secondary" to={`/readiness?agent=${encodeURIComponent(name)}`}>
+            <ShieldCheck size={17} /> Check readiness
+          </Link>
+        </div>
+      </div>
+      <FormMessage success={message || undefined} />
+      {editor.environment_overrides.length > 0 && (
+        <div className="form-message form-warning">
+          <strong>Environment overrides:</strong> {editor.environment_overrides.join(', ')}. Saved
+          settings may differ from effective runtime settings.
+        </div>
+      )}
+      <div className="editor-grid">
+        <ConfigForm
+          key={`${editor.config_revision}:${reloadVersion}`}
+          editor={editor}
+          onSaved={(value) => updated(value, 'Configuration')}
+        />
+        <InstructionsForm
+          key={`${editor.instructions_revision ?? 'external'}:${reloadVersion}`}
+          editor={editor}
+          onSaved={(value) => updated(value, 'Instructions')}
+        />
+      </div>
+    </>
+  );
+}

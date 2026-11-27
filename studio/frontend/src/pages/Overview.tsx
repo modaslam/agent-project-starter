@@ -138,8 +138,8 @@ export function Overview() {
       <div className="quiet-note">
         <ShieldCheck size={17} />
         <span>
-          Read-only Studio · Local readiness checks do not contact model providers or create agent
-          state.
+          Local Studio · Agent management and readiness do not contact model providers or create
+          runtime state.
         </span>
       </div>
     </>
