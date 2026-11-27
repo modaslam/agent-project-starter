@@ -99,10 +99,10 @@ Official conventions and design reasoning: `docs/SOURCES.md`. Licensed under [MI
 
 ## Optional answer evaluation
 
-Use the [API-agent acceptance runner](docs/ACCEPTANCE.md) for repeatable synthetic cases, automatic artifact directories and judge-ready evidence. Use [local environment setup](docs/ENVIRONMENT.md) for optional `.env` credentials.
+The API-agent acceptance runner is not included in this source snapshot. Use [local environment setup](docs/ENVIRONMENT.md) for optional `.env` credentials.
 
 Use the separate [LLM judge](evals/LLM_JUDGE.md) to assess supplied answers against case criteria and evidence. The default scripted demo makes no API calls and returns REVIEW. Live OpenAI/Claude judging requires explicit configuration and --allow-paid; it does not replace deterministic checks or human acceptance.
 
 ## Optional Agent Studio
 
-Use the [local Studio UI](studio/README.md) for workspace overview, agent creation and configuration/instructions editing, and runtime readiness checks. It has a separate locked dependency set and requires no model calls. The existing CLI remains the execution interface in Phase 2.
+Use the [local Studio UI](studio/README.md) for workspace overview, agent creation and configuration/instructions editing, provider credential management, readiness checks, and the Phase 4 single-turn text Playground. It has a separate locked dependency set. Live model requests require explicit approval; the CLI remains available.

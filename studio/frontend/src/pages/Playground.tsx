@@ -1,0 +1,275 @@
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { Clock, Play, RefreshCw, Square } from 'lucide-react';
+import { type FormEvent, useState } from 'react';
+import { Link } from 'react-router';
+import { cancelPlaygroundRun, getPlaygroundPlan, getPlaygroundRun, type PlaygroundPlan, type PlaygroundRun, type PlaygroundStart, startPlaygroundRun } from '../api/client';
+import { useWorkspace } from '../api/queries';
+import { Field, FormMessage } from '../components/forms';
+import { Badge, ErrorPanel, Loading } from '../components/ui';
+
+const stageLabels = {
+  accepted: 'Run accepted',
+  model_started: 'Model request started',
+  model_finished: 'Model request ended',
+  cancel_requested: 'Cancellation requested',
+  finished: 'Run finished',
+};
+
+function isActive(run: PlaygroundRun | null | undefined) {
+  return run?.status === 'RUNNING' || run?.status === 'CANCELLING';
+}
+
+function RunForm({ plan, busy, onRun }: { plan: PlaygroundPlan; busy: boolean; onRun: (body: PlaygroundStart) => Promise<void> }) {
+  const [prompt, setPrompt] = useState('');
+  const [approved, setApproved] = useState(false);
+  const paid = plan.provider !== 'demo';
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!prompt.trim() || busy || !plan.ready || (paid && !approved)) return;
+    setApproved(false);
+    await onRun({
+      agent: plan.agent,
+      revision: plan.revision,
+      prompt,
+      approve_paid: paid && approved,
+    });
+  }
+  return (
+    <form className="playground-form" onSubmit={submit}>
+      <div className="playground-limits">
+        <div>
+          <small>Provider</small>
+          <strong>{plan.provider}</strong>
+        </div>
+        <div>
+          <small>Model</small>
+          <strong>{plan.model ?? (paid ? 'Not configured' : 'Scripted demo')}</strong>
+        </div>
+        <div>
+          <small>Max output tokens</small>
+          <strong>{plan.max_output_tokens.toLocaleString()}</strong>
+        </div>
+        <div>
+          <small>Deadline / request timeout</small>
+          <strong>
+            {plan.deadline_seconds}s / {plan.request_timeout_seconds}s
+          </strong>
+        </div>
+      </div>
+      {!plan.ready && (
+        <div className="form-message form-warning">
+          Set an agent model and its API key in <Link to="/providers">Providers</Link> before running.
+        </div>
+      )}
+      <Field label="Prompt" help="Single-turn test; no tools or stored conversation history.">
+        <textarea
+          rows={7}
+          maxLength={16384}
+          required
+          value={prompt}
+          onChange={(event) => {
+            setPrompt(event.target.value);
+            setApproved(false);
+          }}
+          disabled={busy}
+          placeholder="What would you like the agent to do?"
+        />
+      </Field>
+      {paid ? (
+        <label className="playground-approval form-message form-warning">
+          <input type="checkbox" checked={approved} disabled={busy || !plan.ready} onChange={(event) => setApproved(event.target.checked)} />
+          <span>I approve one potentially billable request to {plan.provider}. The prompt and agent instructions will be sent to the provider.</span>
+        </label>
+      ) : (
+        <p className="form-description">Offline demo returns a scripted response; it does not perform inference.</p>
+      )}
+      <button type="submit" className="button primary" disabled={busy || !plan.ready || !prompt.trim() || (paid && !approved)}>
+        <Play size={16} /> Run agent
+      </button>
+    </form>
+  );
+}
+
+function RunResult({ run, busy, onCancel }: { run: PlaygroundRun; busy: boolean; onCancel: () => void }) {
+  return (
+    <section className="card playground-card">
+      <div className="playground-heading">
+        <h2>Latest run</h2>
+        <Badge tone={run.status === 'COMPLETED' ? 'green' : run.status === 'FAILED' ? 'red' : isActive(run) ? 'blue' : 'neutral'}>{run.status}</Badge>
+      </div>
+      <p className="form-description">
+        {run.agent} · {run.provider} {run.model ? `· ${run.model}` : ''}
+      </p>
+      <div className="playground-limits">
+        <div>
+          <small>Duration</small>
+          <strong>{(run.elapsed_ms / 1000).toFixed(2)}s</strong>
+        </div>
+        <div>
+          <small>Input tokens</small>
+          <strong>{run.input_tokens ?? '—'}</strong>
+        </div>
+        <div>
+          <small>Output tokens</small>
+          <strong>{run.output_tokens ?? '—'}</strong>
+        </div>
+      </div>
+      {run.status === 'RUNNING' && (
+        <button className="button secondary" type="button" disabled={busy} onClick={onCancel}>
+          <Square size={15} /> Cancel run
+        </button>
+      )}
+      {run.status === 'CANCELLING' && (
+        <div className="form-message form-warning">Waiting for the in-flight request to finish. Cancellation discards the response, but provider charges may still apply.</div>
+      )}
+      {run.outcome && run.status !== 'COMPLETED' && (
+        <div className="form-message form-warning" role="status">
+          Outcome: {run.outcome}
+        </div>
+      )}
+      <h3>Response</h3>
+      {run.response !== null && run.response !== undefined ? (
+        <pre className="playground-response">{run.response}</pre>
+      ) : (
+        <p className="form-description">{isActive(run) ? 'Waiting for response…' : 'No response available.'}</p>
+      )}
+      <h3>Execution timeline</h3>
+      <ol className="playground-timeline">
+        {run.events.map((event) => (
+          <li key={event.stage} className="playground-event">
+            <Clock size={15} />
+            <span>
+              {run.provider === 'demo' && event.stage === 'model_started'
+                ? 'Scripted demo started'
+                : run.provider === 'demo' && event.stage === 'model_finished'
+                  ? 'Scripted demo ended'
+                  : stageLabels[event.stage]}
+            </span>
+            <small>{(event.elapsed_ms / 1000).toFixed(2)}s</small>
+          </li>
+        ))}
+      </ol>
+    </section>
+  );
+}
+
+export function PlaygroundPage() {
+  const client = useQueryClient();
+  const workspace = useWorkspace();
+  const [selected, setSelected] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string>();
+  const agents = workspace.data?.agents.filter((agent) => agent.config_status !== 'invalid') ?? [];
+  const name = selected || agents.find((agent) => agent.name === 'text-assistant')?.name || agents[0]?.name || '';
+  const plan = useQuery({
+    queryKey: ['playground-plan', name],
+    queryFn: ({ signal }) => getPlaygroundPlan(name, signal),
+    enabled: !!name,
+    staleTime: 0,
+  });
+  const state = useQuery({
+    queryKey: ['playground-run'],
+    queryFn: ({ signal }) => getPlaygroundRun(signal),
+    refetchInterval: ({ state }) => (isActive(state.data?.run) ? 1000 : false),
+    staleTime: 0,
+  });
+  const run = state.data?.run;
+  const active = isActive(run);
+  async function start(body: PlaygroundStart) {
+    setBusy(true);
+    setError(undefined);
+    try {
+      await client.cancelQueries({ queryKey: ['playground-run'] });
+      const result = await startPlaygroundRun(body);
+      client.setQueryData(['playground-run'], { run: result });
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Could not start the run.');
+      await Promise.all([state.refetch(), plan.refetch()]);
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function cancel() {
+    if (!run) return;
+    setBusy(true);
+    setError(undefined);
+    try {
+      await client.cancelQueries({ queryKey: ['playground-run'] });
+      client.setQueryData(['playground-run'], await cancelPlaygroundRun(run.run_id));
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Could not cancel the run.');
+      await state.refetch();
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <>
+      <div className="page-heading">
+        <div>
+          <h1>Playground</h1>
+          <p>Test a selected agent with a single prompt and inspect its response.</p>
+        </div>
+        <Badge tone="blue">Text-only · No tools</Badge>
+      </div>
+      <div className="form-message form-warning">
+        Runs use the agent's effective provider and model. No session storage, memory, tools or automatic retries. The latest result stays in server memory for up to 10 minutes of
+        availability.
+      </div>
+      <FormMessage error={error} />
+      <div className="playground-grid">
+        <section className="card playground-card">
+          <div className="playground-heading">
+            <h2>Configure run</h2>
+            <button type="button" className="button secondary" disabled={busy || !name || plan.isFetching} onClick={() => void plan.refetch()}>
+              <RefreshCw size={15} /> Refresh plan
+            </button>
+          </div>
+          {workspace.isError ? (
+            <ErrorPanel message="Could not load agents" onRetry={() => void workspace.refetch()} />
+          ) : !workspace.data ? (
+            <Loading />
+          ) : !name ? (
+            <p>No valid agents available.</p>
+          ) : (
+            <>
+              <Field label="Agent">
+                <select value={name} disabled={active || busy} onChange={(event) => setSelected(event.target.value)}>
+                  {agents.map((agent) => (
+                    <option key={agent.name} value={agent.name}>
+                      {agent.name}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+              {agents.find((agent) => agent.name === name)?.source === 'project' && (
+                <Link className="text-link" to={`/agents/${encodeURIComponent(name)}/edit`}>
+                  Edit provider and model
+                </Link>
+              )}
+              {plan.isError ? (
+                <ErrorPanel message="Could not prepare agent" onRetry={() => void plan.refetch()} />
+              ) : !plan.data ? (
+                <Loading>Preparing run…</Loading>
+              ) : (
+                <RunForm key={plan.data.revision} plan={plan.data} busy={busy || active || !state.data || state.isError || plan.isFetching} onRun={start} />
+              )}
+            </>
+          )}
+        </section>
+        {state.isError ? (
+          <ErrorPanel message="Run status unavailable" onRetry={() => void state.refetch()} />
+        ) : !state.data ? (
+          <Loading>Loading run status…</Loading>
+        ) : run ? (
+          <RunResult run={run} busy={busy} onCancel={() => void cancel()} />
+        ) : (
+          <section className="card playground-card">
+            <h2>Latest run</h2>
+            <p className="form-description">Submit a prompt to see the response, duration, usage and timeline here.</p>
+          </section>
+        )}
+      </div>
+    </>
+  );
+}

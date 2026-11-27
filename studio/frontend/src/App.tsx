@@ -1,10 +1,20 @@
-import { Bot, Box, ChevronRight, Gauge, KeyRound, LayoutDashboard, ShieldCheck } from 'lucide-react';
+import {
+  Bot,
+  Box,
+  ChevronRight,
+  Gauge,
+  KeyRound,
+  LayoutDashboard,
+  Play,
+  ShieldCheck,
+} from 'lucide-react';
 import { Link, NavLink, Navigate, Route, Routes, useLocation } from 'react-router';
 import { useWorkspace } from './api/queries';
-import { AgentEditorPage } from './pages/AgentEditor';
 import { Agents } from './pages/Agents';
+import { AgentEditorPage } from './pages/AgentEditor';
 import { CreateAgentPage } from './pages/CreateAgent';
 import { Overview } from './pages/Overview';
+import { PlaygroundPage } from './pages/Playground';
 import { ProvidersPage } from './pages/Providers';
 import { ReadinessPage } from './pages/Readiness';
 
@@ -12,13 +22,16 @@ const links = [
   { to: '/', label: 'Overview', icon: LayoutDashboard },
   { to: '/agents', label: 'Agents', icon: Bot },
   { to: '/providers', label: 'Providers', icon: KeyRound },
+  { to: '/playground', label: 'Playground', icon: Play },
   { to: '/readiness', label: 'Readiness', icon: ShieldCheck },
 ];
 
 export function App() {
   const location = useLocation();
   const query = useWorkspace();
-  const title = links.find((link) => link.to === location.pathname)?.label ?? (location.pathname.startsWith('/agents/') ? 'Agents' : 'Workspace');
+  const title =
+    links.find((link) => link.to === location.pathname)?.label ??
+    (location.pathname.startsWith('/agents/') ? 'Agents' : 'Workspace');
   return (
     <div className="app-shell">
       <button
@@ -43,7 +56,13 @@ export function App() {
         <div className="sidebar-section-label">WORKSPACE</div>
         <nav aria-label="Main navigation">
           {links.map(({ to, label, icon: Icon }) => (
-            <NavLink to={to} end={to === '/'} key={to} aria-label={label} className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`}>
+            <NavLink
+              to={to}
+              end={to === '/'}
+              key={to}
+              aria-label={label}
+              className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`}
+            >
               <Icon size={19} />
               <span>{label}</span>
               {location.pathname === to && <ChevronRight className="nav-chevron" size={15} />}
@@ -55,7 +74,7 @@ export function App() {
             <Gauge size={19} />
             <span>
               <strong>Local workspace</strong>
-              <small>Agent management · v0.3</small>
+              <small>Agent management · v0.4</small>
             </span>
           </div>
         </div>
@@ -68,8 +87,14 @@ export function App() {
             <strong>{title}</strong>
           </div>
           <div className="topbar-status">
-            <span className={`status-dot ${query.isSuccess ? 'online' : query.isError ? 'offline' : 'pending'}`} />
-            {query.isSuccess ? 'Connected locally' : query.isError ? 'Backend unavailable' : 'Connecting…'}
+            <span
+              className={`status-dot ${query.isSuccess ? 'online' : query.isError ? 'offline' : 'pending'}`}
+            />
+            {query.isSuccess
+              ? 'Connected locally'
+              : query.isError
+                ? 'Backend unavailable'
+                : 'Connecting…'}
           </div>
         </header>
         <main id="main-content" tabIndex={-1} className="content">
@@ -77,9 +102,13 @@ export function App() {
             <Route path="/" element={<Overview />} />
             <Route path="/agents" element={<Agents />} />
             <Route path="/agents/new" element={<CreateAgentPage />} />
-            <Route path="/agents/:name/edit" element={<AgentEditorPage key={location.pathname} />} />
+            <Route
+              path="/agents/:name/edit"
+              element={<AgentEditorPage key={location.pathname} />}
+            />
             <Route path="/readiness" element={<ReadinessPage />} />
             <Route path="/providers" element={<ProvidersPage />} />
+            <Route path="/playground" element={<PlaygroundPage />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
         </main>

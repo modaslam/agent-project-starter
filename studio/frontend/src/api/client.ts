@@ -9,6 +9,10 @@ export type AgentEditor = components['schemas']['AgentEditor'];
 export type EditableSettings = components['schemas']['EditableSettings'];
 export type ProviderStatus = components['schemas']['ProviderStatus'];
 export type Providers = components['schemas']['Providers'];
+export type PlaygroundPlan = components['schemas']['PlaygroundPlan'];
+export type PlaygroundRun = components['schemas']['PlaygroundRun'];
+export type PlaygroundState = components['schemas']['PlaygroundState'];
+export type PlaygroundStart = components['schemas']['PlaygroundStart'];
 
 const api = createClient<paths>({ baseUrl: '' });
 
@@ -28,6 +32,46 @@ async function sessionHeaders(signal?: AbortSignal): Promise<Record<string, stri
   if (!result.data)
     throw new Error('Could not establish the local Studio session. Reload this page.');
   return { 'X-Studio-Token': result.data.token };
+}
+
+export async function getPlaygroundPlan(
+  name: string,
+  signal?: AbortSignal,
+): Promise<PlaygroundPlan> {
+  const result = await api.GET('/api/v1/agents/{name}/playground', {
+    params: { path: { name } },
+    headers: await sessionHeaders(signal),
+    signal,
+  });
+  if (!result.data) throw apiError(result.error, 'Could not load the run plan.');
+  return result.data;
+}
+
+export async function getPlaygroundRun(signal?: AbortSignal): Promise<PlaygroundState> {
+  const result = await api.GET('/api/v1/playground/run', {
+    headers: await sessionHeaders(signal),
+    signal,
+  });
+  if (!result.data) throw apiError(result.error, 'Could not load the run status.');
+  return result.data;
+}
+
+export async function startPlaygroundRun(body: PlaygroundStart): Promise<PlaygroundRun> {
+  const result = await api.POST('/api/v1/playground/run', {
+    body,
+    headers: await sessionHeaders(),
+  });
+  if (!result.data) throw apiError(result.error, 'Could not start the run.');
+  return result.data;
+}
+
+export async function cancelPlaygroundRun(run_id: string): Promise<PlaygroundState> {
+  const result = await api.POST('/api/v1/playground/cancel', {
+    body: { run_id },
+    headers: await sessionHeaders(),
+  });
+  if (!result.data) throw apiError(result.error, 'Could not cancel the run.');
+  return result.data;
 }
 
 export async function getProviders(signal?: AbortSignal): Promise<Providers> {

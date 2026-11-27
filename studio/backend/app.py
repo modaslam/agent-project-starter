@@ -24,11 +24,17 @@ from .models import (
     CredentialEdit,
     Health,
     InstructionsEdit,
+    PlaygroundCancel,
+    PlaygroundPlan,
+    PlaygroundRun,
+    PlaygroundStart,
+    PlaygroundState,
     Providers,
     Readiness,
     Session,
     Workspace,
 )
+from .playground import Playground
 from .service import UnknownAgent, readiness, workspace
 
 
@@ -41,6 +47,7 @@ def create_app(root: Path = ROOT, *, serve_frontend: bool = True) -> FastAPI:
     token = secrets.token_urlsafe(32)
     credential_revision_key = secrets.token_urlsafe(32)
     edits = threading.RLock()
+    playground = Playground(root)
 
     @app.exception_handler(RequestValidationError)
     async def invalid_input(request: Request, exc: RequestValidationError):
@@ -140,6 +147,57 @@ def create_app(root: Path = ROOT, *, serve_frontend: bool = True) -> FastAPI:
     def session(request: Request) -> Session:
         require_scope(request)
         return Session(token=token)
+
+    @app.get(
+        "/api/v1/agents/{name}/playground",
+        response_model=PlaygroundPlan,
+        operation_id="getPlaygroundPlan",
+    )
+    def playground_plan(name: str, request: Request) -> PlaygroundPlan:
+        require_token(request)
+        try:
+            with edits:
+                return playground.plan(name)
+        except ManagementError:
+            raise
+        except (OSError, ValueError, RuntimeError):
+            raise HTTPException(
+                status_code=409, detail="Review the agent configuration and instructions"
+            ) from None
+
+    @app.get(
+        "/api/v1/playground/run", response_model=PlaygroundState, operation_id="getPlaygroundRun"
+    )
+    def playground_state(request: Request) -> PlaygroundState:
+        require_token(request)
+        return playground.state()
+
+    @app.post(
+        "/api/v1/playground/run",
+        response_model=PlaygroundRun,
+        status_code=202,
+        operation_id="startPlaygroundRun",
+    )
+    def playground_start(request: PlaygroundStart, http_request: Request) -> PlaygroundRun:
+        require_token(http_request, mutation=True)
+        try:
+            with edits:
+                return playground.start(request)
+        except ManagementError:
+            raise
+        except (OSError, ValueError, RuntimeError):
+            raise HTTPException(
+                status_code=422, detail="Unable to prepare the run; review local settings"
+            ) from None
+
+    @app.post(
+        "/api/v1/playground/cancel",
+        response_model=PlaygroundState,
+        operation_id="cancelPlaygroundRun",
+    )
+    def playground_cancel(request: PlaygroundCancel, http_request: Request) -> PlaygroundState:
+        require_token(http_request, mutation=True)
+        return playground.cancel(request.run_id)
 
     @app.get("/api/v1/providers", response_model=Providers, operation_id="getProviders")
     def providers(request: Request) -> Providers:

@@ -5,21 +5,29 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from './App';
 import type { Agent, AgentEditor, Workspace } from './api/client';
 import {
+  cancelPlaygroundRun,
   createAgent,
   getAgentEditor,
   getCreationOptions,
   getReadiness,
   getProviders,
+  getPlaygroundPlan,
+  getPlaygroundRun,
   getWorkspace,
   saveAgentConfig,
   saveAgentInstructions,
   saveCredential,
+  startPlaygroundRun,
 } from './api/client';
 
 vi.mock('./api/client', () => ({
   getWorkspace: vi.fn(),
   getReadiness: vi.fn(),
   getProviders: vi.fn(),
+  getPlaygroundPlan: vi.fn(),
+  getPlaygroundRun: vi.fn(),
+  startPlaygroundRun: vi.fn(),
+  cancelPlaygroundRun: vi.fn(),
   saveCredential: vi.fn(),
   createAgent: vi.fn(),
   getAgentEditor: vi.fn(),
@@ -135,6 +143,81 @@ afterEach(() => {
 });
 
 describe('Studio workspace', () => {
+  it('requires explicit approval for a paid Playground run and displays the result', async () => {
+    vi.mocked(getPlaygroundPlan).mockImplementation(async (agent) => ({
+      agent,
+      provider: agent === 'test-agent' ? 'openai' : 'demo',
+      model: agent === 'test-agent' ? 'test-model' : null,
+      ready: true,
+      revision: agent === 'test-agent' ? 'a'.repeat(64) : 'b'.repeat(64),
+      max_output_tokens: 2048,
+      max_context_bytes: 65536,
+      deadline_seconds: 60,
+      request_timeout_seconds: 30,
+    }));
+    vi.mocked(getPlaygroundRun).mockResolvedValue({ run: null });
+    vi.mocked(startPlaygroundRun).mockResolvedValue({
+      run_id: 'a'.repeat(32),
+      agent: 'test-agent',
+      provider: 'openai',
+      model: 'test-model',
+      status: 'COMPLETED',
+      outcome: 'COMPLETED',
+      response: 'Synthetic answer',
+      elapsed_ms: 25,
+      input_tokens: 5,
+      output_tokens: 10,
+      events: [{ stage: 'finished', elapsed_ms: 25 }],
+    });
+    show('/playground');
+    const selector = await screen.findByLabelText('Agent');
+    fireEvent.change(selector, { target: { value: 'test-agent' } });
+    const prompt = await screen.findByLabelText('Prompt');
+    fireEvent.change(prompt, { target: { value: 'Hello' } });
+    const run = screen.getByRole('button', { name: 'Run agent' }) as HTMLButtonElement;
+    expect(run.disabled).toBe(true);
+    fireEvent.click(screen.getByRole('checkbox'));
+    expect(run.disabled).toBe(false);
+    fireEvent.click(run);
+    expect(await screen.findByText('Synthetic answer')).toBeTruthy();
+    expect(startPlaygroundRun).toHaveBeenCalledWith({
+      agent: 'test-agent',
+      revision: 'a'.repeat(64),
+      prompt: 'Hello',
+      approve_paid: true,
+    });
+    expect((screen.getByRole('checkbox') as HTMLInputElement).checked).toBe(false);
+  });
+
+  it('requests cancellation for the current run', async () => {
+    const active = {
+      run_id: 'a'.repeat(32),
+      agent: 'diagnostics',
+      provider: 'demo' as const,
+      model: null,
+      status: 'RUNNING' as const,
+      elapsed_ms: 100,
+      events: [{ stage: 'accepted' as const, elapsed_ms: 0 }],
+    };
+    vi.mocked(getPlaygroundPlan).mockResolvedValue({
+      agent: 'diagnostics',
+      provider: 'demo',
+      model: null,
+      ready: true,
+      revision: 'a'.repeat(64),
+      max_output_tokens: 2048,
+      max_context_bytes: 65536,
+      deadline_seconds: 60,
+      request_timeout_seconds: 30,
+    });
+    vi.mocked(getPlaygroundRun).mockResolvedValue({ run: active });
+    vi.mocked(cancelPlaygroundRun).mockResolvedValue({ run: { ...active, status: 'CANCELLING' } });
+    show('/playground');
+    fireEvent.click(await screen.findByRole('button', { name: 'Cancel run' }));
+    expect(await screen.findByText(/Waiting for the in-flight request/)).toBeTruthy();
+    expect(cancelPlaygroundRun).toHaveBeenCalledWith(active.run_id);
+  });
+
   it('renders actual workspace and catalog values', async () => {
     show();
     expect(await screen.findByRole('heading', { name: 'Your agent workspace' })).toBeTruthy();

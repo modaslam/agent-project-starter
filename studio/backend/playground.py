@@ -1,0 +1,252 @@
+"""Single-turn, text-only playground; no tools, storage, or automatic retries."""
+
+import hmac
+import json
+import secrets
+import threading
+import time
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Literal, cast
+
+from runtime.agent import run
+from runtime.definitions import project_file
+from runtime.environment import environment
+from runtime.errors import ErrorCode
+from runtime.providers import ClaudeProvider, OpenAIProvider, TextDemoProvider
+from runtime.telemetry import token_counts
+
+from .management import ManagementError, bounded, reject_credentials
+from .models import PlaygroundEvent, PlaygroundPlan, PlaygroundRun, PlaygroundStart, PlaygroundState
+from .service import agent_names, config_for, safe_label
+
+
+@dataclass(frozen=True)
+class Prepared:
+    plan: PlaygroundPlan
+    instructions: str
+    credential: str
+    secrets: tuple[str, ...]
+
+
+def prepare(root: Path, name: str, revision_key: bytes) -> Prepared:
+    names = agent_names(root)
+    if name not in names:
+        raise ManagementError("Agent not found", 404)
+    env = environment(root)
+    definition, config, _ = config_for(root, name, names[name], env)
+    # Only the selected agent's canonical prompt file may leave the workspace.
+    expected = (
+        "runtime/agent.md"
+        if name == "diagnostics"
+        else "runtime/agents/text.md"
+        if name == "text-assistant"
+        else f"runtime/agents/{name}/instructions.md"
+    )
+    if definition.instructions_file != expected or config["instructions_file"] or config["skill"]:
+        raise ManagementError(
+            "Playground requires the agent's standard instructions without a skill or path override",
+            409,
+        )
+    instructions = bounded(project_file(root, expected), 65536).decode("utf-8")
+    reject_credentials(instructions, env)
+    provider = cast(Literal["demo", "openai", "claude"], config["provider"])
+    model = safe_label(config["model"], env) if provider != "demo" else None
+    if model and model.startswith(("sk-", "sk_")):
+        model = None
+    credential = (
+        env.get("OPENAI_API_KEY" if provider == "openai" else "ANTHROPIC_API_KEY", "")
+        if provider != "demo"
+        else ""
+    )
+    deadline = min(config["deadline"], 60.0)
+    plan = PlaygroundPlan(
+        agent=name,
+        provider=provider,
+        model=model,
+        ready=provider == "demo" or bool(model and credential),
+        revision="",
+        max_output_tokens=min(config["max_output_tokens"], 4096),
+        max_context_bytes=min(config["max_context_bytes"], 65536),
+        deadline_seconds=deadline,
+        request_timeout_seconds=min(config["request_timeout"], deadline),
+    )
+    payload = json.dumps(
+        [plan.model_dump(), definition.version, instructions, credential], sort_keys=True
+    ).encode()
+    plan = plan.model_copy(update={"revision": hmac.digest(revision_key, payload, "sha256").hex()})
+    return Prepared(
+        plan,
+        instructions,
+        credential,
+        tuple(
+            value
+            for value in (env.get("OPENAI_API_KEY", ""), env.get("ANTHROPIC_API_KEY", ""))
+            if value
+        ),
+    )
+
+
+def no_dispatch(name: str, arguments: object) -> dict:
+    raise ValueError("Playground tool execution is disabled")
+
+
+class Playground:
+    """At most one active request, one recent result, no persistent state."""
+
+    def __init__(self, root: Path):
+        self.root = root
+        self.revision_key = secrets.token_bytes(32)
+        self.lock = threading.RLock()
+        self.current: PlaygroundRun | None = None
+        self.started = 0.0
+        self.finished = 0.0
+
+    def plan(self, name: str) -> PlaygroundPlan:
+        return prepare(self.root, name, self.revision_key).plan
+
+    def state(self) -> PlaygroundState:
+        with self.lock:
+            if self.current is not None:
+                if self.current.status in ("RUNNING", "CANCELLING"):
+                    return PlaygroundState(
+                        run=self.current.model_copy(update={"elapsed_ms": self.elapsed()})
+                    )
+                if time.monotonic() - self.finished >= 600:
+                    self.current = None
+            return PlaygroundState(run=self.current)
+
+    def elapsed(self) -> float:
+        return round((time.monotonic() - self.started) * 1000, 2)
+
+    def event(
+        self,
+        stage: Literal[
+            "accepted", "model_started", "model_finished", "cancel_requested", "finished"
+        ],
+        **changes,
+    ) -> None:
+        # Caller holds lock; immutable snapshots avoid concurrent serialization races.
+        assert self.current is not None
+        elapsed = self.elapsed()
+        self.current = self.current.model_copy(
+            update={
+                "events": [*self.current.events, PlaygroundEvent(stage=stage, elapsed_ms=elapsed)],
+                "elapsed_ms": elapsed,
+                **changes,
+            }
+        )
+
+    def start(self, request: PlaygroundStart) -> PlaygroundRun:
+        with self.lock:
+            if self.current and self.current.status in ("RUNNING", "CANCELLING"):
+                raise ManagementError("A Playground run is already active", 409)
+            prepared = prepare(self.root, request.agent, self.revision_key)
+            plan = prepared.plan
+            if not hmac.compare_digest(plan.revision, request.revision):
+                raise ManagementError("Agent settings changed; review the run plan again", 409)
+            if not plan.ready:
+                raise ManagementError("Configure the model and provider credentials first", 409)
+            if plan.provider != "demo" and not request.approve_paid:
+                raise ManagementError("Explicit paid-run approval is required", 403)
+            prompt = request.prompt
+            if (
+                not prompt.strip()
+                or "\0" in prompt
+                or any(secret in prompt for secret in prepared.secrets)
+            ):
+                raise ManagementError("Enter a nonempty prompt without credentials")
+            if (
+                len(json.dumps([prepared.instructions, prompt], ensure_ascii=True).encode())
+                > plan.max_context_bytes
+            ):
+                raise ManagementError("Prompt and instructions exceed the Playground context limit")
+            self.started = time.monotonic()
+            self.current = PlaygroundRun(
+                run_id=secrets.token_hex(16),
+                agent=plan.agent,
+                provider=plan.provider,
+                model=plan.model,
+                status="RUNNING",
+                events=[PlaygroundEvent(stage="accepted", elapsed_ms=0)],
+            )
+            initial = self.current
+            try:
+                threading.Thread(target=self.execute, args=(prepared, prompt), daemon=True).start()
+            except RuntimeError:
+                self.finished = time.monotonic()
+                self.event("finished", status="FAILED", outcome="START_FAILED")
+                raise ManagementError("Unable to start Playground run", 503) from None
+            return initial
+
+    def cancel(self, run_id: str) -> PlaygroundState:
+        with self.lock:
+            if self.current is None or self.current.run_id != run_id:
+                raise ManagementError("Run not found", 404)
+            if self.current.status == "RUNNING":
+                self.event("cancel_requested", status="CANCELLING")
+            return self.state()
+
+    def execute(self, prepared: Prepared, prompt: str) -> None:
+        plan = prepared.plan
+        with self.lock:
+            assert self.current is not None
+            if self.current.status == "CANCELLING":
+                self.finished = time.monotonic()
+                self.event("finished", status="CANCELLED", outcome="CANCELLED")
+                return
+            self.event("model_started")
+        response = None
+        usage = {}
+        outcome = "INTERNAL_ERROR"
+        try:
+            if plan.provider == "demo":
+                provider = TextDemoProvider("playground")
+            else:
+                factory = OpenAIProvider if plan.provider == "openai" else ClaudeProvider
+                provider = factory(
+                    prepared.credential,
+                    plan.model,
+                    prepared.instructions,
+                    prompt,
+                    [],
+                    max_output_tokens=plan.max_output_tokens,
+                )
+            result = run(
+                provider,
+                max_rounds=0,
+                max_calls=0,
+                execute=no_dispatch,
+                deadline_seconds=plan.deadline_seconds,
+                request_timeout=plan.request_timeout_seconds,
+                max_context_bytes=plan.max_context_bytes,
+            )
+            outcome = result["status"]
+            if outcome == "PROVIDER_ERROR":
+                code = result.get("error", {}).get("code")
+                if code in {item.value for item in ErrorCode}:
+                    outcome = code
+            if outcome in ("COMPLETED", "INCOMPLETE"):
+                response = result["text"]
+                for secret in prepared.secrets:
+                    response = response.replace(secret, "[redacted]")
+                response = response[:65536]
+            if result["usage"]:
+                usage = token_counts(result["usage"][0])
+        except Exception:
+            # Never surface provider payloads, local paths, or credentials.
+            outcome = "INTERNAL_ERROR"
+        with self.lock:
+            assert self.current is not None
+            self.event("model_finished")
+            self.finished = time.monotonic()
+            if self.current.status == "CANCELLING":
+                self.event("finished", status="CANCELLED", outcome="CANCELLED", **usage)
+            else:
+                self.event(
+                    "finished",
+                    status="COMPLETED" if outcome == "COMPLETED" else "FAILED",
+                    outcome=outcome,
+                    response=response,
+                    **usage,
+                )

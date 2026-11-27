@@ -89,6 +89,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/agents/{name}/playground": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Playground Plan */
+        get: operations["getPlaygroundPlan"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/agents/{name}/readiness": {
         parameters: {
             query?: never;
@@ -117,6 +134,41 @@ export interface paths {
         get: operations["getHealth"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/playground/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Playground Cancel */
+        post: operations["cancelPlaygroundRun"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/playground/run": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Playground State */
+        get: operations["getPlaygroundRun"];
+        put?: never;
+        /** Playground Start */
+        post: operations["startPlaygroundRun"];
         delete?: never;
         options?: never;
         head?: never;
@@ -358,6 +410,94 @@ export interface components {
             instructions: string;
             /** Revision */
             revision: string;
+        };
+        /** PlaygroundCancel */
+        PlaygroundCancel: {
+            /** Run Id */
+            run_id: string;
+        };
+        /** PlaygroundEvent */
+        PlaygroundEvent: {
+            /** Elapsed Ms */
+            elapsed_ms: number;
+            /**
+             * Stage
+             * @enum {string}
+             */
+            stage: "accepted" | "model_started" | "model_finished" | "cancel_requested" | "finished";
+        };
+        /** PlaygroundPlan */
+        PlaygroundPlan: {
+            /** Agent */
+            agent: string;
+            /** Deadline Seconds */
+            deadline_seconds: number;
+            /** Max Context Bytes */
+            max_context_bytes: number;
+            /** Max Output Tokens */
+            max_output_tokens: number;
+            /** Model */
+            model: string | null;
+            /**
+             * Provider
+             * @enum {string}
+             */
+            provider: "demo" | "openai" | "claude";
+            /** Ready */
+            ready: boolean;
+            /** Request Timeout Seconds */
+            request_timeout_seconds: number;
+            /** Revision */
+            revision: string;
+        };
+        /** PlaygroundRun */
+        PlaygroundRun: {
+            /** Agent */
+            agent: string;
+            /**
+             * Elapsed Ms
+             * @default 0
+             */
+            elapsed_ms: number;
+            /** Events */
+            events: components["schemas"]["PlaygroundEvent"][];
+            /** Input Tokens */
+            input_tokens?: number | null;
+            /** Model */
+            model: string | null;
+            /** Outcome */
+            outcome?: string | null;
+            /** Output Tokens */
+            output_tokens?: number | null;
+            /**
+             * Provider
+             * @enum {string}
+             */
+            provider: "demo" | "openai" | "claude";
+            /** Response */
+            response?: string | null;
+            /** Run Id */
+            run_id: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "RUNNING" | "CANCELLING" | "CANCELLED" | "COMPLETED" | "FAILED";
+        };
+        /** PlaygroundStart */
+        PlaygroundStart: {
+            /** Agent */
+            agent: string;
+            /** Approve Paid */
+            approve_paid: boolean;
+            /** Prompt */
+            prompt: string;
+            /** Revision */
+            revision: string;
+        };
+        /** PlaygroundState */
+        PlaygroundState: {
+            run: components["schemas"]["PlaygroundRun"] | null;
         };
         /** ProviderStatus */
         ProviderStatus: {
@@ -631,6 +771,37 @@ export interface operations {
             };
         };
     };
+    getPlaygroundPlan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlaygroundPlan"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     getReadiness: {
         parameters: {
             query?: {
@@ -680,6 +851,92 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Health"];
+                };
+            };
+        };
+    };
+    cancelPlaygroundRun: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlaygroundCancel"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlaygroundState"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    getPlaygroundRun: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlaygroundState"];
+                };
+            };
+        };
+    };
+    startPlaygroundRun: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlaygroundStart"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlaygroundRun"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

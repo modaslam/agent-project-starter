@@ -70,6 +70,54 @@ class CredentialEdit(BaseModel):
     credential: SecretStr | None = Field(max_length=4096)
 
 
+class PlaygroundPlan(BaseModel):
+    agent: str
+    provider: Literal["demo", "openai", "claude"]
+    model: str | None
+    ready: bool
+    revision: str
+    max_output_tokens: int
+    max_context_bytes: int
+    deadline_seconds: float
+    request_timeout_seconds: float
+
+
+class PlaygroundStart(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    agent: str = Field(min_length=1, max_length=64)
+    revision: str = Field(pattern=r"^[a-f0-9]{64}$")
+    prompt: str = Field(min_length=1, max_length=16384)
+    approve_paid: bool
+
+
+class PlaygroundCancel(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    run_id: str = Field(pattern=r"^[a-f0-9]{32}$")
+
+
+class PlaygroundEvent(BaseModel):
+    stage: Literal["accepted", "model_started", "model_finished", "cancel_requested", "finished"]
+    elapsed_ms: float
+
+
+class PlaygroundRun(BaseModel):
+    run_id: str
+    agent: str
+    provider: Literal["demo", "openai", "claude"]
+    model: str | None
+    status: Literal["RUNNING", "CANCELLING", "CANCELLED", "COMPLETED", "FAILED"]
+    outcome: str | None = None
+    response: str | None = None
+    input_tokens: int | None = None
+    output_tokens: int | None = None
+    elapsed_ms: float = 0
+    events: list[PlaygroundEvent]
+
+
+class PlaygroundState(BaseModel):
+    run: PlaygroundRun | None
+
+
 class CreationOptions(BaseModel):
     toolsets: list[str]
 

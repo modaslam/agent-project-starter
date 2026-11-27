@@ -948,6 +948,99 @@ svg {
   gap: 16px;
   margin-top: 20px;
 }
+.playground-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr));
+  gap: 16px;
+  margin-top: 20px;
+  align-items: start;
+}
+.playground-card {
+  padding: 20px;
+  min-width: 0;
+  display: grid;
+  gap: 14px;
+}
+.playground-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.playground-card h2,
+.playground-card h3 {
+  margin: 0;
+}
+.playground-card h2 {
+  font-size: 17px;
+}
+.playground-card h3 {
+  font-size: 14px;
+}
+.playground-form {
+  display: grid;
+  gap: 15px;
+}
+.playground-form > .button,
+.playground-card > .button {
+  justify-self: start;
+}
+.playground-limits {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+  gap: 10px;
+}
+.playground-limits > div {
+  background: #f4f6f9;
+  border-radius: 8px;
+  padding: 10px;
+  min-width: 0;
+  display: grid;
+  gap: 4px;
+}
+.playground-limits small {
+  color: var(--muted);
+  font-size: 11px;
+}
+.playground-limits strong {
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.playground-approval {
+  display: flex;
+  align-items: flex-start;
+}
+.playground-response {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 600px;
+  overflow-y: auto;
+  margin: 0;
+  line-height: 1.6;
+  background: #f4f6f9;
+  padding: 14px;
+  border-radius: 8px;
+  font-family: inherit;
+  font-size: 14px;
+}
+.playground-timeline {
+  display: grid;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  gap: 8px;
+}
+.playground-timeline > .playground-event {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+}
+.playground-timeline small {
+  margin-left: auto;
+  color: var(--muted);
+}
 .provider-card {
   padding: 20px;
   min-width: 0;

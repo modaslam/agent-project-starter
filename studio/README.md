@@ -2,7 +2,9 @@
 
 Studio is a local developer UI for the repository's existing Python agent runtime. It is intentionally part of this template so it can evolve alongside the CLI without duplicating configuration and orchestration logic. The core repository has no Studio dependency and works without Node or FastAPI at runtime.
 
-## Phase 3 capabilities
+## Phase 4 capabilities
+
+- Playground: select an agent, review its effective model and execution limits, enter a prompt and run a single text-only request. View output, elapsed time, provider-reported token counts and execution timeline. Explicit approval is required for each potentially billable run.
 
 - Providers page: view offline demo, OpenAI and Claude credential presence and source; add, replace or explicitly remove a local provider key. The API never returns keys, and no provider authentication or model calls occur.
 - Exported environment values take precedence (including empty values); edit those outside Studio. Local changes update only the selected provider assignment in the gitignored project-root `.env`, preserving unrelated lines and using restrictive temporary files and revision checks.
@@ -15,7 +17,7 @@ Studio is a local developer UI for the repository's existing Python agent runtim
 - Project agent editor for provider/model, execution limits, storage, explicit memory, retention, recovery and observability settings. Separately save the agent's own Markdown instructions. Built-in definitions, toolsets, arbitrary paths, scope IDs and transient run actions remain CLI/code-managed.
 - Readiness displays completed status, last checked time and elapsed duration, with a running state and optional developer tooling.
 
-Studio does not run prompts, execute tools, perform live evaluation, edit stored sessions or browse logs yet. Existing CLI workflows remain available. Creating or editing an agent makes no API requests to model providers and creates no runtime state files.
+Studio's Playground does not execute tools, perform live evaluation, edit stored sessions or browse logs. Existing CLI workflows remain available. Creating or editing an agent makes no API requests to model providers and creates no runtime state files.
 
 ## Start locally
 
@@ -30,7 +32,7 @@ python -m studio.backend
 
 Open [Agent Studio](http://127.0.0.1:8765/) in a browser. Stop the server with Ctrl+C. No provider credential is required to open the UI. Doctor will report whether the selected provider credential is present. Credentials belong in the project-root `.env` or exported environment; see [environment setup](../docs/ENVIRONMENT.md). Never put keys into the frontend or its public build assets.
 
-The backend binds to `127.0.0.1` only; `--port PORT` selects an alternative local port for the built version. No public deployment or multi-user authentication has been designed. Do not expose it through a reverse proxy, tunnel, public interface, or shared host. The app assumes a trusted local repository and developer. Phase 2 uses a random process-scoped token, strict browser origin/fetch-site and Host checks, JSON request bounds, no CORS, allowlisted operations, revision checks and single-file atomic replacement. This protects the local browser workflow against cross-origin requests; it does not authenticate an OS user or protect against malicious local processes/extensions or concurrent external edits at the filesystem level. Public hosting and paid execution need additional authentication, authorization and approval design.
+The backend binds to `127.0.0.1` only; `--port PORT` selects an alternative local port for the built version. No public deployment or multi-user authentication has been designed. Do not expose it through a reverse proxy, tunnel, public interface, or shared host. The app assumes a trusted local repository and developer. Studio uses a random process-scoped token, strict browser origin/fetch-site and Host checks, JSON request bounds, no CORS, allowlisted operations, revision checks and single-file atomic replacement. This protects the local browser workflow against cross-origin requests; it does not authenticate an OS user or protect against malicious local processes/extensions or concurrent external edits at the filesystem level. Public hosting requires a separate authorization and deployment design.
 
 ## Development
 
@@ -45,7 +47,16 @@ Project declarations are discovered only under `runtime/agents/NAME/definition.j
 3. Save configuration and instructions separately. Each save checks the current file revision and atomically replaces only its selected file. No extra fields, paths or built-in templates are overwritten. Custom/overridden instruction paths cannot be edited here. External changes are detected by revision check; if rejected, preserve your draft text and select Reload files to reopen the saved values. Avoid simultaneous editing in external editors and Studio; the check is optimistic, not a cross-process transaction. Unsaved changes are marked; leaving an editor within Studio discards unsaved edits.
 4. Open Check readiness for the agent. The checks show a fresh completion timestamp and duration and report local readiness without API authentication or model calls. Review the generated draft knowledge profile separately.
 
-Provider credentials remain in `.env` / exported variables. Open Providers to manage local keys. The agent editor blocks content containing a known configured provider credential; do not use it as a secret editor. Never copy a credential into the model identifier or instructions. No agent delete, rename, tool handler code, arbitrary file editing or paid execution endpoints exist in this release.
+Provider credentials remain in `.env` / exported variables. Open Providers to manage local keys. The agent editor blocks content containing a known configured provider credential; do not use it as a secret editor. Never copy a credential into the model identifier or instructions. No agent delete, rename, tool handler code or arbitrary file editing exists in this release.
+
+## Test an agent in Playground
+
+1. Open Playground, choose an agent and review the effective provider, model and limits. To change model, edit the project agent configuration; environment overrides still win. The approved plan revision binds selected settings, instructions and credentials, so changed settings require review again.
+2. Enter a prompt (up to 16,384 characters). Demo returns a scripted result without inference. For OpenAI or Claude, explicitly approve one potentially billable request. The selected agent's standard instructions and prompt are sent to that provider; do not submit private data you cannot share. Custom prompt paths and skill overrides are not supported here.
+3. Run agent. The existing Python run loop performs at most one model request, with zero tool rounds and zero tool calls. Limits are further capped to 4,096 output tokens, 65,536 context bytes and a 60-second runtime deadline; the provider request uses the smaller configured timeout. The network timeout is a socket timeout, not a guaranteed wall-clock interruption of remote work. No retries, SQLite, memory retrieval, telemetry files or other runtime state are enabled by the UI.
+4. Review the response, reported token counts and timeline. A missing usage value remains unknown rather than zero. Failure displays a classified outcome, not raw provider errors. Cancel requests discard the response once the in-flight operation returns; they cannot guarantee a provider stops or avoids charging. A second run remains blocked until the first finishes. Closing the page does not cancel the run; returning shows the latest status. Only one recent result is available, for ten minutes after completion or until the next run/server restart; there is no durable history.
+
+Planned follow-ups: local knowledge management (Phase 5), read-only visual agent/workflow diagrams using the execution-event contract (Phase 6), evaluation review (Phase 7), and session/memory/monitoring views (Phase 8).
 
 ## Stack and boundaries
 
@@ -58,7 +69,7 @@ Provider credentials remain in `.env` / exported variables. Open Providers to ma
 | UI | CSS design tokens, Lucide icons, React Hook Form; no remote fonts or CDN |
 | Verification | Python unittest, Pyright, Ruff; Vitest, Testing Library, Biome, TypeScript and Vite build |
 
-The dependency sets are isolated: `requirements.in` plus hash-locked `requirements.txt` for Studio Python, `package.json` and `package-lock.json` for the frontend (install with npm ci). TypeScript 5.9 is pinned because the chosen OpenAPI client generator requires the TypeScript 5 peer range; avoid forcing unsupported versions. Node 24 is an explicit tested baseline, independent of other repos. Dependencies are open source; this phase makes no billable requests.
+The dependency sets are isolated: `requirements.in` plus hash-locked `requirements.txt` for Studio Python, `package.json` and `package-lock.json` for the frontend (install with npm ci). TypeScript 5.9 is pinned because the chosen OpenAPI client generator requires the TypeScript 5 peer range; avoid forcing unsupported versions. Node 24 is an explicit tested baseline, independent of other repos. Dependencies are open source; offline verification makes no billable requests.
 
 Architecture:
 
