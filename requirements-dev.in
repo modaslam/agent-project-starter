@@ -1,5 +1,5 @@
 # Development tools; all direct and transitive requirements are pinned.
-PyYAML==6.0.3
+PyYAML==6.0.4
 ruff==0.17.5
 pyright==1.1.414
 nodeenv==1.12.0
