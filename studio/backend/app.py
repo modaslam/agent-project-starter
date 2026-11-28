@@ -14,7 +14,7 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from runtime.definitions import ROOT, toolset_names
 
-from . import evaluation, knowledge, lifecycle
+from . import evaluation, knowledge, lifecycle, vectors
 from .credentials import Provider, inventory, update
 from .discovery import Catalog
 from .management import ManagementError, create_agent, save_config, save_instructions, snapshot
@@ -36,8 +36,11 @@ from .models import (
     InstructionsEdit,
     KnowledgeCollection,
     KnowledgeEdit,
+    KnowledgeIndex,
+    KnowledgeIndexChange,
     KnowledgeRemove,
     KnowledgeResults,
+    KnowledgeRetrieval,
     KnowledgeSearch,
     LifecycleChange,
     LifecyclePreview,
@@ -50,6 +53,7 @@ from .models import (
     PlaygroundState,
     Providers,
     Readiness,
+    RetrievalResults,
     RunHistory,
     RunRecord,
     Session,
@@ -310,6 +314,60 @@ def create_app(root: Path = ROOT, *, serve_frontend: bool = True) -> FastAPI:
         except (OSError, ValueError, RuntimeError):
             raise HTTPException(
                 status_code=409, detail="Unable to search local knowledge"
+            ) from None
+
+    @app.get(
+        "/api/v1/agents/{name}/knowledge/index",
+        response_model=KnowledgeIndex,
+        operation_id="getKnowledgeIndex",
+    )
+    def knowledge_index(name: str, request: Request) -> KnowledgeIndex:
+        require_token(request)
+        try:
+            with edits:
+                return vectors.status(root, name)
+        except ManagementError:
+            raise
+        except (OSError, ValueError, RuntimeError, sqlite3.Error):
+            raise HTTPException(status_code=409, detail="Review the local vector index") from None
+
+    @app.post(
+        "/api/v1/agents/{name}/knowledge/index",
+        response_model=KnowledgeIndex,
+        operation_id="changeKnowledgeIndex",
+    )
+    def change_knowledge_index(
+        name: str, request: KnowledgeIndexChange, http_request: Request
+    ) -> KnowledgeIndex:
+        require_token(http_request, mutation=True)
+        try:
+            with edits:
+                return vectors.change(root, name, request)
+        except ManagementError:
+            raise
+        except (OSError, ValueError, RuntimeError, sqlite3.Error):
+            raise HTTPException(
+                status_code=409, detail="Unable to change the local vector index"
+            ) from None
+
+    @app.post(
+        "/api/v1/agents/{name}/knowledge/retrieve",
+        response_model=RetrievalResults,
+        operation_id="retrieveKnowledge",
+    )
+    def retrieve_knowledge(
+        name: str, request: KnowledgeRetrieval, http_request: Request
+    ) -> RetrievalResults:
+        require_token(http_request, mutation=True)
+        try:
+            with edits:
+                return vectors.search(root, name, request)
+        except ManagementError:
+            raise
+        except (OSError, ValueError, RuntimeError, sqlite3.Error):
+            raise HTTPException(
+                status_code=409,
+                detail="Unable to search the local vector index; rebuild it if necessary",
             ) from None
 
     @app.get(

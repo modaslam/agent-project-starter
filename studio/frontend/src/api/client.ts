@@ -32,6 +32,9 @@ export type KnowledgeCollection = components['schemas']['KnowledgeCollection'];
 export type KnowledgeDocument = components['schemas']['KnowledgeDocument'];
 export type KnowledgeEdit = components['schemas']['KnowledgeEdit'];
 export type KnowledgeHit = components['schemas']['KnowledgeHit'];
+export type KnowledgeIndex = components['schemas']['KnowledgeIndex'];
+export type RetrievalHit = components['schemas']['RetrievalHit'];
+export type RetrievalMode = components['schemas']['KnowledgeRetrieval']['mode'];
 
 const api = createClient<paths>({ baseUrl: '' });
 
@@ -204,6 +207,47 @@ export async function searchKnowledge(name: string, query: string): Promise<Know
     headers: await sessionHeaders(),
   });
   if (!result.data) throw apiError(result.error, 'Could not search knowledge.');
+  return result.data.hits;
+}
+
+export async function getKnowledgeIndex(
+  name: string,
+  signal?: AbortSignal,
+): Promise<KnowledgeIndex> {
+  const result = await api.GET('/api/v1/agents/{name}/knowledge/index', {
+    params: { path: { name } },
+    headers: await sessionHeaders(signal),
+    signal,
+  });
+  if (!result.data) throw apiError(result.error, 'Could not load vector index.');
+  return result.data;
+}
+
+export async function changeKnowledgeIndex(
+  name: string,
+  revision: string,
+  action: 'rebuild' | 'clear',
+): Promise<KnowledgeIndex> {
+  const result = await api.POST('/api/v1/agents/{name}/knowledge/index', {
+    params: { path: { name } },
+    body: { revision, action },
+    headers: await sessionHeaders(),
+  });
+  if (!result.data) throw apiError(result.error, 'Could not change vector index.');
+  return result.data;
+}
+
+export async function retrieveKnowledge(
+  name: string,
+  query: string,
+  mode: RetrievalMode,
+): Promise<RetrievalHit[]> {
+  const result = await api.POST('/api/v1/agents/{name}/knowledge/retrieve', {
+    params: { path: { name } },
+    body: { query, mode },
+    headers: await sessionHeaders(),
+  });
+  if (!result.data) throw apiError(result.error, 'Could not retrieve knowledge.');
   return result.data.hits;
 }
 

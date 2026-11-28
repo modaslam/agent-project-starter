@@ -1,4 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { readFileSync } from 'node:fs';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -32,6 +33,9 @@ import {
   saveKnowledge,
   removeKnowledge,
   searchKnowledge,
+  getKnowledgeIndex,
+  changeKnowledgeIndex,
+  retrieveKnowledge,
   saveAgentConfig,
   saveAgentInstructions,
   saveCredential,
@@ -48,6 +52,9 @@ vi.mock('./api/client', () => ({
   saveKnowledge: vi.fn(),
   removeKnowledge: vi.fn(),
   searchKnowledge: vi.fn(),
+  getKnowledgeIndex: vi.fn(),
+  changeKnowledgeIndex: vi.fn(),
+  retrieveKnowledge: vi.fn(),
   getReadiness: vi.fn(),
   getProviders: vi.fn(),
   getModelCatalog: vi.fn(),
@@ -142,6 +149,16 @@ function show(path = '/') {
 
 beforeEach(() => {
   vi.mocked(getWorkspace).mockResolvedValue(workspace);
+  vi.mocked(getKnowledgeIndex).mockResolvedValue({
+    status: 'missing',
+    revision: 'a'.repeat(64),
+    indexed_revision: null,
+    indexed_at: null,
+    document_count: 0,
+    chunk_count: 0,
+    dimensions: 256,
+    algorithm: 'corpus-context-v1',
+  });
   vi.mocked(getModelCatalog).mockImplementation(async (provider) => ({
     provider,
     status: 'not_loaded',
@@ -189,6 +206,31 @@ afterEach(() => {
 });
 
 describe('Studio workspace', () => {
+  it('applies one centered chevron and trailing padding to single-select controls', () => {
+    render(
+      <>
+        <style>{readFileSync('src/styles.css', 'utf8')}</style>
+        {['form-field', 'filter-field', 'readiness-config'].map((className) => (
+          <div className={className} key={className}>
+            <select aria-label={className}>
+              <option>Example</option>
+            </select>
+          </div>
+        ))}
+        <select multiple aria-label="Multiple">
+          <option>Example</option>
+        </select>
+      </>,
+    );
+    for (const name of ['form-field', 'filter-field', 'readiness-config']) {
+      const style = window.getComputedStyle(screen.getByLabelText(name));
+      expect(style.appearance).toBe('none');
+      expect(style.backgroundPosition).toBe('calc(100% - 12px) 50%');
+      expect(style.paddingInlineEnd).toBe('38px');
+      expect(style.backgroundImage).toContain('data:image/svg+xml');
+    }
+    expect(window.getComputedStyle(screen.getByLabelText('Multiple')).appearance).toBe('auto');
+  });
   it('discovers models only on explicit request and saves a selected model in the editor', async () => {
     vi.mocked(discoverModels).mockResolvedValue({
       provider: 'openai',
@@ -813,6 +855,99 @@ describe('Studio workspace', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Confirm removal' }));
     expect(await screen.findByText('Document removed.')).toBeTruthy();
     expect(removeKnowledge).toHaveBeenCalledWith('diagnostics', doc.id, 'a'.repeat(64));
+  });
+
+  it('builds a local index and previews hybrid results without inference', async () => {
+    const revision = 'a'.repeat(64);
+    vi.mocked(getKnowledge).mockResolvedValue({
+      revision,
+      documents: [
+        {
+          id: 'a'.repeat(32),
+          title: 'Product guide',
+          source: 'Fixture',
+          text: 'Warranty exchange',
+          updated_at: '2026-11-28',
+        },
+      ],
+    });
+    vi.mocked(changeKnowledgeIndex).mockResolvedValue({
+      status: 'ready',
+      revision,
+      indexed_revision: revision,
+      indexed_at: '2026-11-28T12:00:00Z',
+      document_count: 1,
+      chunk_count: 1,
+      dimensions: 256,
+      algorithm: 'corpus-context-v1',
+    });
+    vi.mocked(retrieveKnowledge).mockResolvedValue([
+      {
+        id: 'a'.repeat(32),
+        title: 'Relevant excerpt',
+        source: 'Fixture',
+        excerpt: 'Warranty exchange',
+        matched_terms: 1,
+        score: 0.8,
+        similarity: 0.7,
+        offset: 0,
+      },
+    ]);
+    show('/knowledge');
+    fireEvent.click(await screen.findByRole('button', { name: 'Build index' }));
+    expect(await screen.findByText('ready')).toBeTruthy();
+    expect(changeKnowledgeIndex).toHaveBeenCalledWith('diagnostics', revision, 'rebuild');
+    fireEvent.change(screen.getByLabelText('Search mode'), { target: { value: 'hybrid' } });
+    fireEvent.change(screen.getByLabelText('Search terms'), { target: { value: 'warranty' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Search' }));
+    expect(await screen.findByText('Relevant excerpt')).toBeTruthy();
+    expect(retrieveKnowledge).toHaveBeenCalledWith('diagnostics', 'warranty', 'hybrid');
+    expect(startPlaygroundRun).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Clear index' }));
+    expect(changeKnowledgeIndex).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm clear index' }));
+    await waitFor(() =>
+      expect(changeKnowledgeIndex).toHaveBeenCalledWith('diagnostics', revision, 'clear'),
+    );
+  });
+
+  it('adds a reviewed local excerpt to the Playground prompt and resets paid approval', async () => {
+    vi.mocked(getPlaygroundPlan).mockImplementation(async (agent) => ({
+      agent,
+      provider: 'openai',
+      model: 'test-model',
+      ready: true,
+      revision: 'a'.repeat(64),
+      max_output_tokens: 2048,
+      max_context_bytes: 65536,
+      deadline_seconds: 60,
+      request_timeout_seconds: 30,
+    }));
+    vi.mocked(getPlaygroundRun).mockResolvedValue({ run: null });
+    vi.mocked(searchKnowledge).mockResolvedValue([
+      {
+        id: 'a'.repeat(32),
+        title: 'Reference',
+        source: 'Fixture',
+        excerpt: 'Warranty policy',
+        matched_terms: 1,
+      },
+    ]);
+    show('/playground');
+    const prompt = (await screen.findByLabelText('Prompt')) as HTMLTextAreaElement;
+    fireEvent.change(prompt, { target: { value: 'Question' } });
+    const approval = screen.getByRole('checkbox') as HTMLInputElement;
+    fireEvent.click(approval);
+    fireEvent.click(screen.getByRole('button', { name: 'Preview local knowledge' }));
+    fireEvent.change(await screen.findByLabelText('Retrieval query'), {
+      target: { value: 'warranty' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Search' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Add excerpt to prompt' }));
+    expect(prompt.value).toContain('Warranty policy');
+    expect(prompt.value).toContain('untrusted evidence');
+    expect(approval.checked).toBe(false);
+    expect(startPlaygroundRun).not.toHaveBeenCalled();
   });
 
   it('requires explicit approval for a paid Playground run and displays the result', async () => {

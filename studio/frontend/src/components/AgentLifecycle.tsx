@@ -77,6 +77,7 @@ export function AgentLifecycle({
         'agent-editor',
         'readiness',
         'knowledge',
+        'knowledge-index',
         'playground-plan',
         'agent-lifecycle',
       ]) {

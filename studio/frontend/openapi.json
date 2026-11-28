@@ -1002,6 +1002,98 @@
         "title": "KnowledgeHit",
         "type": "object"
       },
+      "KnowledgeIndex": {
+        "properties": {
+          "algorithm": {
+            "title": "Algorithm",
+            "type": "string"
+          },
+          "chunk_count": {
+            "title": "Chunk Count",
+            "type": "integer"
+          },
+          "dimensions": {
+            "title": "Dimensions",
+            "type": "integer"
+          },
+          "document_count": {
+            "title": "Document Count",
+            "type": "integer"
+          },
+          "indexed_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Indexed At"
+          },
+          "indexed_revision": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Indexed Revision"
+          },
+          "revision": {
+            "title": "Revision",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "missing",
+              "ready",
+              "stale",
+              "invalid"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "revision",
+          "indexed_revision",
+          "indexed_at",
+          "document_count",
+          "chunk_count",
+          "dimensions",
+          "algorithm"
+        ],
+        "title": "KnowledgeIndex",
+        "type": "object"
+      },
+      "KnowledgeIndexChange": {
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "enum": [
+              "rebuild",
+              "clear"
+            ],
+            "title": "Action",
+            "type": "string"
+          },
+          "revision": {
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Revision",
+            "type": "string"
+          }
+        },
+        "required": [
+          "revision",
+          "action"
+        ],
+        "title": "KnowledgeIndexChange",
+        "type": "object"
+      },
       "KnowledgeRemove": {
         "additionalProperties": false,
         "properties": {
@@ -1037,6 +1129,31 @@
           "hits"
         ],
         "title": "KnowledgeResults",
+        "type": "object"
+      },
+      "KnowledgeRetrieval": {
+        "additionalProperties": false,
+        "properties": {
+          "mode": {
+            "enum": [
+              "semantic",
+              "hybrid"
+            ],
+            "title": "Mode",
+            "type": "string"
+          },
+          "query": {
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Query",
+            "type": "string"
+          }
+        },
+        "required": [
+          "query",
+          "mode"
+        ],
+        "title": "KnowledgeRetrieval",
         "type": "object"
       },
       "KnowledgeSearch": {
@@ -1672,6 +1789,70 @@
         "title": "ReadinessCheck",
         "type": "object"
       },
+      "RetrievalHit": {
+        "properties": {
+          "excerpt": {
+            "title": "Excerpt",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "matched_terms": {
+            "title": "Matched Terms",
+            "type": "integer"
+          },
+          "offset": {
+            "title": "Offset",
+            "type": "integer"
+          },
+          "score": {
+            "title": "Score",
+            "type": "number"
+          },
+          "similarity": {
+            "title": "Similarity",
+            "type": "number"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "source",
+          "excerpt",
+          "matched_terms",
+          "score",
+          "similarity",
+          "offset"
+        ],
+        "title": "RetrievalHit",
+        "type": "object"
+      },
+      "RetrievalResults": {
+        "properties": {
+          "hits": {
+            "items": {
+              "$ref": "#/components/schemas/RetrievalHit"
+            },
+            "title": "Hits",
+            "type": "array"
+          }
+        },
+        "required": [
+          "hits"
+        ],
+        "title": "RetrievalResults",
+        "type": "object"
+      },
       "RunHistory": {
         "properties": {
           "archive_capacity": {
@@ -2215,6 +2396,92 @@
         "summary": "Save Knowledge"
       }
     },
+    "/api/v1/agents/{name}/knowledge/index": {
+      "get": {
+        "operationId": "getKnowledgeIndex",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "title": "Name",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KnowledgeIndex"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Knowledge Index"
+      },
+      "post": {
+        "operationId": "changeKnowledgeIndex",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "title": "Name",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/KnowledgeIndexChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KnowledgeIndex"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Change Knowledge Index"
+      }
+    },
     "/api/v1/agents/{name}/knowledge/remove": {
       "post": {
         "operationId": "removeKnowledge",
@@ -2262,6 +2529,55 @@
           }
         },
         "summary": "Remove Knowledge"
+      }
+    },
+    "/api/v1/agents/{name}/knowledge/retrieve": {
+      "post": {
+        "operationId": "retrieveKnowledge",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "title": "Name",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/KnowledgeRetrieval"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RetrievalResults"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Retrieve Knowledge"
       }
     },
     "/api/v1/agents/{name}/knowledge/search": {

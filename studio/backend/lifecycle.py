@@ -106,6 +106,7 @@ def inspect(
         preserved=[
             f"knowledge/projects/{name}.md",
             f".agent-state/studio-knowledge/{name}.json",
+            f".agent-state/studio-vectors/{name}.sqlite3",
             f".agent-state/{name}/ (runtime state, logs and metrics)",
             "Run history and archived runs",
             "Evaluation reviews",
@@ -147,6 +148,7 @@ def change(root: Path, name: str, request: LifecycleChange, active_run: bool) ->
             for path in (
                 f".agent-state/{request.new_name}",
                 f".agent-state/studio-knowledge/{request.new_name}.json",
+                f".agent-state/studio-vectors/{request.new_name}.sqlite3",
                 f"{DELETED_AGENTS}/{request.new_name}",
             )
         ):

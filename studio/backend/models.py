@@ -131,6 +131,37 @@ class KnowledgeResults(BaseModel):
     hits: list[KnowledgeHit]
 
 
+class KnowledgeIndex(BaseModel):
+    status: Literal["missing", "ready", "stale", "invalid"]
+    revision: str
+    indexed_revision: str | None
+    indexed_at: str | None
+    document_count: int
+    chunk_count: int
+    dimensions: int
+    algorithm: str
+
+
+class KnowledgeIndexChange(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    revision: str = Field(pattern=r"^[a-f0-9]{64}$")
+    action: Literal["rebuild", "clear"]
+
+
+class KnowledgeRetrieval(KnowledgeSearch):
+    mode: Literal["semantic", "hybrid"]
+
+
+class RetrievalHit(KnowledgeHit):
+    score: float
+    similarity: float
+    offset: int
+
+
+class RetrievalResults(BaseModel):
+    hits: list[RetrievalHit]
+
+
 class EvaluationCase(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
     id: str = Field(pattern=r"^[a-z0-9]+(?:-[a-z0-9]+)*$", max_length=128)

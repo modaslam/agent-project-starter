@@ -2,7 +2,9 @@
 
 Studio is a local developer UI for the repository's existing Python agent runtime. It is intentionally part of this template so it can evolve alongside the CLI without duplicating configuration and orchestration logic. The core repository has no Studio dependency and works without Node or FastAPI at runtime.
 
-## Phase 9 capabilities
+## Phase 10 capabilities
+
+- Local vector indexing and corpus-context semantic/hybrid retrieval over private per-agent notes. Manage and rebuild derived SQLite indexes, preview ranked excerpts in Knowledge and Playground, and explicitly add reviewed excerpts to the editable prompt. No external embedding model or network request is required.
 
 - Provider model discovery for OpenAI and Claude: explicitly fetch a bounded catalog of available model identifiers with the configured server-side credential, browse the local cache on Providers, or choose an identifier in the creator/editor. Manual model entry remains available.
 
@@ -89,7 +91,13 @@ The backend uses [OpenAI's list models endpoint](https://developers.openai.com/a
 
 Choose Knowledge and select an agent. Add a title, source description and document text. Notes are stored as private plaintext JSON under `.agent-state/studio-knowledge/NAME.json`, which is gitignored; they are separate from the repository's tracked `knowledge/` profiles and runtime memory. The UI does not import arbitrary paths or fetch source URLs. Each collection supports at most 24 documents and 128 KiB serialized data, with 12,000 characters per document. Save/remove operations use optimistic file revisions and atomic replacement. Protect the local files and backups; removal is not secure erasure.
 
-Search the collection by words. Deterministic, case-insensitive lexical search ranks excerpts by matched distinct words and returns up to eight documents with a source and excerpt. This is not vector/semantic search; no embeddings, remote requests, model calls or database dependency are used. Select Use excerpt in Playground to prefill the prompt with labeled reference evidence. Edit the question and review the entire prompt before running. This is an explicit copy of the excerpt, not a live attachment or a trusted instruction. Only the existing paid-run approval can send it to a provider. Model output is not written back to knowledge automatically.
+### Local vector retrieval (Phase 10)
+
+1. Choose an agent and add reference notes as usual. Keyword search remains available without an index.
+2. Select **Build index** in Local vector index. The backend splits notes into overlapping 1,000-character windows (800-character stride), computes normalized 256-dimensional signed-hash vectors weighted by corpus inverse document frequency, and atomically stores the vectors and document offsets using the existing SQLiteStore at `.agent-state/studio-vectors/NAME.sqlite3`. The original notes remain authoritative; their plaintext is not copied into the vector snapshot.
+3. Choose **Semantic (local corpus)** to rank by cosine similarity with corpus-derived query expansion, or **Hybrid** to combine vector similarity (70%) and keyword coverage (30%). Related terms are learned from co-occurrence in chunks containing query terms; this can match related notes without literal query overlap. It is a lightweight corpus-based method, not a pretrained neural embedding model. It cannot reliably infer synonyms that do not occur in the local corpus, and similarity is a ranking signal rather than a confidence probability. Keyword search continues to rank by distinct matching words. All modes return at most eight documents with the best matching excerpt and source.
+4. After adding, editing or deleting notes, the source revision changes and the index is marked stale; semantic and hybrid searches reject stale indexes until **Rebuild index** is selected. **Clear index** removes derived records only after confirmation. Obsolete vectors can remain on disk until rebuild or clear, and SQLite remnants/backups may retain data. Indexes are local, plaintext-derived and gitignored; protect them like the notes. Archives and agent deletion preserve associated indexes by default.
+5. Select **Use excerpt in Playground** to prefill an editable prompt with labeled reference evidence. Alternatively, use **Preview local knowledge** directly in Playground and select **Add excerpt to prompt**. Review the combined prompt; inserting an excerpt resets any paid-run approval. Searching and indexing never send notes or queries to a provider. No automatic context injection, model execution or model output writeback occurs.
 
 ## Visualize workflows
 
@@ -121,7 +129,7 @@ History defaults to 200 records for 90 days, with automatic archival disabled. T
 
 Archives, settings and active history are plaintext in the same gitignored SQLite database; exports are explicit downloads and may contain private text. Keep export files outside the repository or in a gitignored location. Archived data is not encrypted or securely erased by deletion. Records imported from another workspace are user-supplied historical evidence, not verified execution receipts.
 
-Evaluation reviews and notes keep their existing local stores. Run history is not conversational memory; Studio does not automatically reuse historical prompts or responses. Planned follow-ups: optional local semantic retrieval, explicit runtime session/memory inspection and separate judge report review.
+Evaluation reviews and notes keep their existing local stores. Run history is not conversational memory; Studio does not automatically reuse historical prompts or responses. Planned follow-ups: persistent conversational sessions, optional pretrained local embeddings, and separate judge report review.
 
 ## Stack and boundaries
 

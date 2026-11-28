@@ -173,6 +173,8 @@ class StudioApiTests(unittest.IsolatedAsyncioTestCase):
                 "/api/v1/agents/{name}/knowledge",
                 "/api/v1/agents/{name}/knowledge/remove",
                 "/api/v1/agents/{name}/knowledge/search",
+                "/api/v1/agents/{name}/knowledge/index",
+                "/api/v1/agents/{name}/knowledge/retrieve",
                 "/api/v1/playground/run",
                 "/api/v1/playground/cancel",
                 "/api/v1/playground/history",
@@ -212,6 +214,8 @@ class StudioApiTests(unittest.IsolatedAsyncioTestCase):
                 ("/api/v1/agents/{name}/knowledge", "put"),
                 ("/api/v1/agents/{name}/knowledge/remove", "post"),
                 ("/api/v1/agents/{name}/knowledge/search", "post"),
+                ("/api/v1/agents/{name}/knowledge/index", "post"),
+                ("/api/v1/agents/{name}/knowledge/retrieve", "post"),
                 ("/api/v1/agents/{name}/config", "put"),
                 ("/api/v1/agents/{name}/lifecycle", "post"),
                 ("/api/v1/agents/{name}/instructions", "put"),
@@ -515,6 +519,51 @@ class StudioApiTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(saved.json()["status"], "fail")
         self.assertEqual(
             (await self.client.get(endpoint + "/not-a-review", headers=headers)).status_code, 404
+        )
+
+    async def test_vector_index_api_requires_scope_and_current_revision(self):
+        headers = await self.headers()
+        endpoint = "/api/v1/agents/my-test-agent/knowledge"
+        self.assertEqual((await self.client.get(endpoint + "/index")).status_code, 403)
+        initial = (await self.client.get(endpoint + "/index", headers=headers)).json()
+        self.assertEqual(initial["status"], "missing")
+        body = {"revision": initial["revision"], "action": "rebuild"}
+        self.assertEqual((await self.client.post(endpoint + "/index", json=body)).status_code, 403)
+        saved = await self.client.put(
+            endpoint,
+            headers=headers,
+            json={
+                "revision": initial["revision"],
+                "id": None,
+                "title": "Test note",
+                "source": "Synthetic",
+                "text": "Return warranty exchange",
+            },
+        )
+        self.assertEqual(saved.status_code, 200)
+        self.assertEqual(
+            (await self.client.post(endpoint + "/index", headers=headers, json=body)).status_code,
+            409,
+        )
+        ready = await self.client.post(
+            endpoint + "/index",
+            headers=headers,
+            json={"revision": saved.json()["revision"], "action": "rebuild"},
+        )
+        self.assertEqual(ready.status_code, 200)
+        self.assertEqual(ready.json()["status"], "ready")
+        hit = await self.client.post(
+            endpoint + "/retrieve", headers=headers, json={"query": "warranty", "mode": "hybrid"}
+        )
+        self.assertEqual(hit.status_code, 200)
+        self.assertEqual(hit.json()["hits"][0]["title"], "Test note")
+        self.assertEqual(
+            (
+                await self.client.post(
+                    endpoint + "/retrieve", json={"query": "warranty", "mode": "semantic"}
+                )
+            ).status_code,
+            403,
         )
 
     async def test_knowledge_crud_search_and_agent_isolation(self):

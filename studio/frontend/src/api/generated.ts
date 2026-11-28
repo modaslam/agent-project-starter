@@ -107,6 +107,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/agents/{name}/knowledge/index": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Knowledge Index */
+        get: operations["getKnowledgeIndex"];
+        put?: never;
+        /** Change Knowledge Index */
+        post: operations["changeKnowledgeIndex"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/agents/{name}/knowledge/remove": {
         parameters: {
             query?: never;
@@ -118,6 +136,23 @@ export interface paths {
         put?: never;
         /** Remove Knowledge */
         post: operations["removeKnowledge"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/agents/{name}/knowledge/retrieve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Retrieve Knowledge */
+        post: operations["retrieveKnowledge"];
         delete?: never;
         options?: never;
         head?: never;
@@ -846,6 +881,38 @@ export interface components {
             /** Title */
             title: string;
         };
+        /** KnowledgeIndex */
+        KnowledgeIndex: {
+            /** Algorithm */
+            algorithm: string;
+            /** Chunk Count */
+            chunk_count: number;
+            /** Dimensions */
+            dimensions: number;
+            /** Document Count */
+            document_count: number;
+            /** Indexed At */
+            indexed_at: string | null;
+            /** Indexed Revision */
+            indexed_revision: string | null;
+            /** Revision */
+            revision: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "missing" | "ready" | "stale" | "invalid";
+        };
+        /** KnowledgeIndexChange */
+        KnowledgeIndexChange: {
+            /**
+             * Action
+             * @enum {string}
+             */
+            action: "rebuild" | "clear";
+            /** Revision */
+            revision: string;
+        };
         /** KnowledgeRemove */
         KnowledgeRemove: {
             /** Id */
@@ -857,6 +924,16 @@ export interface components {
         KnowledgeResults: {
             /** Hits */
             hits: components["schemas"]["KnowledgeHit"][];
+        };
+        /** KnowledgeRetrieval */
+        KnowledgeRetrieval: {
+            /**
+             * Mode
+             * @enum {string}
+             */
+            mode: "semantic" | "hybrid";
+            /** Query */
+            query: string;
         };
         /** KnowledgeSearch */
         KnowledgeSearch: {
@@ -1082,6 +1159,30 @@ export interface components {
              * @enum {string}
              */
             status: "PASS" | "WARN" | "FAIL";
+        };
+        /** RetrievalHit */
+        RetrievalHit: {
+            /** Excerpt */
+            excerpt: string;
+            /** Id */
+            id: string;
+            /** Matched Terms */
+            matched_terms: number;
+            /** Offset */
+            offset: number;
+            /** Score */
+            score: number;
+            /** Similarity */
+            similarity: number;
+            /** Source */
+            source: string;
+            /** Title */
+            title: string;
+        };
+        /** RetrievalResults */
+        RetrievalResults: {
+            /** Hits */
+            hits: components["schemas"]["RetrievalHit"][];
         };
         /** RunHistory */
         RunHistory: {
@@ -1406,6 +1507,72 @@ export interface operations {
             };
         };
     };
+    getKnowledgeIndex: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KnowledgeIndex"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    changeKnowledgeIndex: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["KnowledgeIndexChange"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KnowledgeIndex"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     removeKnowledge: {
         parameters: {
             query?: never;
@@ -1428,6 +1595,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["KnowledgeCollection"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    retrieveKnowledge: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["KnowledgeRetrieval"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RetrievalResults"];
                 };
             };
             /** @description Validation Error */

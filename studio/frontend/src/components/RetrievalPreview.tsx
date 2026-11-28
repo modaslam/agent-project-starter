@@ -1,0 +1,264 @@
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { Database, RefreshCw, Search } from 'lucide-react';
+import { useState } from 'react';
+import {
+  changeKnowledgeIndex,
+  getKnowledgeIndex,
+  retrieveKnowledge,
+  searchKnowledge,
+  type KnowledgeHit,
+  type RetrievalHit,
+  type RetrievalMode,
+} from '../api/client';
+import { Field, FormMessage } from './forms';
+import { Badge } from './ui';
+
+export function useKnowledgeIndex(name: string) {
+  return useQuery({
+    queryKey: ['knowledge-index', name],
+    queryFn: ({ signal }) => getKnowledgeIndex(name, signal),
+    staleTime: 0,
+    retry: false,
+  });
+}
+
+export function KnowledgeIndexPanel({ name, disabled }: { name: string; disabled: boolean }) {
+  const client = useQueryClient();
+  const query = useKnowledgeIndex(name);
+  const [busy, setBusy] = useState(false);
+  const [confirm, setConfirm] = useState(false);
+  const [error, setError] = useState<string>();
+  async function change(action: 'rebuild' | 'clear') {
+    if (!query.data || busy || disabled) return;
+    setBusy(true);
+    setError(undefined);
+    try {
+      await client.cancelQueries({ queryKey: ['knowledge-index', name] });
+      client.setQueryData(
+        ['knowledge-index', name],
+        await changeKnowledgeIndex(name, query.data.revision, action),
+      );
+      setConfirm(false);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Index operation failed.');
+      void query.refetch();
+    } finally {
+      setBusy(false);
+    }
+  }
+  const index = query.data;
+  return (
+    <section className="card playground-card">
+      <div className="playground-heading">
+        <h2>Local vector index</h2>
+        <Badge
+          tone={
+            index?.status === 'ready'
+              ? 'green'
+              : index?.status === 'stale' || index?.status === 'invalid'
+                ? 'amber'
+                : 'neutral'
+          }
+        >
+          {index?.status ?? 'Checking'}
+        </Badge>
+      </div>
+      <p className="form-description">
+        Build a private, corpus-context vector index for this agent. It learns related words from
+        your local notes; no external embedding model or API is used. Rebuild after editing notes.
+      </p>
+      {index && (
+        <div className="playground-limits">
+          <div>
+            <small>Indexed documents</small>
+            <strong>{index.document_count}</strong>
+          </div>
+          <div>
+            <small>Chunks</small>
+            <strong>{index.chunk_count}</strong>
+          </div>
+          <div>
+            <small>Dimensions</small>
+            <strong>{index.dimensions}</strong>
+          </div>
+        </div>
+      )}
+      {index?.indexed_at && (
+        <p className="form-description">
+          Last indexed: {new Date(index.indexed_at).toLocaleString()}
+        </p>
+      )}
+      {query.isError && (
+        <FormMessage error="Local index unavailable. Keyword search still works." />
+      )}
+      <div className="provider-actions">
+        <button
+          type="button"
+          className="button primary"
+          disabled={disabled || busy || !index || query.isFetching}
+          onClick={() => void change('rebuild')}
+        >
+          <Database size={15} /> {index?.status === 'missing' ? 'Build index' : 'Rebuild index'}
+        </button>
+        <button
+          type="button"
+          className="button secondary"
+          disabled={disabled || busy || !index || index.status === 'missing'}
+          onClick={() => setConfirm(true)}
+        >
+          Clear index
+        </button>
+        <button
+          type="button"
+          className="button secondary"
+          disabled={busy || query.isFetching}
+          onClick={() => void query.refetch()}
+        >
+          <RefreshCw size={15} /> Refresh index
+        </button>
+      </div>
+      {confirm && (
+        <div className="form-message form-warning">
+          Clear derived vectors only? Your original notes remain.
+          <div className="provider-actions">
+            <button
+              type="button"
+              className="button secondary"
+              disabled={busy}
+              onClick={() => setConfirm(false)}
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              className="button primary"
+              disabled={disabled || busy}
+              onClick={() => void change('clear')}
+            >
+              Confirm clear index
+            </button>
+          </div>
+        </div>
+      )}
+      <FormMessage error={error} />
+    </section>
+  );
+}
+
+export function RetrievalPreview({
+  name,
+  disabled,
+  queryLabel = 'Search terms',
+  useLabel,
+  onUse,
+}: {
+  name: string;
+  disabled: boolean;
+  queryLabel?: string;
+  useLabel: string;
+  onUse: (hit: KnowledgeHit) => void;
+}) {
+  const index = useKnowledgeIndex(name);
+  const [query, setQuery] = useState('');
+  const [mode, setMode] = useState<'lexical' | RetrievalMode>('lexical');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string>();
+  const [hits, setHits] = useState<(KnowledgeHit | RetrievalHit)[]>();
+  const ready = index.data?.status === 'ready';
+  async function search() {
+    if (!query.trim() || busy || disabled || (mode !== 'lexical' && !ready)) return;
+    setBusy(true);
+    setError(undefined);
+    setHits(undefined);
+    try {
+      setHits(
+        mode === 'lexical'
+          ? await searchKnowledge(name, query)
+          : await retrieveKnowledge(name, query, mode),
+      );
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Search failed.');
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <div className="playground-form">
+      <Field label="Search mode">
+        <select
+          value={mode}
+          disabled={busy || disabled}
+          onChange={(event) => {
+            setMode(event.target.value as typeof mode);
+            setHits(undefined);
+          }}
+        >
+          <option value="lexical">Keyword</option>
+          <option value="semantic" disabled={!ready}>
+            Semantic (local corpus)
+          </option>
+          <option value="hybrid" disabled={!ready}>
+            Hybrid
+          </option>
+        </select>
+      </Field>
+      {!ready && (
+        <p className="form-description">
+          Build or rebuild the vector index in Knowledge to enable semantic and hybrid search.
+        </p>
+      )}
+      <Field label={queryLabel}>
+        <input
+          value={query}
+          maxLength={500}
+          disabled={busy || disabled}
+          onChange={(event) => {
+            setQuery(event.target.value);
+            setHits(undefined);
+          }}
+          onKeyDown={(event) => {
+            if (event.key === 'Enter') {
+              event.preventDefault();
+              void search();
+            }
+          }}
+          placeholder="e.g. product warranty"
+        />
+      </Field>
+      <button
+        type="button"
+        className="button primary"
+        disabled={busy || disabled || !query.trim() || (mode !== 'lexical' && !ready)}
+        onClick={() => void search()}
+      >
+        <Search size={15} /> Search
+      </button>
+      <FormMessage error={error} />
+      {hits &&
+        (hits.length ? (
+          hits.map((hit) => (
+            <article key={hit.id} className="knowledge-hit">
+              <h3>{hit.title}</h3>
+              <small>
+                Source: {hit.source} · {hit.matched_terms} matching terms
+                {'score' in hit
+                  ? ` · similarity ${Math.round(hit.similarity * 100)}% · rank ${hit.score.toFixed(2)}`
+                  : ''}
+              </small>
+              <pre className="playground-response">{hit.excerpt}</pre>
+              <button
+                type="button"
+                className="button secondary"
+                disabled={busy || disabled}
+                onClick={() => onUse(hit)}
+              >
+                {useLabel}
+              </button>
+            </article>
+          ))
+        ) : (
+          <p>No matching excerpts found.</p>
+        ))}
+    </div>
+  );
+}
