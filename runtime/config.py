@@ -12,6 +12,7 @@ from typing import Any, TypedDict, cast
 class Config(TypedDict):
     agent_definition: str
     provider: str
+    response_format: str
     model: str | None
     service: str
     skill: str | None
@@ -49,6 +50,7 @@ class Config(TypedDict):
 DEFAULTS: dict[str, Any] = dict(
     agent_definition="diagnostics",
     provider="demo",
+    response_format="markdown",
     model=None,
     service="payment-api",
     skill=None,
@@ -172,6 +174,8 @@ def settings(
         "sqlite",
     ):
         raise ValueError("Unknown provider or storage backend")
+    if result["response_format"] not in ("markdown", "structured"):
+        raise ValueError("Unknown response format")
     if result["action"] not in (
         "run",
         "inspect",

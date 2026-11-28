@@ -176,7 +176,7 @@ As of this guide's update:
 | Surface | State |
 | --- | --- |
 | Offline tests | 182 core tests passed locally on Linux in Phase 10; automated live acceptance and remote OS jobs pending |
-| Optional Studio | Phase 12 evaluation report inspection and saved-run review integration; Phase 11.2 adds a dedicated responsive chat interface over persistent Phase 11.1 multi-turn sessions. Playground remains single-turn. Remote Studio matrix and live-provider verification pending. |
+| Optional Studio | Phase 13 adds optional structured presentation over the existing Phase 12.1 runtime and persistent conversation/history model. Playground remains single-turn. Remote Studio matrix and live-provider verification pending. |
 | Extracted archive | Successfully checked after packaging the preceding readiness changes; rechecked when this guide is packaged |
 | Remote CI | 12 jobs configured: Linux/macOS/Windows × Python 3.11/3.12/3.13/3.14; execution pending upload |
 | Codex native test | CLI 0.167.0-alpha.4 available; initialization failed due to read-only harness state location, before discovery |
@@ -262,18 +262,20 @@ Phase 11.1 extends `studio/backend/conversations.py` and the Conversations page 
 
 Phase 11.2 redesigns the Conversations frontend around an independent scrollable timeline and persistent composer, searchable active/archived list, URL-selected thread, responsive list/chat navigation, optimistic submitted-message display, and collapsed per-turn telemetry. Markdown rendering uses pinned `react-markdown` and `remark-gfm` dependencies on the lazy-loaded route; raw HTML and remote image loading are disabled. Management and import controls are opened on demand. The existing API, SQLite records, live-request approval and no-tool execution boundaries remain unchanged.
 
+Phase 13 introduces `response_format` (markdown by default, structured opt-in) in the existing editable agent config and revision-bound run plan. The shared `studio/backend/presentation.py` supplies versioned JSON instructions and a synthetic demo. The React `AgentResponse` component validates the closed contract in `structuredResponse.ts` and renders report sections, cards, tables, charts and local forms in Conversations, Playground and read-only History. The original response string and format are saved with run telemetry; older records default to Markdown without migration. Form submit transfers values into an editable draft, not a provider call; a new approved request is needed for live inference. OpenUI was evaluated and deferred to a potential Phase 16 renderer adapter; no dependency, external gateway or tool execution was added. See [Studio presentation](studio/README.md#phase-13--structured-and-interactive-responses).
+
 ## Planned development roadmap
 
-Status: Phase 12.1 implemented; Phases 13–16 planned. Phase 11.2 remains the conversational UI baseline. Implement subsequent milestones individually, preserving existing local data and verification gates.
+Status: Phase 13 implemented and verified locally; Phases 14–16 planned. Phase 11.2 remains the conversational UI baseline. Implement subsequent milestones individually, preserving existing local data and verification gates.
 
 | Phase | Goal | Planned scope |
 | --- | --- | --- |
 | 12.1 | Direct automated judging (implemented) | Explicitly evaluate supplied and saved responses using the existing judge abstraction; persist criterion-level results and explanations alongside manual reviews; require approval for live inference. |
-| 13 | Structured and interactive responses | Investigate optional [OpenUI](https://www.openui.com/) integration for conversational and other agents. Support validated forms, tables, charts and reports through an optional provider-independent presentation layer. Treat model output as untrusted data; no arbitrary executable UI or implicit external actions. |
+| 13 | Structured and interactive responses (implemented) | Optional provider-independent versioned JSON report, card, table, chart and form rendering; safe fallback; local draft staging; OpenUI evaluated and deferred. |
 | 14 | Multi-agent collaboration | Explore user-defined roles, sequential and parallel text-only collaboration, producer–reviewer patterns, and human-directed task delegation for benign applications. Preserve individual traces, explicit approvals and bounded costs. No autonomous external tool dispatch. |
 | 15 | Visual workflow configuration | Explore a visual representation and editor for predefined benign collaboration workflows, with validation and clear responsibility boundaries. |
 | 16 | Streaming and execution controls | Investigate incremental response display, cooperative cancellation, progress indicators and clear interrupted-request recovery. |
 
-Phase 13 is the next planned milestone. The later phases are design goals, not approved dependencies or implementation claims. Review each phase's requirements and trust boundaries before building it. See [ADR 0002](docs/decisions/0002-agent-studio.md).
+Phase 14 is the next planned milestone. The later phases are design goals, not approved dependencies or implementation claims. Review each phase's requirements and trust boundaries before building it. See [ADR 0002](docs/decisions/0002-agent-studio.md).
 
 Phase 12.1 adds an explicitly triggered single-case judge endpoint and an automated assessment section in Evaluations. The existing CLI judge validates structured scores, with null representing unverified criteria. Immutable review snapshots retain provider, model, rubric identity, threshold, scores and rationales; manual review records remain readable. Demo never scores quality. Live judging requires per-request approval, uses no tools, and evaluates only the selected case and supplied answer. Failed judge responses do not create reviews.

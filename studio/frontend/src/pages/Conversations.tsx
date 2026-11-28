@@ -12,9 +12,7 @@ import {
   X,
 } from 'lucide-react';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import Markdown from 'react-markdown';
 import { useSearchParams } from 'react-router';
-import remarkGfm from 'remark-gfm';
 import type { RunRecord } from '../api/client';
 import {
   changeConversation,
@@ -31,6 +29,7 @@ import { useWorkspace } from '../api/queries';
 import { Field, FormMessage } from '../components/forms';
 import { Badge, ErrorPanel, Loading } from '../components/ui';
 import { WorkflowDiagram } from '../components/WorkflowDiagram';
+import { AgentResponse } from '../components/AgentResponse';
 import './Conversations.css';
 import { runNodes } from './Workflows';
 
@@ -43,7 +42,13 @@ function UserMessage({ prompt }: { prompt: string }) {
   );
 }
 
-function TranscriptRun({ record }: { record: RunRecord }) {
+function TranscriptRun({
+  record,
+  onDraft,
+}: {
+  record: RunRecord;
+  onDraft?: (draft: string) => void;
+}) {
   const [expanded, setExpanded] = useState(false);
   const run = record.run;
   return (
@@ -64,25 +69,11 @@ function TranscriptRun({ record }: { record: RunRecord }) {
             </time>
           </div>
           {run.response ? (
-            <div className="chat-markdown">
-              <Markdown
-                remarkPlugins={[remarkGfm]}
-                skipHtml
-                components={{
-                  img: ({ alt }) => <span>[Image: {alt || 'external image'}]</span>,
-                  a: ({ href, children }) =>
-                    href ? (
-                      <a href={href} target="_blank" rel="noopener noreferrer">
-                        {children}
-                      </a>
-                    ) : (
-                      <span>{children}</span>
-                    ),
-                }}
-              >
-                {run.response}
-              </Markdown>
-            </div>
+            <AgentResponse
+              response={run.response}
+              format={run.response_format}
+              onDraft={run.status === 'COMPLETED' ? onDraft : undefined}
+            />
           ) : (
             <p className="chat-no-response">
               {run.outcome === 'INTERRUPTED'
@@ -340,6 +331,7 @@ function Thread({
                 : ` · ${plan.data.provider} / ${plan.data.model ?? 'Not configured'}`
               : ''}
             {thread.archived ? ' · Archived' : ''}
+            {plan.data?.response_format === 'structured' ? ' · Interactive responses' : ''}
           </p>
         </div>
         {!thread.archived && (
@@ -495,7 +487,26 @@ function Thread({
       >
         <div className="chat-timeline-inner">
           {thread.runs.map((record) => (
-            <TranscriptRun key={record.run.run_id} record={record} />
+            <TranscriptRun
+              key={record.run.run_id}
+              record={record}
+              onDraft={
+                thread.archived || busy
+                  ? undefined
+                  : (draft) => {
+                      const next = [message, draft].filter(Boolean).join('\n\n');
+                      if (next.length > 16384) {
+                        setError(
+                          'Follow-up exceeds the message limit. Shorten the existing draft first.',
+                        );
+                        return;
+                      }
+                      setMessage(next);
+                      setApproval('');
+                      composer.current?.focus();
+                    }
+              }
+            />
           ))}
           {!thread.runs.length && !pending && (
             <div className="chat-empty">

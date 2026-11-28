@@ -22,9 +22,7 @@ import { CreateAgentPage } from './pages/CreateAgent';
 import { Overview } from './pages/Overview';
 import { KnowledgePage } from './pages/Knowledge';
 import { EvaluationsPage } from './pages/Evaluations';
-import { HistoryPage } from './pages/History';
 import { Loading } from './components/ui';
-import { PlaygroundPage } from './pages/Playground';
 import { ProvidersPage } from './pages/Providers';
 import { ReadinessPage } from './pages/Readiness';
 import { WorkflowsPage } from './pages/Workflows';
@@ -59,6 +57,12 @@ const groups = [
 const links = groups.flatMap((group) => group.links);
 const ConversationsPage = lazy(() =>
   import('./pages/Conversations').then((module) => ({ default: module.ConversationsPage })),
+);
+const PlaygroundPage = lazy(() =>
+  import('./pages/Playground').then((module) => ({ default: module.PlaygroundPage })),
+);
+const HistoryPage = lazy(() =>
+  import('./pages/History').then((module) => ({ default: module.HistoryPage })),
 );
 
 export function App() {
@@ -147,11 +151,25 @@ export function App() {
             />
             <Route path="/readiness" element={<ReadinessPage />} />
             <Route path="/providers" element={<ProvidersPage />} />
-            <Route path="/playground" element={<PlaygroundPage />} />
+            <Route
+              path="/playground"
+              element={
+                <Suspense fallback={<Loading />}>
+                  <PlaygroundPage />
+                </Suspense>
+              }
+            />
             <Route path="/knowledge" element={<KnowledgePage />} />
             <Route path="/workflows" element={<WorkflowsPage />} />
             <Route path="/evaluations" element={<EvaluationsPage />} />
-            <Route path="/history" element={<HistoryPage />} />
+            <Route
+              path="/history"
+              element={
+                <Suspense fallback={<Loading />}>
+                  <HistoryPage />
+                </Suspense>
+              }
+            />
             <Route
               path="/conversations"
               element={

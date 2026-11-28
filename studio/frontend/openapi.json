@@ -728,6 +728,15 @@
             "title": "Request Timeout",
             "type": "number"
           },
+          "response_format": {
+            "default": "markdown",
+            "enum": [
+              "markdown",
+              "structured"
+            ],
+            "title": "Response Format",
+            "type": "string"
+          },
           "store": {
             "enum": [
               "none",
@@ -1888,6 +1897,15 @@
             "title": "Request Timeout Seconds",
             "type": "number"
           },
+          "response_format": {
+            "default": "markdown",
+            "enum": [
+              "markdown",
+              "structured"
+            ],
+            "title": "Response Format",
+            "type": "string"
+          },
           "revision": {
             "title": "Revision",
             "type": "string"
@@ -2003,6 +2021,15 @@
               }
             ],
             "title": "Response"
+          },
+          "response_format": {
+            "default": "markdown",
+            "enum": [
+              "markdown",
+              "structured"
+            ],
+            "title": "Response Format",
+            "type": "string"
           },
           "run_id": {
             "pattern": "^[a-f0-9]{32}$",

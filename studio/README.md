@@ -2,7 +2,19 @@
 
 Studio is a local developer UI for the repository's existing Python agent runtime. It is intentionally part of this template so it can evolve alongside the CLI without duplicating configuration and orchestration logic. The core repository has no Studio dependency and works without Node or FastAPI at runtime.
 
-## Phase 12 capabilities
+## Phase 13 — Structured and interactive responses
+
+Open a project agent through **Agents → Edit → Response presentation** and choose **Interactive structured response**. Save configuration, then use the agent in Conversations or Playground. Markdown remains the default; previously saved runs without a format are rendered as Markdown. The effective format is visible on the run plan and conversation header. Built-in agents can use the environment override `AGENT_RESPONSE_FORMAT=structured` (applies globally); project agents save `response_format` in their own config.json. This setting affects Studio presentation only, not CLI execution.
+
+The model receives a bounded version-1 JSON presentation contract through the existing system instructions. It can return report sections, metric cards, tables, signed horizontal bar charts and local text/select forms. Studio validates the entire response against a closed component library before rendering. Unknown types, unexpected props, malformed or oversized data, invalid values and unsupported versions fall back to inert original text. No generated HTML, scripts, URLs, tool calls, external resources or arbitrary component props are executed. Markdown retains the existing raw-HTML and remote-image restrictions. Demo returns a deterministic synthetic report, so every supported component can be tried without credentials or inference.
+
+Form values remain in browser component state (not persisted separately). **Add to prompt** appends them to the editable composer or Playground prompt. Review the resulting draft, then explicitly send or run it; a changed draft invalidates prior paid approval. Archived conversations and History are read-only; failed runs cannot stage form values. Never enter secrets in generated forms. Selecting or editing fields alone does not trigger any request.
+
+The format is recorded with each run alongside the original text response, usage, timings and events. Current and older history, archives and conversation records use the existing SQLite stores without migration. Changing an agent's response format does not reinterpret previous runs. The same provider adapter and one-request/no-tools restrictions apply; structured generation has no automatic repair calls, retries or external gateway. The demo does not measure model quality.
+
+OpenUI was evaluated using its [language overview](https://www.openui.com/docs/openui-lang/overview), [renderer API](https://www.openui.com/docs/openui-lang/renderer) and [backend integration guidance](https://www.openui.com/docs/build-agents/ui-generation). Its renderer can integrate with an existing React conversation UI and custom component library, but its streaming DSL and optional query/mutation runtime are not required for bounded terminal responses. Phase 13 uses existing React dependencies and a small local JSON validator instead. Revisit an isolated renderer adapter during Phase 16 if streaming benefits justify the new dependency. See [ADR 0002](../docs/decisions/0002-agent-studio.md).
+
+## Phase 12 and earlier capabilities
 
 ### Phase 12.1 — Direct automated judging
 

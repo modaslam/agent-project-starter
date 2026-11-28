@@ -9,9 +9,11 @@ import { Field, FormMessage, FormSection, useUnsavedWarning } from '../component
 import { ModelCatalogPanel } from '../components/ModelCatalog';
 import { Badge, ErrorPanel, Loading } from '../components/ui';
 
-type NumericKey = {
-  [K in keyof EditableSettings]: EditableSettings[K] extends number ? K : never;
-}[keyof EditableSettings];
+type NumericKey = NonNullable<
+  {
+    [K in keyof EditableSettings]: EditableSettings[K] extends number ? K : never;
+  }[keyof EditableSettings]
+>;
 const limits: Array<{ key: NumericKey; label: string; min: number; max: number; step?: string }> = [
   { key: 'max_output_tokens', label: 'Output tokens per request', min: 1, max: 1000000 },
   { key: 'max_rounds', label: 'Max tool rounds', min: 0, max: 1000 },
@@ -101,6 +103,17 @@ function ConfigForm({
               />
             </div>
           )}
+        </FormSection>
+        <FormSection
+          title="Response presentation"
+          description="Studio only. Markdown remains the default."
+        >
+          <Field label="Response format">
+            <select {...register('response_format')}>
+              <option value="markdown">Markdown</option>
+              <option value="structured">Interactive structured response</option>
+            </select>
+          </Field>
         </FormSection>
         <FormSection
           title="Execution limits"

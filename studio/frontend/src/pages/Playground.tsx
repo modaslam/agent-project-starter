@@ -14,6 +14,7 @@ import { isActive, usePlaygroundRun, useWorkspace } from '../api/queries';
 import { Field, FormMessage } from '../components/forms';
 import { Badge, ErrorPanel, Loading } from '../components/ui';
 import { RetrievalPreview } from '../components/RetrievalPreview';
+import { AgentResponse } from '../components/AgentResponse';
 
 const stageLabels = {
   accepted: 'Run accepted',
@@ -28,14 +29,21 @@ function RunForm({
   busy,
   onRun,
   initialPrompt,
+  draft,
+  onDraftChange,
 }: {
   plan: PlaygroundPlan;
   busy: boolean;
   onRun: (body: PlaygroundStart) => Promise<void>;
   initialPrompt?: string;
+  draft?: string;
+  onDraftChange: (value: string) => void;
 }) {
-  const [prompt, setPrompt] = useState(initialPrompt ?? '');
-  const [approved, setApproved] = useState(false);
+  const prompt = draft ?? initialPrompt ?? '';
+  const setPrompt = onDraftChange;
+  const [approval, setApproval] = useState<string>();
+  const approved = approval === prompt;
+  const setApproved = (value: boolean) => setApproval(value ? prompt : undefined);
   const [showRetrieval, setShowRetrieval] = useState(false);
   const [retrievalError, setRetrievalError] = useState<string>();
   const paid = plan.provider !== 'demo';
@@ -60,6 +68,10 @@ function RunForm({
         <div>
           <small>Model</small>
           <strong>{plan.model ?? (paid ? 'Not configured' : 'Scripted demo')}</strong>
+        </div>
+        <div>
+          <small>Response format</small>
+          <strong>{plan.response_format ?? 'markdown'}</strong>
         </div>
         <div>
           <small>Max output tokens</small>
@@ -157,10 +169,12 @@ function RunResult({
   run,
   busy,
   onCancel,
+  onDraft,
 }: {
   run: PlaygroundRun;
   busy: boolean;
   onCancel: () => void;
+  onDraft?: (draft: string) => void;
 }) {
   return (
     <section className="card playground-card">
@@ -220,7 +234,7 @@ function RunResult({
       )}
       <h3>Response</h3>
       {run.response !== null && run.response !== undefined ? (
-        <pre className="playground-response">{run.response}</pre>
+        <AgentResponse response={run.response} format={run.response_format} onDraft={onDraft} />
       ) : (
         <p className="form-description">
           {isActive(run) ? 'Waiting for response…' : 'No response available.'}
@@ -254,6 +268,7 @@ export function PlaygroundPage() {
   const [selected, setSelected] = useState(incoming?.knowledgeAgent ?? '');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
+  const [drafts, setDrafts] = useState<Record<string, string>>({});
   const agents = workspace.data?.agents.filter((agent) => agent.config_status !== 'invalid') ?? [];
   const name =
     selected ||
@@ -304,7 +319,7 @@ export function PlaygroundPage() {
           <h1>Playground</h1>
           <p>Test a selected agent with a single prompt and inspect its response.</p>
         </div>
-        <Badge tone="blue">Text-only · No tools</Badge>
+        <Badge tone="blue">Single turn · No tools</Badge>
       </div>
       <div className="form-message form-warning">
         Runs use the agent's effective provider and model. Completed, failed and cancelled runs are
@@ -365,6 +380,10 @@ export function PlaygroundPage() {
                   initialPrompt={
                     name === incoming?.knowledgeAgent ? incoming?.knowledgePrompt : undefined
                   }
+                  draft={drafts[name]}
+                  onDraftChange={(value) =>
+                    setDrafts((previous) => ({ ...previous, [name]: value }))
+                  }
                 />
               )}
             </>
@@ -375,7 +394,32 @@ export function PlaygroundPage() {
         ) : !state.data ? (
           <Loading>Loading run status…</Loading>
         ) : run ? (
-          <RunResult run={run} busy={busy} onCancel={() => void cancel()} />
+          <RunResult
+            key={run.run_id}
+            run={run}
+            busy={busy}
+            onCancel={() => void cancel()}
+            onDraft={
+              run.status === 'COMPLETED' && run.agent === name && !busy && !active
+                ? (draft) => {
+                    const next = [
+                      drafts[name] ??
+                        (name === incoming?.knowledgeAgent ? incoming?.knowledgePrompt : ''),
+                      draft,
+                    ]
+                      .filter(Boolean)
+                      .join('\n\n');
+                    if (next.length > 16384) {
+                      setError(
+                        'Follow-up exceeds the prompt limit. Shorten the existing draft first.',
+                      );
+                      return;
+                    }
+                    setDrafts((previous) => ({ ...previous, [name]: next }));
+                  }
+                : undefined
+            }
+          />
         ) : (
           <section className="card playground-card">
             <h2>Latest run</h2>

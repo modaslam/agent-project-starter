@@ -15,6 +15,7 @@ import {
   type RunSummary,
 } from '../api/client';
 import { Field, FormMessage } from '../components/forms';
+import { AgentResponse } from '../components/AgentResponse';
 import { Badge, ErrorPanel, Loading } from '../components/ui';
 
 function Status({ status }: { status: RunSummary['status'] }) {
@@ -107,7 +108,11 @@ function RunDetails({
       <h3>Prompt</h3>
       <pre className="playground-response">{record.prompt}</pre>
       <h3>Response</h3>
-      <pre className="playground-response">{record.run.response ?? 'No response available.'}</pre>
+      {record.run.response ? (
+        <AgentResponse response={record.run.response} format={record.run.response_format} />
+      ) : (
+        <p>No response available.</p>
+      )}
       <div className="provider-actions">
         <Link className="button secondary" to={`/workflows?run=${encodeURIComponent(id)}`}>
           <GitBranch size={16} /> View flowchart

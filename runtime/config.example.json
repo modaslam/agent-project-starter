@@ -1,5 +1,6 @@
 {
   "provider": "demo",
+  "response_format": "markdown",
   "store": "none",
   "database": ".agent-state/state.sqlite3",
   "project": "your-project",

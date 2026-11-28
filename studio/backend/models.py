@@ -252,6 +252,7 @@ class EvaluationHistory(BaseModel):
 
 
 class PlaygroundPlan(BaseModel):
+    response_format: Literal["markdown", "structured"] = "markdown"
     agent: str
     provider: Literal["demo", "openai", "claude"]
     model: str | None
@@ -291,6 +292,7 @@ class PlaygroundRun(BaseModel):
     status: Literal["RUNNING", "CANCELLING", "CANCELLED", "COMPLETED", "FAILED"]
     outcome: str | None = Field(default=None, max_length=128)
     response: str | None = Field(default=None, max_length=131072)
+    response_format: Literal["markdown", "structured"] = "markdown"
     input_tokens: int | None = Field(default=None, ge=0)
     output_tokens: int | None = Field(default=None, ge=0)
     elapsed_ms: float = Field(default=0, ge=0, allow_inf_nan=False)
@@ -437,6 +439,7 @@ class EditableSettings(BaseModel):
 
     model_config = ConfigDict(extra="forbid", strict=True)
     provider: Literal["demo", "openai", "claude"]
+    response_format: Literal["markdown", "structured"] = "markdown"
     model: str | None = Field(max_length=128)
     max_output_tokens: int = Field(ge=1, le=1_000_000)
     max_rounds: int = Field(ge=0, le=1000)

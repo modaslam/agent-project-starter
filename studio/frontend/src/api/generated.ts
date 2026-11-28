@@ -859,6 +859,12 @@ export interface components {
             /** Request Timeout */
             request_timeout: number;
             /**
+             * Response Format
+             * @default markdown
+             * @enum {string}
+             */
+            response_format: "markdown" | "structured";
+            /**
              * Store
              * @enum {string}
              */
@@ -1265,6 +1271,12 @@ export interface components {
             ready: boolean;
             /** Request Timeout Seconds */
             request_timeout_seconds: number;
+            /**
+             * Response Format
+             * @default markdown
+             * @enum {string}
+             */
+            response_format: "markdown" | "structured";
             /** Revision */
             revision: string;
         };
@@ -1299,6 +1311,12 @@ export interface components {
             provider: "demo" | "openai" | "claude";
             /** Response */
             response?: string | null;
+            /**
+             * Response Format
+             * @default markdown
+             * @enum {string}
+             */
+            response_format: "markdown" | "structured";
             /** Run Id */
             run_id: string;
             /**

@@ -131,6 +131,7 @@ const editor: AgentEditor = {
     provider: 'openai',
     model: 'test-model',
     max_output_tokens: 2048,
+    response_format: 'markdown' as const,
     max_rounds: 3,
     max_calls: 8,
     request_timeout: 30,
@@ -218,6 +219,135 @@ afterEach(() => {
 });
 
 describe('Studio workspace', () => {
+  it('stages structured Playground forms without sending and invalidates paid consent', async () => {
+    vi.mocked(getPlaygroundPlan).mockImplementation(async (agent) => ({
+      agent,
+      provider: 'openai',
+      model: 'test-model',
+      ready: true,
+      revision: 'a'.repeat(64),
+      response_format: 'structured',
+      max_output_tokens: 2048,
+      max_context_bytes: 65536,
+      deadline_seconds: 60,
+      request_timeout_seconds: 30,
+    }));
+    vi.mocked(getPlaygroundRun).mockResolvedValue({
+      run: {
+        run_id: 'c'.repeat(32),
+        agent: 'test-agent',
+        provider: 'openai',
+        model: 'test-model',
+        status: 'COMPLETED',
+        history_saved: true,
+        response_format: 'structured',
+        elapsed_ms: 100,
+        events: [],
+        response: JSON.stringify({
+          version: 1,
+          title: 'Report',
+          summary: '',
+          components: [
+            {
+              type: 'form',
+              title: 'Follow-up',
+              fields: [{ label: 'Preference', kind: 'text', options: [] }],
+            },
+          ],
+        }),
+      },
+    });
+    show('/playground');
+    fireEvent.change(await screen.findByLabelText('Agent'), { target: { value: 'test-agent' } });
+    const prompt = (await screen.findByLabelText('Prompt')) as HTMLTextAreaElement;
+    fireEvent.change(prompt, { target: { value: 'Existing draft' } });
+    const approval = screen.getByRole('checkbox') as HTMLInputElement;
+    fireEvent.click(approval);
+    fireEvent.change(await screen.findByLabelText('Preference'), {
+      target: { value: 'Local choice' },
+    });
+    expect(prompt.value).toBe('Existing draft');
+    fireEvent.click(screen.getByRole('button', { name: 'Add to prompt' }));
+    expect(prompt.value).toContain('Existing draft');
+    expect(prompt.value).toContain('Local choice');
+    expect(approval.checked).toBe(false);
+    expect((screen.getByRole('button', { name: 'Run agent' }) as HTMLButtonElement).disabled).toBe(
+      true,
+    );
+    expect(startPlaygroundRun).not.toHaveBeenCalled();
+  });
+  it('stages structured conversation forms into the composer without sending', async () => {
+    const thread = {
+      id: 'a'.repeat(32),
+      agent: 'diagnostics',
+      title: 'Structured chat',
+      created_at: '2026-11-28T12:00:00Z',
+      updated_at: '2026-11-28T12:00:00Z',
+      archived: false,
+      run_count: 1,
+      revision: 'b'.repeat(32),
+      runs: [
+        {
+          saved_at: '2026-11-28T12:00:00Z',
+          prompt: 'Original',
+          run: {
+            run_id: 'c'.repeat(32),
+            agent: 'diagnostics',
+            provider: 'openai' as const,
+            model: 'test-model',
+            status: 'COMPLETED' as const,
+            history_saved: true,
+            response_format: 'structured' as const,
+            elapsed_ms: 100,
+            events: [],
+            response: JSON.stringify({
+              version: 1,
+              title: 'Report',
+              summary: '',
+              components: [
+                {
+                  type: 'form',
+                  title: 'Follow-up',
+                  fields: [{ label: 'Preference', kind: 'text', options: [] }],
+                },
+              ],
+            }),
+          },
+        },
+      ],
+    };
+    vi.mocked(getConversations).mockResolvedValue({
+      threads: [thread],
+      capacity: 64,
+      run_capacity: 32,
+    });
+    vi.mocked(getConversation).mockResolvedValue(thread);
+    vi.mocked(getPlaygroundPlan).mockResolvedValue({
+      agent: thread.agent,
+      provider: 'openai',
+      model: 'test-model',
+      ready: true,
+      revision: 'a'.repeat(64),
+      response_format: 'structured',
+      max_output_tokens: 2048,
+      max_context_bytes: 65536,
+      deadline_seconds: 60,
+      request_timeout_seconds: 30,
+    });
+    show(`/conversations?thread=${thread.id}`);
+    const prompt = (await screen.findByLabelText('Message')) as HTMLTextAreaElement;
+    fireEvent.change(prompt, { target: { value: 'Existing draft' } });
+    const approval = (await screen.findByRole('checkbox', {
+      name: /I approve one potentially billable request/,
+    })) as HTMLInputElement;
+    fireEvent.click(approval);
+    fireEvent.change(screen.getByLabelText('Preference'), { target: { value: 'Local choice' } });
+    expect(prompt.value).toBe('Existing draft');
+    fireEvent.click(screen.getByRole('button', { name: 'Add to prompt' }));
+    expect(prompt.value).toContain('Local choice');
+    expect(approval.checked).toBe(false);
+    expect(sendConversationMessage).not.toHaveBeenCalled();
+  });
   it('groups interactions before analysis and renders copied run flowcharts without fetching history detail', async () => {
     const thread = {
       id: 'a'.repeat(32),
@@ -234,6 +364,7 @@ describe('Studio workspace', () => {
           prompt: 'Saved question',
           run: {
             run_id: 'c'.repeat(32),
+            response_format: 'markdown' as const,
             agent: 'diagnostics',
             provider: 'demo' as const,
             model: null,
@@ -318,6 +449,7 @@ describe('Studio workspace', () => {
       ready: true,
       revision: 'd'.repeat(64),
       max_output_tokens: 2048,
+      response_format: 'markdown' as const,
       max_context_bytes: 65536,
       deadline_seconds: 60,
       request_timeout_seconds: 30,
@@ -358,6 +490,7 @@ describe('Studio workspace', () => {
           prompt: 'Hello again',
           run: {
             run_id: 'c'.repeat(32),
+            response_format: 'markdown' as const,
             agent: thread.agent,
             provider: 'demo',
             model: null,
@@ -472,6 +605,7 @@ describe('Studio workspace', () => {
       ready: true,
       revision: 'd'.repeat(64),
       max_output_tokens: 2048,
+      response_format: 'markdown' as const,
       max_context_bytes: 65536,
       deadline_seconds: 60,
       request_timeout_seconds: 30,
@@ -719,6 +853,7 @@ describe('Studio workspace', () => {
     const id = 'a'.repeat(32);
     const run = {
       run_id: id,
+      response_format: 'markdown' as const,
       agent: 'diagnostics',
       provider: 'demo' as const,
       model: null,
@@ -754,6 +889,7 @@ describe('Studio workspace', () => {
     const id = 'a'.repeat(32);
     const run = {
       run_id: id,
+      response_format: 'markdown' as const,
       agent: 'diagnostics',
       provider: 'demo' as const,
       model: null,
@@ -795,6 +931,7 @@ describe('Studio workspace', () => {
     const id = 'b'.repeat(32);
     const run = {
       run_id: id,
+      response_format: 'markdown' as const,
       agent: 'diagnostics',
       provider: 'demo' as const,
       model: null,
@@ -882,6 +1019,7 @@ describe('Studio workspace', () => {
           prompt: 'Imported prompt',
           run: {
             run_id: 'c'.repeat(32),
+            response_format: 'markdown' as const,
             agent: 'diagnostics',
             provider: 'demo' as const,
             model: null,
@@ -918,6 +1056,7 @@ describe('Studio workspace', () => {
       prompt: 'What is 2 + 2?',
       run: {
         run_id: id,
+        response_format: 'markdown' as const,
         agent: 'diagnostics',
         provider: 'demo',
         model: null,
@@ -1120,6 +1259,7 @@ describe('Studio workspace', () => {
     vi.mocked(getPlaygroundRun).mockResolvedValue({
       run: {
         run_id: 'a'.repeat(32),
+        response_format: 'markdown' as const,
         agent: 'test-agent',
         provider: 'openai',
         model: 'test-model',
@@ -1156,6 +1296,7 @@ describe('Studio workspace', () => {
   it('polls an active execution and stops after completion', async () => {
     const active = {
       run_id: 'a'.repeat(32),
+      response_format: 'markdown' as const,
       agent: 'diagnostics',
       provider: 'demo' as const,
       model: null,
@@ -1198,6 +1339,7 @@ describe('Studio workspace', () => {
       ready: true,
       revision: 'a'.repeat(64),
       max_output_tokens: 2048,
+      response_format: 'markdown' as const,
       max_context_bytes: 65536,
       deadline_seconds: 60,
       request_timeout_seconds: 30,
@@ -1304,6 +1446,7 @@ describe('Studio workspace', () => {
       ready: true,
       revision: 'a'.repeat(64),
       max_output_tokens: 2048,
+      response_format: 'markdown' as const,
       max_context_bytes: 65536,
       deadline_seconds: 60,
       request_timeout_seconds: 30,
@@ -1343,6 +1486,7 @@ describe('Studio workspace', () => {
       ready: true,
       revision: agent === 'test-agent' ? 'a'.repeat(64) : 'b'.repeat(64),
       max_output_tokens: 2048,
+      response_format: 'markdown' as const,
       max_context_bytes: 65536,
       deadline_seconds: 60,
       request_timeout_seconds: 30,
@@ -1350,6 +1494,7 @@ describe('Studio workspace', () => {
     vi.mocked(getPlaygroundRun).mockResolvedValue({ run: null });
     vi.mocked(startPlaygroundRun).mockResolvedValue({
       run_id: 'a'.repeat(32),
+      response_format: 'markdown' as const,
       agent: 'test-agent',
       provider: 'openai',
       model: 'test-model',
@@ -1385,6 +1530,7 @@ describe('Studio workspace', () => {
   it('requests cancellation for the current run', async () => {
     const active = {
       run_id: 'a'.repeat(32),
+      response_format: 'markdown' as const,
       agent: 'diagnostics',
       provider: 'demo' as const,
       model: null,
@@ -1400,6 +1546,7 @@ describe('Studio workspace', () => {
       ready: true,
       revision: 'a'.repeat(64),
       max_output_tokens: 2048,
+      response_format: 'markdown' as const,
       max_context_bytes: 65536,
       deadline_seconds: 60,
       request_timeout_seconds: 30,

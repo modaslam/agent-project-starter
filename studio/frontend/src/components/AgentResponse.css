@@ -1,0 +1,143 @@
+.structured-response {
+  display: grid;
+  gap: 12px;
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.structured-response h3,
+.structured-response h4,
+.structured-response p {
+  margin: 0;
+}
+.response-block {
+  display: grid;
+  gap: 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 14px;
+  min-width: 0;
+}
+.response-metric {
+  font-size: 1.75rem;
+}
+.response-table {
+  overflow-x: auto;
+}
+.response-table table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.response-table th,
+.response-table td {
+  text-align: left;
+  border-bottom: 1px solid var(--line);
+  padding: 8px;
+}
+.response-chart {
+  display: grid;
+  gap: 10px;
+}
+.response-chart-row {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 4px;
+}
+.response-chart-track {
+  grid-column: 1 / -1;
+  height: 12px;
+  position: relative;
+  background: #8895a31f;
+  border-radius: 3px;
+}
+.response-chart-track::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  height: 100%;
+  border-left: 1px solid currentColor;
+  opacity: 0.4;
+}
+.response-chart-track > div {
+  position: absolute;
+  left: 50%;
+  height: 100%;
+  background: #477cbb;
+  border-radius: 2px;
+}
+.response-chart-track > .negative {
+  left: auto;
+  right: 50%;
+  background: #ad5961;
+}
+.response-form {
+  display: grid;
+  gap: 10px;
+}
+.response-form label {
+  display: grid;
+  gap: 5px;
+}
+.response-form button {
+  justify-self: start;
+}
+.response-form input,
+.response-form select {
+  width: 100%;
+  min-width: 0;
+  padding: 9px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: var(--surface);
+  color: var(--ink);
+}
+.chat-markdown {
+  font-size: 14px;
+  line-height: 1.7;
+  overflow-wrap: anywhere;
+}
+.chat-markdown > :first-child {
+  margin-top: 0;
+}
+.chat-markdown > :last-child {
+  margin-bottom: 0;
+}
+.chat-markdown :where(p + p) {
+  margin-top: 10px;
+}
+.chat-markdown :is(h1, h2, h3, h4) {
+  margin: 14px 0 7px;
+  font-size: 1.15em;
+}
+.chat-markdown a {
+  color: var(--accent);
+  text-decoration: underline;
+}
+.chat-markdown pre {
+  overflow-x: auto;
+  border-radius: 9px;
+  padding: 14px;
+  background: #172438;
+  color: #e9eef7;
+  white-space: pre;
+}
+.chat-markdown :not(pre) > code {
+  background: #edf1f6;
+  padding: 2px 4px;
+  border-radius: 4px;
+  font-size: 0.9em;
+}
+.chat-markdown table {
+  display: block;
+  overflow-x: auto;
+  border-collapse: collapse;
+}
+.chat-markdown :is(th, td) {
+  border: 1px solid var(--line);
+  padding: 7px 10px;
+}
+.chat-markdown blockquote {
+  margin: 10px 0;
+  padding-left: 12px;
+  border-left: 3px solid var(--line);
+  color: var(--muted);
+}

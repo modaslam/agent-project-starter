@@ -20,6 +20,7 @@ from runtime.telemetry import token_counts
 from .history import History
 from .management import ManagementError, bounded, reject_credentials
 from .models import PlaygroundEvent, PlaygroundPlan, PlaygroundRun, PlaygroundStart, PlaygroundState
+from .presentation import STRUCTURED_INSTRUCTIONS, demo_response
 from .service import agent_names, config_for, safe_label
 
 
@@ -52,6 +53,9 @@ def prepare(root: Path, name: str, revision_key: bytes) -> Prepared:
         )
     instructions = bounded(project_file(root, expected), 65536).decode("utf-8")
     reject_credentials(instructions, env)
+    response_format = cast(Literal["markdown", "structured"], config["response_format"])
+    if response_format == "structured":
+        instructions += "\n\n" + STRUCTURED_INSTRUCTIONS
     provider = cast(Literal["demo", "openai", "claude"], config["provider"])
     model = safe_label(config["model"], env) if provider != "demo" else None
     if model and model.startswith(("sk-", "sk_")):
@@ -63,6 +67,7 @@ def prepare(root: Path, name: str, revision_key: bytes) -> Prepared:
     )
     deadline = min(config["deadline"], 60.0)
     plan = PlaygroundPlan(
+        response_format=response_format,
         agent=name,
         provider=provider,
         model=model,
@@ -129,6 +134,8 @@ def text_turn(prepared: Prepared, messages: list[dict[str, str]]) -> tuple[str, 
                 outcome = code
         if outcome in ("COMPLETED", "INCOMPLETE"):
             response = result["text"]
+            if plan.provider == "demo" and plan.response_format == "structured":
+                response = demo_response()
             for secret in prepared.secrets:
                 response = response.replace(secret, "[redacted]")
             response = response[:65536]
@@ -233,6 +240,7 @@ class Playground:
                 ) from exc
             self.started = time.monotonic()
             self.current = PlaygroundRun(
+                response_format=plan.response_format,
                 run_id=secrets.token_hex(16),
                 agent=plan.agent,
                 provider=plan.provider,

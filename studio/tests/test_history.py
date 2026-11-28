@@ -74,7 +74,9 @@ class HistoryTests(unittest.TestCase):
         )
         store = SQLiteStore(self.root / PATH)
         try:
-            store.put(PREFIX + run(1).run_id, record.model_dump(mode="json"), expected=0, ttl=-1)
+            legacy = record.model_dump(mode="json")
+            del legacy["run"]["response_format"]
+            store.put(PREFIX + run(1).run_id, legacy, expected=0, ttl=-1)
         finally:
             store.close()
         self.assertEqual(self.ids(), ([], [run(1).run_id]))

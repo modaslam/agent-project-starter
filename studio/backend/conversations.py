@@ -189,6 +189,7 @@ class Conversations:
                 )
             started = time.monotonic()
             run = PlaygroundRun(
+                response_format=plan.response_format,
                 run_id=secrets.token_hex(16),
                 agent=notebook.agent,
                 provider=plan.provider,
