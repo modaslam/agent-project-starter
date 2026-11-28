@@ -4,7 +4,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { MemoryRouter } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from './App';
-import type { Agent, AgentEditor, Workspace } from './api/client';
+import type { Agent, AgentEditor, CollaborationDetail, Workspace } from './api/client';
 import {
   cancelPlaygroundRun,
   createEvaluationReview,
@@ -27,6 +27,10 @@ import {
   createConversation,
   changeConversation,
   sendConversationMessage,
+  getCollaborations,
+  getCollaboration,
+  createCollaboration,
+  contributeCollaboration,
   getRunRecord,
   deleteRunRecord,
   archiveRuns,
@@ -74,6 +78,11 @@ vi.mock('./api/client', () => ({
   createConversation: vi.fn(),
   changeConversation: vi.fn(),
   sendConversationMessage: vi.fn(),
+  getCollaborations: vi.fn(),
+  getCollaboration: vi.fn(),
+  createCollaboration: vi.fn(),
+  contributeCollaboration: vi.fn(),
+  deleteCollaboration: vi.fn(),
   getRunRecord: vi.fn(),
   deleteRunRecord: vi.fn(),
   archiveRuns: vi.fn(),
@@ -219,6 +228,151 @@ afterEach(() => {
 });
 
 describe('Studio workspace', () => {
+  it('creates assigned specialist roles without running a model', async () => {
+    vi.mocked(getCollaborations).mockResolvedValue({ sessions: [], capacity: 32 });
+    const session: CollaborationDetail = {
+      id: 'a'.repeat(32),
+      revision: 'b'.repeat(32),
+      title: 'Editorial team',
+      objective: 'Improve article',
+      created_at: '2026-11-28T12:00:00Z',
+      updated_at: '2026-11-28T12:00:00Z',
+      role_count: 2,
+      attempted_count: 0,
+      completed_count: 0,
+      members: [
+        { role: 'Author', agent: 'diagnostics', responsibility: 'Draft', record: null },
+        { role: 'Reviewer', agent: 'test-agent', responsibility: 'Review', record: null },
+      ],
+    };
+    vi.mocked(createCollaboration).mockResolvedValue(session);
+    vi.mocked(getCollaboration).mockResolvedValue(session);
+    vi.mocked(getPlaygroundPlan).mockResolvedValue({
+      agent: 'diagnostics',
+      provider: 'demo',
+      model: null,
+      ready: true,
+      revision: 'c'.repeat(64),
+      response_format: 'markdown',
+      max_output_tokens: 2048,
+      max_context_bytes: 65536,
+      deadline_seconds: 60,
+      request_timeout_seconds: 30,
+    });
+    show('/collaboration');
+    fireEvent.change(await screen.findByLabelText('Title'), {
+      target: { value: 'Editorial team' },
+    });
+    fireEvent.change(screen.getByLabelText('Shared objective'), {
+      target: { value: 'Improve article' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Create collaboration' }));
+    await waitFor(() =>
+      expect(createCollaboration).toHaveBeenCalledWith(
+        expect.objectContaining({
+          title: 'Editorial team',
+          objective: 'Improve article',
+          assignments: expect.arrayContaining([
+            expect.objectContaining({ role: 'Author' }),
+            expect.objectContaining({ role: 'Reviewer' }),
+          ]),
+        }),
+      ),
+    );
+    expect(await screen.findByRole('heading', { name: 'Editorial team' })).toBeTruthy();
+    expect(contributeCollaboration).not.toHaveBeenCalled();
+  });
+  it('stages a reviewed peer excerpt and requires fresh approval for the selected role', async () => {
+    const session: CollaborationDetail = {
+      id: 'a'.repeat(32),
+      revision: 'b'.repeat(32),
+      title: 'Editorial team',
+      objective: 'Improve article',
+      created_at: '2026-11-28T12:00:00Z',
+      updated_at: '2026-11-28T12:00:00Z',
+      role_count: 2,
+      attempted_count: 1,
+      completed_count: 1,
+      members: [
+        {
+          role: 'Author',
+          agent: 'diagnostics',
+          responsibility: 'Draft',
+          record: {
+            saved_at: '2026-11-28T12:00:00Z',
+            prompt: 'Draft article',
+            run: {
+              run_id: 'd'.repeat(32),
+              agent: 'diagnostics',
+              provider: 'demo',
+              model: null,
+              status: 'COMPLETED',
+              response: 'A draft article',
+              response_format: 'markdown',
+              elapsed_ms: 10,
+              history_saved: true,
+              events: [{ stage: 'finished', elapsed_ms: 10 }],
+            },
+          },
+        },
+        { role: 'Reviewer', agent: 'test-agent', responsibility: 'Review', record: null },
+      ],
+    };
+    vi.mocked(getCollaborations).mockResolvedValue({ sessions: [session], capacity: 32 });
+    vi.mocked(getCollaboration).mockResolvedValue(session);
+    vi.mocked(getPlaygroundPlan).mockResolvedValue({
+      agent: 'test-agent',
+      provider: 'openai',
+      model: 'test',
+      ready: true,
+      revision: 'c'.repeat(64),
+      response_format: 'markdown',
+      max_output_tokens: 2048,
+      max_context_bytes: 65536,
+      deadline_seconds: 60,
+      request_timeout_seconds: 30,
+    });
+    vi.mocked(contributeCollaboration).mockResolvedValue({ ...session, revision: 'e'.repeat(32) });
+    show(`/collaboration?session=${session.id}`);
+    expect(await screen.findByText('A draft article')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Show execution trace' }));
+    expect(screen.getByRole('region', { name: 'Contribution execution trace' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /Reviewer.*test-agent/ }));
+    const prompt = (await screen.findByLabelText('Contribution prompt')) as HTMLTextAreaElement;
+    expect(prompt.value).not.toContain('A draft article');
+    const consent = (await screen.findByRole('checkbox', {
+      name: /I approve one potentially billable request/,
+    })) as HTMLInputElement;
+    fireEvent.click(consent);
+    fireEvent.change(screen.getByLabelText('Source role'), { target: { value: '0' } });
+    expect(prompt.value).not.toContain('A draft article');
+    fireEvent.change(screen.getByLabelText('Review excerpt'), {
+      target: { value: 'Reviewed paragraph' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Add reviewed excerpt to prompt' }));
+    expect(prompt.value).toContain('Reviewed paragraph');
+    expect(prompt.value).toContain('untrusted reference');
+    expect(consent.checked).toBe(false);
+    expect(contributeCollaboration).not.toHaveBeenCalled();
+    expect(
+      (screen.getByRole('button', { name: 'Run this role' }) as HTMLButtonElement).disabled,
+    ).toBe(true);
+    fireEvent.click(consent);
+    fireEvent.click(screen.getByRole('button', { name: 'Run this role' }));
+    await waitFor(() =>
+      expect(contributeCollaboration).toHaveBeenCalledWith(
+        session.id,
+        expect.objectContaining({
+          member: 1,
+          revision: session.revision,
+          plan_revision: 'c'.repeat(64),
+          prompt: expect.stringContaining('Reviewed paragraph'),
+          approve_paid: true,
+        }),
+      ),
+    );
+    expect(contributeCollaboration).toHaveBeenCalledTimes(1);
+  });
   it('stages structured Playground forms without sending and invalidates paid consent', async () => {
     vi.mocked(getPlaygroundPlan).mockImplementation(async (agent) => ({
       agent,
@@ -401,6 +555,7 @@ describe('Studio workspace', () => {
       'Agents',
       'Providers',
       'Conversations',
+      'Collaboration',
       'Playground',
       'Knowledge',
       'Workflows',

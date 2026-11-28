@@ -2,6 +2,20 @@
 
 Studio is a local developer UI for the repository's existing Python agent runtime. It is intentionally part of this template so it can evolve alongside the CLI without duplicating configuration and orchestration logic. The core repository has no Studio dependency and works without Node or FastAPI at runtime.
 
+## Phase 14 — Human-directed multi-agent collaboration
+
+Open **Collaboration** in the Interact sidebar. Create a local session with a title, shared objective and two to four named specialist roles. Assign each role a registered agent and explicit responsibility; for example, an author, reviewer and editor. The same agent may fulfill distinct roles. Creating a session does not send any model request.
+
+1. Select a role, review the proposed contribution prompt (objective and responsibility), provider, model and limits, and edit the exact text as needed. Click **Run this role**. Live providers require fresh approval of the selected prompt and provider plan; demo is offline.
+2. Inspect the saved response, original prompt, provider/model, elapsed time, reported usage and expandable execution trace. Markdown and Phase 13 structured views are both supported; generated forms are read-only here.
+3. Select another role. To share a completed peer contribution, choose it under **Reviewed handoff**, inspect or shorten the excerpt, and explicitly add it to the editable prompt. The excerpt is labelled untrusted reference and includes source role, agent and run identifier. Adding an excerpt invalidates prior paid consent. Only the reviewed final prompt is sent, with no automatic peer context or hidden agent conversation.
+
+Roles may be completed in any order (independent contributions) or sequentially (e.g. producer → reviewer). A session allows one explicit attempt per role, at most four requests total, with the existing per-request context, timeout and output token caps. Actual provider calls remain serialized with existing Studio execution/edit locks. There is no parallel inference, automatic scheduling, autonomous delegation, tool execution, automatic retry or final synthesis. To repeat a failed role or run another review round, create a new session; an interrupted attempt remains recorded and is never replayed.
+
+Sessions persist in the separate gitignored plaintext SQLite database `.agent-state/studio-collaboration.sqlite3`, using the existing SQLite record store and revision checks. Capacity is 32 sessions, with up to four members and 2 MiB per session. The server records an interrupted-attempt marker before dispatch and replaces it with the terminal record. Role configuration is fixed after creation; unsent prompt and handoff edits are local to the selected role view and not persisted. Reopen the same session via its URL after restart. Deletion requires the exact session title and revision, removes only this session and its contributions, and is not secure erasure. Existing Conversations, Playground History, credentials and agent configuration are unchanged. For live requests, review sensitive information before sending.
+
+Use this feature for benign collaborative writing, planning, analysis and review. It does not add a general-purpose workflow executor. See [ADR 0002](../docs/decisions/0002-agent-studio.md) for the architectural boundary and Phase 15 roadmap.
+
 ## Phase 13 — Structured and interactive responses
 
 Open a project agent through **Agents → Edit → Response presentation** and choose **Interactive structured response**. Save configuration, then use the agent in Conversations or Playground. Markdown remains the default; previously saved runs without a format are rendered as Markdown. The effective format is visible on the run plan and conversation header. Built-in agents can use the environment override `AGENT_RESPONSE_FORMAT=structured` (applies globally); project agents save `response_format` in their own config.json. This setting affects Studio presentation only, not CLI execution.

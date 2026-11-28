@@ -360,6 +360,60 @@ class ConversationSend(BaseModel):
     approve_paid: bool
 
 
+class CollaborationAssignment(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    agent: str = Field(min_length=1, max_length=64)
+    role: str = Field(min_length=1, max_length=80)
+    responsibility: str = Field(min_length=1, max_length=2000)
+
+
+class CollaborationCreate(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    title: str = Field(min_length=1, max_length=120)
+    objective: str = Field(min_length=1, max_length=4000)
+    assignments: list[CollaborationAssignment] = Field(min_length=2, max_length=4)
+
+
+class CollaborationMember(CollaborationAssignment):
+    record: RunRecord | None = None
+
+
+class CollaborationSummary(BaseModel):
+    id: str
+    title: str
+    created_at: str
+    updated_at: str
+    role_count: int
+    attempted_count: int
+    completed_count: int
+
+
+class CollaborationDetail(CollaborationSummary):
+    objective: str
+    members: list[CollaborationMember]
+    revision: str
+
+
+class CollaborationIndex(BaseModel):
+    sessions: list[CollaborationSummary]
+    capacity: int
+
+
+class CollaborationRun(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    revision: str = Field(pattern=r"^[a-f0-9]{32}$")
+    plan_revision: str = Field(pattern=r"^[a-f0-9]{64}$")
+    member: int = Field(ge=0, le=3)
+    prompt: str = Field(min_length=1, max_length=16384)
+    approve_paid: bool
+
+
+class CollaborationDelete(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    revision: str = Field(pattern=r"^[a-f0-9]{32}$")
+    confirmation: str = Field(max_length=120)
+
+
 class RunSummary(BaseModel):
     run_id: str
     saved_at: str

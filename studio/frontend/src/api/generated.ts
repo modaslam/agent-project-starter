@@ -228,6 +228,75 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/collaborations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Collaborations */
+        get: operations["getCollaborations"];
+        put?: never;
+        /** Create Collaboration */
+        post: operations["createCollaboration"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/collaborations/{ident}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Collaboration */
+        get: operations["getCollaboration"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/collaborations/{ident}/contribute": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Contribute Collaboration */
+        post: operations["contributeCollaboration"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/collaborations/{ident}/delete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Delete Collaboration */
+        post: operations["deleteCollaboration"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/conversations": {
         parameters: {
             query?: never;
@@ -705,6 +774,101 @@ export interface components {
         ArchiveSelection: {
             /** Run Ids */
             run_ids: string[];
+        };
+        /** CollaborationAssignment */
+        CollaborationAssignment: {
+            /** Agent */
+            agent: string;
+            /** Responsibility */
+            responsibility: string;
+            /** Role */
+            role: string;
+        };
+        /** CollaborationCreate */
+        CollaborationCreate: {
+            /** Assignments */
+            assignments: components["schemas"]["CollaborationAssignment"][];
+            /** Objective */
+            objective: string;
+            /** Title */
+            title: string;
+        };
+        /** CollaborationDelete */
+        CollaborationDelete: {
+            /** Confirmation */
+            confirmation: string;
+            /** Revision */
+            revision: string;
+        };
+        /** CollaborationDetail */
+        CollaborationDetail: {
+            /** Attempted Count */
+            attempted_count: number;
+            /** Completed Count */
+            completed_count: number;
+            /** Created At */
+            created_at: string;
+            /** Id */
+            id: string;
+            /** Members */
+            members: components["schemas"]["CollaborationMember"][];
+            /** Objective */
+            objective: string;
+            /** Revision */
+            revision: string;
+            /** Role Count */
+            role_count: number;
+            /** Title */
+            title: string;
+            /** Updated At */
+            updated_at: string;
+        };
+        /** CollaborationIndex */
+        CollaborationIndex: {
+            /** Capacity */
+            capacity: number;
+            /** Sessions */
+            sessions: components["schemas"]["CollaborationSummary"][];
+        };
+        /** CollaborationMember */
+        CollaborationMember: {
+            /** Agent */
+            agent: string;
+            record?: components["schemas"]["RunRecord"] | null;
+            /** Responsibility */
+            responsibility: string;
+            /** Role */
+            role: string;
+        };
+        /** CollaborationRun */
+        CollaborationRun: {
+            /** Approve Paid */
+            approve_paid: boolean;
+            /** Member */
+            member: number;
+            /** Plan Revision */
+            plan_revision: string;
+            /** Prompt */
+            prompt: string;
+            /** Revision */
+            revision: string;
+        };
+        /** CollaborationSummary */
+        CollaborationSummary: {
+            /** Attempted Count */
+            attempted_count: number;
+            /** Completed Count */
+            completed_count: number;
+            /** Created At */
+            created_at: string;
+            /** Id */
+            id: string;
+            /** Role Count */
+            role_count: number;
+            /** Title */
+            title: string;
+            /** Updated At */
+            updated_at: string;
         };
         /** ConfigEdit */
         ConfigEdit: {
@@ -2042,6 +2206,160 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Readiness"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    getCollaborations: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CollaborationIndex"];
+                };
+            };
+        };
+    };
+    createCollaboration: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CollaborationCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CollaborationDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    getCollaboration: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ident: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CollaborationDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    contributeCollaboration: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ident: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CollaborationRun"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CollaborationDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    deleteCollaboration: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ident: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CollaborationDelete"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CollaborationIndex"];
                 };
             };
             /** @description Validation Error */

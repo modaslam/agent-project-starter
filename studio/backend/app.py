@@ -15,6 +15,7 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 from runtime.definitions import ROOT, toolset_names
 
 from . import evaluation, knowledge, lifecycle, vectors
+from .collaboration import Collaborations
 from .conversations import Conversations
 from .credentials import Provider, inventory, update
 from .discovery import Catalog
@@ -25,6 +26,11 @@ from .models import (
     AgentEditor,
     ArchiveBundle,
     ArchiveSelection,
+    CollaborationCreate,
+    CollaborationDelete,
+    CollaborationDetail,
+    CollaborationIndex,
+    CollaborationRun,
     ConfigEdit,
     ConversationChange,
     ConversationChanged,
@@ -83,6 +89,7 @@ def create_app(root: Path = ROOT, *, serve_frontend: bool = True) -> FastAPI:
     playground = Playground(root)
     catalog = Catalog(root)
     conversations = Conversations(root, playground.history)
+    collaborations = Collaborations(root, playground)
 
     @app.exception_handler(RequestValidationError)
     async def invalid_input(request: Request, exc: RequestValidationError):
@@ -438,6 +445,96 @@ def create_app(root: Path = ROOT, *, serve_frontend: bool = True) -> FastAPI:
             raise
         except (OSError, ValueError, sqlite3.Error, RuntimeError):
             raise HTTPException(status_code=409, detail="Unable to read run history") from None
+
+    @app.get(
+        "/api/v1/collaborations",
+        response_model=CollaborationIndex,
+        operation_id="getCollaborations",
+    )
+    def get_collaborations(request: Request) -> CollaborationIndex:
+        require_token(request)
+        try:
+            with edits:
+                return collaborations.list()
+        except ManagementError:
+            raise
+        except (OSError, ValueError, RuntimeError, sqlite3.Error):
+            raise HTTPException(
+                status_code=409, detail="Unable to read local collaborations"
+            ) from None
+
+    @app.post(
+        "/api/v1/collaborations",
+        response_model=CollaborationDetail,
+        status_code=201,
+        operation_id="createCollaboration",
+    )
+    def create_collaboration(body: CollaborationCreate, request: Request) -> CollaborationDetail:
+        require_token(request, mutation=True)
+        try:
+            with edits:
+                return collaborations.create(body)
+        except ManagementError:
+            raise
+        except (OSError, ValueError, RuntimeError, sqlite3.Error):
+            raise HTTPException(
+                status_code=409, detail="Unable to create local collaboration"
+            ) from None
+
+    @app.get(
+        "/api/v1/collaborations/{ident}",
+        response_model=CollaborationDetail,
+        operation_id="getCollaboration",
+    )
+    def get_collaboration(ident: str, request: Request) -> CollaborationDetail:
+        require_token(request)
+        try:
+            with edits:
+                return collaborations.get(ident)
+        except ManagementError:
+            raise
+        except (OSError, ValueError, RuntimeError, sqlite3.Error):
+            raise HTTPException(
+                status_code=409, detail="Unable to read local collaboration"
+            ) from None
+
+    @app.post(
+        "/api/v1/collaborations/{ident}/contribute",
+        response_model=CollaborationDetail,
+        operation_id="contributeCollaboration",
+    )
+    def contribute_collaboration(
+        ident: str, body: CollaborationRun, request: Request
+    ) -> CollaborationDetail:
+        require_token(request, mutation=True)
+        try:
+            with edits, playground.lock:
+                return collaborations.contribute(ident, body)
+        except ManagementError:
+            raise
+        except (OSError, ValueError, RuntimeError, sqlite3.Error):
+            raise HTTPException(
+                status_code=409, detail="Unable to save contribution; refresh before retrying"
+            ) from None
+
+    @app.post(
+        "/api/v1/collaborations/{ident}/delete",
+        response_model=CollaborationIndex,
+        operation_id="deleteCollaboration",
+    )
+    def delete_collaboration(
+        ident: str, body: CollaborationDelete, request: Request
+    ) -> CollaborationIndex:
+        require_token(request, mutation=True)
+        try:
+            with edits:
+                return collaborations.delete(ident, body)
+        except ManagementError:
+            raise
+        except (OSError, ValueError, RuntimeError, sqlite3.Error):
+            raise HTTPException(
+                status_code=409, detail="Unable to delete local collaboration"
+            ) from None
 
     @app.get(
         "/api/v1/conversations", response_model=ConversationIndex, operation_id="getConversations"

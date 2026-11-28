@@ -189,6 +189,10 @@ class StudioApiTests(unittest.IsolatedAsyncioTestCase):
                 "/api/v1/conversations/{ident}",
                 "/api/v1/conversations/{ident}/change",
                 "/api/v1/conversations/{ident}/send",
+                "/api/v1/collaborations",
+                "/api/v1/collaborations/{ident}",
+                "/api/v1/collaborations/{ident}/contribute",
+                "/api/v1/collaborations/{ident}/delete",
                 "/api/v1/agents/options",
                 "/api/v1/agents",
                 "/api/v1/agents/{name}/editor",
@@ -220,6 +224,9 @@ class StudioApiTests(unittest.IsolatedAsyncioTestCase):
                 ("/api/v1/conversations", "post"),
                 ("/api/v1/conversations/{ident}/change", "post"),
                 ("/api/v1/conversations/{ident}/send", "post"),
+                ("/api/v1/collaborations", "post"),
+                ("/api/v1/collaborations/{ident}/contribute", "post"),
+                ("/api/v1/collaborations/{ident}/delete", "post"),
                 ("/api/v1/agents/{name}/knowledge", "put"),
                 ("/api/v1/agents/{name}/knowledge/remove", "post"),
                 ("/api/v1/agents/{name}/knowledge/search", "post"),
@@ -816,6 +823,181 @@ class StudioApiTests(unittest.IsolatedAsyncioTestCase):
             ],
         )
         self.assertEqual(requests[1]["tools"], [])
+
+    async def test_collaboration_manual_contributions_and_persistence(self):
+        headers = await self.headers()
+        endpoint = "/api/v1/collaborations"
+        self.assertEqual((await self.client.get(endpoint)).status_code, 403)
+        body = {
+            "title": "Report review",
+            "objective": "Prepare a readable report",
+            "assignments": [
+                {"agent": "text-assistant", "role": "Author", "responsibility": "Draft a report"},
+                {"agent": "diagnostics", "role": "Reviewer", "responsibility": "Review clarity"},
+            ],
+        }
+        with patch("studio.backend.collaboration.text_turn", side_effect=AssertionError("not run")):
+            created = await self.client.post(endpoint, headers=headers, json=body)
+            self.assertEqual(created.status_code, 201, created.text)
+            session = created.json()
+            self.assertEqual(session["attempted_count"], 0)
+            duplicate = {**body, "assignments": [body["assignments"][0]] * 2}
+            self.assertEqual(
+                (await self.client.post(endpoint, headers=headers, json=duplicate)).status_code,
+                422,
+            )
+        ident = session["id"]
+        path = endpoint + "/" + ident
+        reviewer_plan = (
+            await self.client.get("/api/v1/agents/diagnostics/playground", headers=headers)
+        ).json()
+        request = {
+            "revision": session["revision"],
+            "plan_revision": reviewer_plan["revision"],
+            "member": 1,
+            "prompt": "Review the report structure independently",
+            "approve_paid": False,
+        }
+        with patch(
+            "studio.backend.collaboration.text_turn",
+            return_value=("COMPLETED", "Reviewed outline", {"input_tokens": 5, "output_tokens": 7}),
+        ) as execute:
+            first = await self.client.post(path + "/contribute", headers=headers, json=request)
+            self.assertEqual(first.status_code, 200, first.text)
+            session = first.json()
+            self.assertEqual(execute.call_count, 1)
+            self.assertEqual(
+                execute.call_args.args[1], [{"role": "user", "content": request["prompt"]}]
+            )
+            self.assertIsNone(session["members"][0]["record"])
+            self.assertEqual(session["members"][1]["record"]["run"]["input_tokens"], 5)
+            self.assertEqual(session["attempted_count"], 1)
+            self.assertEqual(
+                (
+                    await self.client.post(path + "/contribute", headers=headers, json=request)
+                ).status_code,
+                409,
+            )
+            request["revision"] = session["revision"]
+            self.assertEqual(
+                (
+                    await self.client.post(path + "/contribute", headers=headers, json=request)
+                ).status_code,
+                409,
+            )
+            self.assertEqual(execute.call_count, 1)
+        author_plan = (
+            await self.client.get("/api/v1/agents/text-assistant/playground", headers=headers)
+        ).json()
+        request.update(
+            member=0,
+            plan_revision=author_plan["revision"],
+            prompt="Draft the report. Reviewed excerpt: Reviewed outline",
+        )
+        with patch(
+            "studio.backend.collaboration.text_turn", return_value=("COMPLETED", "Draft", {})
+        ) as execute:
+            second = await self.client.post(path + "/contribute", headers=headers, json=request)
+            self.assertEqual(second.status_code, 200, second.text)
+            session = second.json()
+            self.assertEqual(
+                execute.call_args.args[1], [{"role": "user", "content": request["prompt"]}]
+            )
+        self.assertEqual(session["completed_count"], 2)
+        self.assertEqual(
+            [e["stage"] for e in session["members"][0]["record"]["run"]["events"]],
+            ["accepted", "model_started", "model_finished", "finished"],
+        )
+        async with AsyncClient(
+            transport=ASGITransport(app=create_app(self.root, serve_frontend=False)),
+            base_url="http://127.0.0.1",
+        ) as restarted:
+            token = (await restarted.get("/api/v1/session")).json()["token"]
+            auth = {"Origin": "http://127.0.0.1", "X-Studio-Token": token}
+            self.assertEqual((await restarted.get(path, headers=auth)).json(), session)
+            listing = (await restarted.get(endpoint, headers=auth)).json()
+            self.assertEqual(listing["sessions"][0]["completed_count"], 2)
+        self.assertEqual(
+            (await self.client.get("/api/v1/playground/history", headers=headers)).json()["runs"],
+            [],
+        )
+        self.assertEqual(
+            (
+                await self.client.post(
+                    path + "/delete",
+                    headers=headers,
+                    json={"revision": session["revision"], "confirmation": "wrong"},
+                )
+            ).status_code,
+            409,
+        )
+        deleted = await self.client.post(
+            path + "/delete",
+            headers=headers,
+            json={"revision": session["revision"], "confirmation": session["title"]},
+        )
+        self.assertEqual(deleted.status_code, 200)
+        self.assertEqual(deleted.json()["sessions"], [])
+
+    async def test_collaboration_paid_guard_and_no_tool_dispatch(self):
+        (self.root / ".env").write_text("OPENAI_API_KEY=fixture-key\n", encoding="utf-8")
+        headers = await self.headers()
+        created = await self.client.post(
+            "/api/v1/collaborations",
+            headers=headers,
+            json={
+                "title": "Writing",
+                "objective": "Improve an article",
+                "assignments": [
+                    {"agent": "my-test-agent", "role": "Author", "responsibility": "Draft"},
+                    {"agent": "text-assistant", "role": "Reviewer", "responsibility": "Review"},
+                ],
+            },
+        )
+        self.assertEqual(created.status_code, 201, created.text)
+        session = created.json()
+        path = "/api/v1/collaborations/" + session["id"] + "/contribute"
+        plan = (
+            await self.client.get("/api/v1/agents/my-test-agent/playground", headers=headers)
+        ).json()
+        body = {
+            "revision": session["revision"],
+            "plan_revision": plan["revision"],
+            "member": 0,
+            "prompt": "Draft a short article",
+            "approve_paid": False,
+        }
+        requests = []
+
+        def transport(url, headers, payload, timeout):
+            requests.append(json.loads(json.dumps(payload)))
+            return {
+                "status": "completed",
+                "output": [
+                    {
+                        "type": "message",
+                        "content": [{"type": "output_text", "text": "Draft article"}],
+                    }
+                ],
+                "usage": {"input_tokens": 20, "output_tokens": 10},
+            }
+
+        def factory(*args, **kwargs):
+            return OpenAIProvider(*args, transport=transport, **kwargs)
+
+        with patch("studio.backend.playground.OpenAIProvider", side_effect=factory):
+            self.assertEqual(
+                (await self.client.post(path, headers=headers, json=body)).status_code, 403
+            )
+            self.assertEqual(requests, [])
+            body["approve_paid"] = True
+            result = await self.client.post(path, headers=headers, json=body)
+            self.assertEqual(result.status_code, 200, result.text)
+        self.assertEqual(len(requests), 1)
+        self.assertEqual(requests[0]["tools"], [])
+        self.assertEqual(requests[0]["input"], [{"role": "user", "content": body["prompt"]}])
+        self.assertEqual(result.json()["members"][0]["record"]["run"]["output_tokens"], 10)
+        self.assertIsNone(result.json()["members"][1]["record"])
 
     async def test_playground_offline_demo_and_scope(self):
         headers = await self.headers()

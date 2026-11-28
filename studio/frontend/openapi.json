@@ -278,6 +278,295 @@
         "title": "ArchiveSelection",
         "type": "object"
       },
+      "CollaborationAssignment": {
+        "additionalProperties": false,
+        "properties": {
+          "agent": {
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Agent",
+            "type": "string"
+          },
+          "responsibility": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Responsibility",
+            "type": "string"
+          },
+          "role": {
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Role",
+            "type": "string"
+          }
+        },
+        "required": [
+          "agent",
+          "role",
+          "responsibility"
+        ],
+        "title": "CollaborationAssignment",
+        "type": "object"
+      },
+      "CollaborationCreate": {
+        "additionalProperties": false,
+        "properties": {
+          "assignments": {
+            "items": {
+              "$ref": "#/components/schemas/CollaborationAssignment"
+            },
+            "maxItems": 4,
+            "minItems": 2,
+            "title": "Assignments",
+            "type": "array"
+          },
+          "objective": {
+            "maxLength": 4000,
+            "minLength": 1,
+            "title": "Objective",
+            "type": "string"
+          },
+          "title": {
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "objective",
+          "assignments"
+        ],
+        "title": "CollaborationCreate",
+        "type": "object"
+      },
+      "CollaborationDelete": {
+        "additionalProperties": false,
+        "properties": {
+          "confirmation": {
+            "maxLength": 120,
+            "title": "Confirmation",
+            "type": "string"
+          },
+          "revision": {
+            "pattern": "^[a-f0-9]{32}$",
+            "title": "Revision",
+            "type": "string"
+          }
+        },
+        "required": [
+          "revision",
+          "confirmation"
+        ],
+        "title": "CollaborationDelete",
+        "type": "object"
+      },
+      "CollaborationDetail": {
+        "properties": {
+          "attempted_count": {
+            "title": "Attempted Count",
+            "type": "integer"
+          },
+          "completed_count": {
+            "title": "Completed Count",
+            "type": "integer"
+          },
+          "created_at": {
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "members": {
+            "items": {
+              "$ref": "#/components/schemas/CollaborationMember"
+            },
+            "title": "Members",
+            "type": "array"
+          },
+          "objective": {
+            "title": "Objective",
+            "type": "string"
+          },
+          "revision": {
+            "title": "Revision",
+            "type": "string"
+          },
+          "role_count": {
+            "title": "Role Count",
+            "type": "integer"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "updated_at": {
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "created_at",
+          "updated_at",
+          "role_count",
+          "attempted_count",
+          "completed_count",
+          "objective",
+          "members",
+          "revision"
+        ],
+        "title": "CollaborationDetail",
+        "type": "object"
+      },
+      "CollaborationIndex": {
+        "properties": {
+          "capacity": {
+            "title": "Capacity",
+            "type": "integer"
+          },
+          "sessions": {
+            "items": {
+              "$ref": "#/components/schemas/CollaborationSummary"
+            },
+            "title": "Sessions",
+            "type": "array"
+          }
+        },
+        "required": [
+          "sessions",
+          "capacity"
+        ],
+        "title": "CollaborationIndex",
+        "type": "object"
+      },
+      "CollaborationMember": {
+        "additionalProperties": false,
+        "properties": {
+          "agent": {
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Agent",
+            "type": "string"
+          },
+          "record": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RunRecord"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "responsibility": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Responsibility",
+            "type": "string"
+          },
+          "role": {
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Role",
+            "type": "string"
+          }
+        },
+        "required": [
+          "agent",
+          "role",
+          "responsibility"
+        ],
+        "title": "CollaborationMember",
+        "type": "object"
+      },
+      "CollaborationRun": {
+        "additionalProperties": false,
+        "properties": {
+          "approve_paid": {
+            "title": "Approve Paid",
+            "type": "boolean"
+          },
+          "member": {
+            "maximum": 3.0,
+            "minimum": 0.0,
+            "title": "Member",
+            "type": "integer"
+          },
+          "plan_revision": {
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Plan Revision",
+            "type": "string"
+          },
+          "prompt": {
+            "maxLength": 16384,
+            "minLength": 1,
+            "title": "Prompt",
+            "type": "string"
+          },
+          "revision": {
+            "pattern": "^[a-f0-9]{32}$",
+            "title": "Revision",
+            "type": "string"
+          }
+        },
+        "required": [
+          "revision",
+          "plan_revision",
+          "member",
+          "prompt",
+          "approve_paid"
+        ],
+        "title": "CollaborationRun",
+        "type": "object"
+      },
+      "CollaborationSummary": {
+        "properties": {
+          "attempted_count": {
+            "title": "Attempted Count",
+            "type": "integer"
+          },
+          "completed_count": {
+            "title": "Completed Count",
+            "type": "integer"
+          },
+          "created_at": {
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "role_count": {
+            "title": "Role Count",
+            "type": "integer"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "updated_at": {
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "created_at",
+          "updated_at",
+          "role_count",
+          "attempted_count",
+          "completed_count"
+        ],
+        "title": "CollaborationSummary",
+        "type": "object"
+      },
       "ConfigEdit": {
         "additionalProperties": false,
         "properties": {
@@ -3276,6 +3565,197 @@
           }
         },
         "summary": "Get Readiness"
+      }
+    },
+    "/api/v1/collaborations": {
+      "get": {
+        "operationId": "getCollaborations",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CollaborationIndex"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Collaborations"
+      },
+      "post": {
+        "operationId": "createCollaboration",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CollaborationCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CollaborationDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Collaboration"
+      }
+    },
+    "/api/v1/collaborations/{ident}": {
+      "get": {
+        "operationId": "getCollaboration",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "ident",
+            "required": true,
+            "schema": {
+              "title": "Ident",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CollaborationDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Collaboration"
+      }
+    },
+    "/api/v1/collaborations/{ident}/contribute": {
+      "post": {
+        "operationId": "contributeCollaboration",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "ident",
+            "required": true,
+            "schema": {
+              "title": "Ident",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CollaborationRun"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CollaborationDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Contribute Collaboration"
+      }
+    },
+    "/api/v1/collaborations/{ident}/delete": {
+      "post": {
+        "operationId": "deleteCollaboration",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "ident",
+            "required": true,
+            "schema": {
+              "title": "Ident",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CollaborationDelete"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CollaborationIndex"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete Collaboration"
       }
     },
     "/api/v1/conversations": {

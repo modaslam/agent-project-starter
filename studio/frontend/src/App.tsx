@@ -12,6 +12,7 @@ import {
   LayoutDashboard,
   Play,
   ShieldCheck,
+  Users,
 } from 'lucide-react';
 import { lazy, Suspense } from 'react';
 import { Link, NavLink, Navigate, Route, Routes, useLocation } from 'react-router';
@@ -40,6 +41,7 @@ const groups = [
     label: 'Interact',
     links: [
       { to: '/conversations', label: 'Conversations', icon: MessageSquare },
+      { to: '/collaboration', label: 'Collaboration', icon: Users },
       { to: '/playground', label: 'Playground', icon: Play },
       { to: '/knowledge', label: 'Knowledge', icon: BookOpen },
     ],
@@ -63,6 +65,9 @@ const PlaygroundPage = lazy(() =>
 );
 const HistoryPage = lazy(() =>
   import('./pages/History').then((module) => ({ default: module.HistoryPage })),
+);
+const CollaborationPage = lazy(() =>
+  import('./pages/Collaboration').then((module) => ({ default: module.CollaborationPage })),
 );
 
 export function App() {
@@ -160,6 +165,14 @@ export function App() {
               }
             />
             <Route path="/knowledge" element={<KnowledgePage />} />
+            <Route
+              path="/collaboration"
+              element={
+                <Suspense fallback={<Loading />}>
+                  <CollaborationPage />
+                </Suspense>
+              }
+            />
             <Route path="/workflows" element={<WorkflowsPage />} />
             <Route path="/evaluations" element={<EvaluationsPage />} />
             <Route

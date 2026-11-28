@@ -23,6 +23,11 @@ export type ConversationThread = components['schemas']['ConversationThread'];
 export type ConversationCreate = components['schemas']['ConversationCreate'];
 export type ConversationChange = components['schemas']['ConversationChange'];
 export type ConversationSend = components['schemas']['ConversationSend'];
+export type CollaborationAssignment = components['schemas']['CollaborationAssignment'];
+export type CollaborationCreate = components['schemas']['CollaborationCreate'];
+export type CollaborationDetail = components['schemas']['CollaborationDetail'];
+export type CollaborationRun = components['schemas']['CollaborationRun'];
+export type CollaborationDelete = components['schemas']['CollaborationDelete'];
 export type RunSummary = components['schemas']['RunSummary'];
 export type ArchiveBundle = components['schemas']['ArchiveBundle'];
 export type HistorySettings = components['schemas']['HistorySettings'];
@@ -41,6 +46,54 @@ export type RetrievalHit = components['schemas']['RetrievalHit'];
 export type RetrievalMode = components['schemas']['KnowledgeRetrieval']['mode'];
 
 const api = createClient<paths>({ baseUrl: '' });
+
+export async function getCollaborations(signal?: AbortSignal) {
+  const result = await api.GET('/api/v1/collaborations', {
+    headers: await sessionHeaders(signal),
+    signal,
+  });
+  if (!result.data) throw apiError(result.error, 'Could not load collaborations.');
+  return result.data;
+}
+
+export async function getCollaboration(ident: string, signal?: AbortSignal) {
+  const result = await api.GET('/api/v1/collaborations/{ident}', {
+    params: { path: { ident } },
+    headers: await sessionHeaders(signal),
+    signal,
+  });
+  if (!result.data) throw apiError(result.error, 'Could not load collaboration.');
+  return result.data;
+}
+
+export async function createCollaboration(body: CollaborationCreate) {
+  const result = await api.POST('/api/v1/collaborations', {
+    body,
+    headers: await sessionHeaders(),
+  });
+  if (!result.data) throw apiError(result.error, 'Could not create collaboration.');
+  return result.data;
+}
+
+export async function contributeCollaboration(ident: string, body: CollaborationRun) {
+  const result = await api.POST('/api/v1/collaborations/{ident}/contribute', {
+    params: { path: { ident } },
+    body,
+    headers: await sessionHeaders(),
+  });
+  if (!result.data) throw apiError(result.error, 'Contribution failed. Refresh before retrying.');
+  return result.data;
+}
+
+export async function deleteCollaboration(ident: string, body: CollaborationDelete) {
+  const result = await api.POST('/api/v1/collaborations/{ident}/delete', {
+    params: { path: { ident } },
+    body,
+    headers: await sessionHeaders(),
+  });
+  if (!result.data) throw apiError(result.error, 'Could not delete collaboration.');
+  return result.data;
+}
 
 export async function getConversations(signal?: AbortSignal) {
   const result = await api.GET('/api/v1/conversations', {
