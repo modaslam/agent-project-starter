@@ -76,3 +76,7 @@ Local Linux Python 3.12 / Node 24 verification: 182 core regression tests, 25 St
 ## Studio Phase 7 update
 
 Local Linux Python 3.12 / Node 24 verification: 182 core regression tests, 27 Studio HTTP/API tests and 19 UI tests passed. Quality checks, schema/client drift, type checks, lint, formatting and production build passed. New tests exercise evidence requirements, score consistency, stale suite revision rejection, immutable review snapshots, local history filtering and credential rejection. No agent or provider calls were made. Manual browser and remote matrix verification remain pending.
+
+## Studio Phase 8 update
+
+Local Linux Python 3.12 / Node 24 verification: 182 core regression tests, 29 Studio HTTP/API tests and 21 UI tests passed. Quality checks, schema/client drift, static type checks, lint, formatting and production build passed. A fresh app instance recovered a terminal offline demo snapshot from SQLite, including prompt and recorded events; authenticated deletion removed it from history and latest results. Simulated disk failure left the terminal result visible and marked unsaved. UI tests cover historical flowchart navigation without execution and explicit deletion confirmation. No live provider calls were made. Manual browser and remote matrix verification remain pending.

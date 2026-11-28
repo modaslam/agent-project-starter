@@ -1,8 +1,9 @@
-"""Single-turn, text-only playground; no tools, storage, or automatic retries."""
+"""Single-turn, text-only playground with terminal local run history."""
 
 import hmac
 import json
 import secrets
+import sqlite3
 import threading
 import time
 from dataclasses import dataclass
@@ -16,6 +17,7 @@ from runtime.errors import ErrorCode
 from runtime.providers import ClaudeProvider, OpenAIProvider, TextDemoProvider
 from runtime.telemetry import token_counts
 
+from .history import History
 from .management import ManagementError, bounded, reject_credentials
 from .models import PlaygroundEvent, PlaygroundPlan, PlaygroundRun, PlaygroundStart, PlaygroundState
 from .service import agent_names, config_for, safe_label
@@ -92,7 +94,7 @@ def no_dispatch(name: str, arguments: object) -> dict:
 
 
 class Playground:
-    """At most one active request, one recent result, no persistent state."""
+    """At most one active request; persist terminal records without replay."""
 
     def __init__(self, root: Path):
         self.root = root
@@ -100,7 +102,7 @@ class Playground:
         self.lock = threading.RLock()
         self.current: PlaygroundRun | None = None
         self.started = 0.0
-        self.finished = 0.0
+        self.history = History(root)
 
     def plan(self, name: str) -> PlaygroundPlan:
         return prepare(self.root, name, self.revision_key).plan
@@ -112,9 +114,25 @@ class Playground:
                     return PlaygroundState(
                         run=self.current.model_copy(update={"elapsed_ms": self.elapsed()})
                     )
-                if time.monotonic() - self.finished >= 600:
-                    self.current = None
-            return PlaygroundState(run=self.current)
+                if not self.current.history_saved:
+                    return PlaygroundState(run=self.current)
+            return PlaygroundState(run=self.history.latest())
+
+    def delete_history(self, run_id: str) -> None:
+        with self.lock:
+            self.history.delete(run_id)
+            if self.current and self.current.run_id == run_id:
+                self.current = None
+
+    def save_terminal(self, prompt: str) -> None:
+        assert self.current is not None
+        saved = self.current.model_copy(update={"history_saved": True})
+        try:
+            self.history.save(saved, prompt)
+        except (OSError, ValueError, sqlite3.Error, RuntimeError):
+            # The provider result remains visible; never claim persistence on failure.
+            return
+        self.current = saved
 
     def elapsed(self) -> float:
         return round((time.monotonic() - self.started) * 1000, 2)
@@ -161,6 +179,12 @@ class Playground:
                 > plan.max_context_bytes
             ):
                 raise ManagementError("Prompt and instructions exceed the Playground context limit")
+            try:
+                self.history.preflight()
+            except (OSError, sqlite3.Error) as exc:
+                raise ManagementError(
+                    "Local run history unavailable; review storage before running", 503
+                ) from exc
             self.started = time.monotonic()
             self.current = PlaygroundRun(
                 run_id=secrets.token_hex(16),
@@ -174,8 +198,8 @@ class Playground:
             try:
                 threading.Thread(target=self.execute, args=(prepared, prompt), daemon=True).start()
             except RuntimeError:
-                self.finished = time.monotonic()
                 self.event("finished", status="FAILED", outcome="START_FAILED")
+                self.save_terminal(prompt)
                 raise ManagementError("Unable to start Playground run", 503) from None
             return initial
 
@@ -192,8 +216,8 @@ class Playground:
         with self.lock:
             assert self.current is not None
             if self.current.status == "CANCELLING":
-                self.finished = time.monotonic()
                 self.event("finished", status="CANCELLED", outcome="CANCELLED")
+                self.save_terminal(prompt)
                 return
             self.event("model_started")
         response = None
@@ -239,7 +263,6 @@ class Playground:
         with self.lock:
             assert self.current is not None
             self.event("model_finished")
-            self.finished = time.monotonic()
             if self.current.status == "CANCELLING":
                 self.event("finished", status="CANCELLED", outcome="CANCELLED", **usage)
             else:
@@ -250,3 +273,4 @@ class Playground:
                     response=response,
                     **usage,
                 )
+            self.save_terminal(prompt)

@@ -5,6 +5,7 @@ import {
   ChevronRight,
   ClipboardCheck,
   Gauge,
+  History,
   GitBranch,
   KeyRound,
   LayoutDashboard,
@@ -19,6 +20,7 @@ import { CreateAgentPage } from './pages/CreateAgent';
 import { Overview } from './pages/Overview';
 import { KnowledgePage } from './pages/Knowledge';
 import { EvaluationsPage } from './pages/Evaluations';
+import { HistoryPage } from './pages/History';
 import { PlaygroundPage } from './pages/Playground';
 import { ProvidersPage } from './pages/Providers';
 import { ReadinessPage } from './pages/Readiness';
@@ -32,6 +34,7 @@ const links = [
   { to: '/knowledge', label: 'Knowledge', icon: BookOpen },
   { to: '/workflows', label: 'Workflows', icon: GitBranch },
   { to: '/evaluations', label: 'Evaluations', icon: ClipboardCheck },
+  { to: '/history', label: 'History', icon: History },
   { to: '/readiness', label: 'Readiness', icon: ShieldCheck },
 ];
 
@@ -83,7 +86,7 @@ export function App() {
             <Gauge size={19} />
             <span>
               <strong>Local workspace</strong>
-              <small>Agent management · v0.7</small>
+              <small>Agent management · v0.8</small>
             </span>
           </div>
         </div>
@@ -121,6 +124,7 @@ export function App() {
             <Route path="/knowledge" element={<KnowledgePage />} />
             <Route path="/workflows" element={<WorkflowsPage />} />
             <Route path="/evaluations" element={<EvaluationsPage />} />
+            <Route path="/history" element={<HistoryPage />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
         </main>

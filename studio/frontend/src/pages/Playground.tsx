@@ -173,6 +173,11 @@ function RunResult({
           provider charges may still apply.
         </div>
       )}
+      {!isActive(run) && run.history_saved === false && (
+        <div className="form-message form-warning">
+          This result could not be saved locally. It may be lost on restart.
+        </div>
+      )}
       {run.outcome && run.status !== 'COMPLETED' && (
         <div className="form-message form-warning" role="status">
           Outcome: {run.outcome}
@@ -267,9 +272,10 @@ export function PlaygroundPage() {
         <Badge tone="blue">Text-only · No tools</Badge>
       </div>
       <div className="form-message form-warning">
-        Runs use the agent's effective provider and model. No session storage, memory, tools or
-        automatic retries. The latest result stays in server memory for up to 10 minutes of
-        availability.
+        Runs use the agent's effective provider and model. Completed, failed and cancelled runs are
+        saved locally with prompts and responses for 90 days. No tools, automatic retries or
+        conversational memory. Avoid submitting private data you cannot store locally.{' '}
+        <Link to="/history">Open run history</Link>.
       </div>
       <FormMessage error={error} />
       <div className="playground-grid">

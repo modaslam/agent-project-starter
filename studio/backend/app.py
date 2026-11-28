@@ -2,6 +2,7 @@
 
 import re
 import secrets
+import sqlite3
 import threading
 from pathlib import Path
 
@@ -41,6 +42,8 @@ from .models import (
     PlaygroundState,
     Providers,
     Readiness,
+    RunHistory,
+    RunRecord,
     Session,
     Workspace,
 )
@@ -319,7 +322,49 @@ def create_app(root: Path = ROOT, *, serve_frontend: bool = True) -> FastAPI:
     )
     def playground_state(request: Request) -> PlaygroundState:
         require_token(request)
-        return playground.state()
+        try:
+            return playground.state()
+        except ManagementError:
+            raise
+        except (OSError, ValueError, sqlite3.Error, RuntimeError):
+            raise HTTPException(status_code=409, detail="Unable to read run history") from None
+
+    @app.get("/api/v1/playground/history", response_model=RunHistory, operation_id="getRunHistory")
+    def run_history(request: Request) -> RunHistory:
+        require_token(request)
+        try:
+            return playground.history.list()
+        except ManagementError:
+            raise
+        except (OSError, ValueError, sqlite3.Error, RuntimeError):
+            raise HTTPException(status_code=409, detail="Unable to read run history") from None
+
+    @app.get(
+        "/api/v1/playground/history/{run_id}", response_model=RunRecord, operation_id="getRunRecord"
+    )
+    def run_record(run_id: str, request: Request) -> RunRecord:
+        require_token(request)
+        try:
+            return playground.history.detail(run_id)
+        except ManagementError:
+            raise
+        except (OSError, ValueError, sqlite3.Error, RuntimeError):
+            raise HTTPException(status_code=409, detail="Unable to read stored run") from None
+
+    @app.post(
+        "/api/v1/playground/history/delete",
+        response_model=RunHistory,
+        operation_id="deleteRunRecord",
+    )
+    def delete_run_record(request: PlaygroundCancel, http_request: Request) -> RunHistory:
+        require_token(http_request, mutation=True)
+        try:
+            playground.delete_history(request.run_id)
+            return playground.history.list()
+        except ManagementError:
+            raise
+        except (OSError, ValueError, sqlite3.Error, RuntimeError):
+            raise HTTPException(status_code=409, detail="Unable to delete stored run") from None
 
     @app.post(
         "/api/v1/playground/run",

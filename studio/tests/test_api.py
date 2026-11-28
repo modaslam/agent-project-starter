@@ -174,6 +174,9 @@ class StudioApiTests(unittest.IsolatedAsyncioTestCase):
                 "/api/v1/agents/{name}/knowledge/search",
                 "/api/v1/playground/run",
                 "/api/v1/playground/cancel",
+                "/api/v1/playground/history",
+                "/api/v1/playground/history/{run_id}",
+                "/api/v1/playground/history/delete",
                 "/api/v1/agents/options",
                 "/api/v1/agents",
                 "/api/v1/agents/{name}/editor",
@@ -194,6 +197,7 @@ class StudioApiTests(unittest.IsolatedAsyncioTestCase):
                 ("/api/v1/providers/{provider}", "put"),
                 ("/api/v1/playground/run", "post"),
                 ("/api/v1/playground/cancel", "post"),
+                ("/api/v1/playground/history/delete", "post"),
                 ("/api/v1/agents/{name}/knowledge", "put"),
                 ("/api/v1/agents/{name}/knowledge/remove", "post"),
                 ("/api/v1/agents/{name}/knowledge/search", "post"),
@@ -405,7 +409,90 @@ class StudioApiTests(unittest.IsolatedAsyncioTestCase):
             ["accepted", "model_started", "model_finished", "finished"],
         )
         self.assertIsNone(result["input_tokens"])
+        self.assertTrue(result["history_saved"])
+        self.assertTrue((self.root / ".agent-state/studio-runs.sqlite3").is_file())
+
+    async def test_history_survives_fresh_app_and_delete_removes_latest(self):
+        headers = await self.headers()
+        endpoint = "/api/v1/playground/history"
+        self.assertEqual((await self.client.get(endpoint)).status_code, 403)
+        self.assertEqual((await self.client.get(endpoint, headers=headers)).json()["runs"], [])
         self.assertFalse((self.root / ".agent-state").exists())
+        plan = (
+            await self.client.get("/api/v1/agents/text-assistant/playground", headers=headers)
+        ).json()
+        request = {
+            "agent": "text-assistant",
+            "revision": plan["revision"],
+            "prompt": "Persistent fixture",
+            "approve_paid": False,
+        }
+        self.assertEqual(
+            (
+                await self.client.post("/api/v1/playground/run", headers=headers, json=request)
+            ).status_code,
+            202,
+        )
+        result = await self.wait_playground(headers)
+        ident = result["run_id"]
+        self.assertTrue(result["history_saved"])
+        async with AsyncClient(
+            transport=ASGITransport(app=create_app(self.root, serve_frontend=False)),
+            base_url="http://127.0.0.1",
+        ) as restarted:
+            token = (await restarted.get("/api/v1/session")).json()["token"]
+            auth = {"Origin": "http://127.0.0.1", "X-Studio-Token": token}
+            latest = (await restarted.get("/api/v1/playground/run", headers=auth)).json()["run"]
+            self.assertEqual(latest, result)
+            history = (await restarted.get(endpoint, headers=auth)).json()
+            self.assertEqual(history["runs"][0]["run_id"], ident)
+            self.assertNotIn("prompt", history["runs"][0])
+            record = (await restarted.get(endpoint + "/" + ident, headers=auth)).json()
+            self.assertEqual(record["prompt"], request["prompt"])
+            self.assertEqual(record["run"]["events"], result["events"])
+            self.assertEqual(
+                (await restarted.post(endpoint + "/delete", json={"run_id": ident})).status_code,
+                403,
+            )
+            deleted = await restarted.post(
+                endpoint + "/delete", headers=auth, json={"run_id": ident}
+            )
+            self.assertEqual(deleted.json()["runs"], [])
+            self.assertEqual(
+                (await restarted.get(endpoint + "/" + ident, headers=auth)).status_code, 404
+            )
+            self.assertIsNone(
+                (await restarted.get("/api/v1/playground/run", headers=auth)).json()["run"]
+            )
+
+    async def test_history_write_failure_is_visible_without_retrying_run(self):
+        headers = await self.headers()
+        plan = (
+            await self.client.get("/api/v1/agents/text-assistant/playground", headers=headers)
+        ).json()
+        body = {
+            "agent": "text-assistant",
+            "revision": plan["revision"],
+            "prompt": "Fixture",
+            "approve_paid": False,
+        }
+        with patch(
+            "studio.backend.history.History.save", side_effect=OSError("disk unavailable")
+        ) as save:
+            self.assertEqual(
+                (
+                    await self.client.post("/api/v1/playground/run", headers=headers, json=body)
+                ).status_code,
+                202,
+            )
+            result = await self.wait_playground(headers)
+            self.assertEqual(result["status"], "COMPLETED")
+            self.assertFalse(result["history_saved"])
+            save.assert_called_once()
+        self.assertEqual(
+            (await self.client.get("/api/v1/playground/history", headers=headers)).json()["runs"],
+            [],
+        )
 
     async def test_playground_paid_approval_revision_and_redaction(self):
         headers = await self.headers()

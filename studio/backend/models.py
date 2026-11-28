@@ -215,11 +215,37 @@ class PlaygroundRun(BaseModel):
     input_tokens: int | None = None
     output_tokens: int | None = None
     elapsed_ms: float = 0
+    history_saved: bool = False
     events: list[PlaygroundEvent]
 
 
 class PlaygroundState(BaseModel):
     run: PlaygroundRun | None
+
+
+class RunRecord(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    saved_at: str
+    prompt: str = Field(max_length=16384)
+    run: PlaygroundRun
+
+
+class RunSummary(BaseModel):
+    run_id: str
+    saved_at: str
+    agent: str
+    provider: Literal["demo", "openai", "claude"]
+    model: str | None
+    status: Literal["COMPLETED", "FAILED", "CANCELLED"]
+    elapsed_ms: float
+    input_tokens: int | None
+    output_tokens: int | None
+
+
+class RunHistory(BaseModel):
+    runs: list[RunSummary]
+    retention_days: int
+    capacity: int
 
 
 class CreationOptions(BaseModel):

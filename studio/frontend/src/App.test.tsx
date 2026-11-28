@@ -17,6 +17,9 @@ import {
   getProviders,
   getPlaygroundPlan,
   getPlaygroundRun,
+  getRunHistory,
+  getRunRecord,
+  deleteRunRecord,
   getWorkspace,
   getKnowledge,
   saveKnowledge,
@@ -42,6 +45,9 @@ vi.mock('./api/client', () => ({
   getProviders: vi.fn(),
   getPlaygroundPlan: vi.fn(),
   getPlaygroundRun: vi.fn(),
+  getRunHistory: vi.fn(),
+  getRunRecord: vi.fn(),
+  deleteRunRecord: vi.fn(),
   startPlaygroundRun: vi.fn(),
   cancelPlaygroundRun: vi.fn(),
   saveCredential: vi.fn(),
@@ -159,6 +165,69 @@ afterEach(() => {
 });
 
 describe('Studio workspace', () => {
+  it('shows saved history, retrieves a historical flowchart, and never starts a run', async () => {
+    const id = 'a'.repeat(32);
+    const run = {
+      run_id: id,
+      agent: 'diagnostics',
+      provider: 'demo' as const,
+      model: null,
+      status: 'COMPLETED' as const,
+      elapsed_ms: 100,
+      history_saved: true,
+      events: [{ stage: 'finished' as const, elapsed_ms: 100 }],
+    };
+    vi.mocked(getRunHistory).mockResolvedValue({
+      capacity: 200,
+      retention_days: 90,
+      runs: [{ ...run, saved_at: '2026-11-28T12:00:00Z', input_tokens: null, output_tokens: null }],
+    });
+    vi.mocked(getRunRecord).mockResolvedValue({
+      saved_at: '2026-11-28T12:00:00Z',
+      prompt: 'Previous prompt',
+      run,
+    });
+    show('/history');
+    fireEvent.click(await screen.findByRole('button', { name: /diagnostics/ }));
+    expect(await screen.findByText('Previous prompt')).toBeTruthy();
+    fireEvent.click(screen.getByRole('link', { name: 'View flowchart' }));
+    expect(await screen.findByRole('heading', { name: 'Historical Playground run' })).toBeTruthy();
+    expect(await screen.findByRole('button', { name: /Run finished/ })).toBeTruthy();
+    expect(startPlaygroundRun).not.toHaveBeenCalled();
+    expect(getPlaygroundRun).not.toHaveBeenCalled();
+  });
+
+  it('requires explicit confirmation before deleting local run history', async () => {
+    const id = 'a'.repeat(32);
+    const run = {
+      run_id: id,
+      agent: 'diagnostics',
+      provider: 'demo' as const,
+      model: null,
+      status: 'COMPLETED' as const,
+      elapsed_ms: 100,
+      history_saved: true,
+      events: [],
+    };
+    vi.mocked(getRunHistory).mockResolvedValue({
+      capacity: 200,
+      retention_days: 90,
+      runs: [{ ...run, saved_at: '2026-11-28T12:00:00Z', input_tokens: null, output_tokens: null }],
+    });
+    vi.mocked(getRunRecord).mockResolvedValue({
+      saved_at: '2026-11-28T12:00:00Z',
+      prompt: 'Previous prompt',
+      run,
+    });
+    vi.mocked(deleteRunRecord).mockResolvedValue({ capacity: 200, retention_days: 90, runs: [] });
+    show('/history');
+    fireEvent.click(await screen.findByRole('button', { name: /diagnostics/ }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Delete run' }));
+    expect(deleteRunRecord).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm deletion' }));
+    expect(await screen.findByText('Stored run deleted.')).toBeTruthy();
+    expect(deleteRunRecord).toHaveBeenCalledWith(id);
+  });
   it('reviews a supplied answer manually, records evidence and shows the saved result', async () => {
     const evalCase = {
       id: 'math',
@@ -287,6 +356,7 @@ describe('Studio workspace', () => {
         provider: 'openai',
         model: 'test-model',
         status: 'FAILED',
+        history_saved: true,
         outcome: 'NOT_FOUND',
         elapsed_ms: 125,
         events: [
@@ -322,12 +392,15 @@ describe('Studio workspace', () => {
       provider: 'demo' as const,
       model: null,
       status: 'RUNNING' as const,
+      history_saved: false,
       elapsed_ms: 100,
       events: [{ stage: 'accepted' as const, elapsed_ms: 0 }],
     };
     vi.mocked(getPlaygroundRun)
       .mockResolvedValueOnce({ run: active })
-      .mockResolvedValue({ run: { ...active, status: 'COMPLETED', outcome: 'COMPLETED' } });
+      .mockResolvedValue({
+        run: { ...active, status: 'COMPLETED', outcome: 'COMPLETED', history_saved: true },
+      });
     show('/workflows');
     fireEvent.click(screen.getByRole('button', { name: 'Latest execution' }));
     expect(await screen.findByText('RUNNING')).toBeTruthy();
@@ -420,6 +493,7 @@ describe('Studio workspace', () => {
       provider: 'openai',
       model: 'test-model',
       status: 'COMPLETED',
+      history_saved: true,
       outcome: 'COMPLETED',
       response: 'Synthetic answer',
       elapsed_ms: 25,
@@ -454,6 +528,7 @@ describe('Studio workspace', () => {
       provider: 'demo' as const,
       model: null,
       status: 'RUNNING' as const,
+      history_saved: false,
       elapsed_ms: 100,
       events: [{ stage: 'accepted' as const, elapsed_ms: 0 }],
     };

@@ -955,6 +955,11 @@ svg {
   margin-top: 20px;
   align-items: start;
 }
+.history-filters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 170px), 1fr));
+  gap: 12px;
+}
 .evaluation-criterion {
   display: grid;
   gap: 10px;

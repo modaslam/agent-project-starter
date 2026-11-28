@@ -2,7 +2,9 @@
 
 Studio is a local developer UI for the repository's existing Python agent runtime. It is intentionally part of this template so it can evolve alongside the CLI without duplicating configuration and orchestration logic. The core repository has no Studio dependency and works without Node or FastAPI at runtime.
 
-## Phase 7 capabilities
+## Phase 8 capabilities
+
+- Persistent Playground run history using the existing SQLite store adapter, with saved prompts, responses, timing, reported usage and recorded events. The History page filters by agent/provider/model/status, shows aggregate execution metrics and supports confirmed deletion and historical flowcharts.
 
 - Evaluations page: browse the repository case suite, paste a redacted response, manually record criterion-level pass/fail/unverified decisions with evidence, and inspect immutable local review snapshots and status counts. No model or harness is executed.
 
@@ -59,8 +61,8 @@ Provider credentials remain in `.env` / exported variables. Open Providers to ma
 
 1. Open Playground, choose an agent and review the effective provider, model and limits. To change model, edit the project agent configuration; environment overrides still win. The approved plan revision binds selected settings, instructions and credentials, so changed settings require review again.
 2. Enter a prompt (up to 16,384 characters). Demo returns a scripted result without inference. For OpenAI or Claude, explicitly approve one potentially billable request. The selected agent's standard instructions and prompt are sent to that provider; do not submit private data you cannot share. Custom prompt paths and skill overrides are not supported here.
-3. Run agent. The existing Python run loop performs at most one model request, with zero tool rounds and zero tool calls. Limits are further capped to 4,096 output tokens, 65,536 context bytes and a 60-second runtime deadline; the provider request uses the smaller configured timeout. The network timeout is a socket timeout, not a guaranteed wall-clock interruption of remote work. No retries, SQLite, memory retrieval, telemetry files or other runtime state are enabled by the UI.
-4. Review the response, reported token counts and timeline. A missing usage value remains unknown rather than zero. Failure displays a classified outcome, not raw provider errors. Cancel requests discard the response once the in-flight operation returns; they cannot guarantee a provider stops or avoids charging. A second run remains blocked until the first finishes. Closing the page does not cancel the run; returning shows the latest status. Only one recent result is available, for ten minutes after completion or until the next run/server restart; there is no durable history.
+3. Run agent. The existing Python run loop performs at most one model request, with zero tool rounds and zero tool calls. Limits are further capped to 4,096 output tokens, 65,536 context bytes and a 60-second runtime deadline; the provider request uses the smaller configured timeout. The network timeout is a socket timeout, not a guaranteed wall-clock interruption of remote work. No retries, runtime session checkpoints, memory retrieval or telemetry files are enabled by the UI. Studio saves terminal snapshots separately.
+4. Review the response, reported token counts and timeline. A missing usage value remains unknown rather than zero. Failure displays a classified outcome, not raw provider errors. Cancel requests discard the response once the in-flight operation returns; they cannot guarantee a provider stops or avoids charging. A second run remains blocked until the first finishes. Closing the page does not cancel the run; returning shows the latest status. Terminal results are stored locally for 90 days and survive server restarts. If a write fails, the current result is still visible but marked unsaved.
 
 ## Manage local knowledge
 
@@ -72,7 +74,7 @@ Search the collection by words. Deterministic, case-insensitive lexical search r
 
 Open Workflows and choose **Agent configuration** or **Latest execution**. The first diagram is a map of registered agent metadata, effective provider/model, optional local references, and runtime settings. Connections describe configuration relationships; they are not executable edges or evidence of tool dispatch. Select a node to inspect its details and open existing management pages.
 
-Latest execution displays the actual most recent Playground event sequence, elapsed time, reported usage and outcome. It uses the same run query and polling rule as Playground: poll while RUNNING or CANCELLING, stop at terminal status, and use Refresh run to retrieve changes. Missing events are not fabricated. The diagram reflects the existing in-memory retention window, not durable history. It is read-only; clicking nodes never runs a model, invokes tools or edits a configuration. No graph editor, autonomous execution or new dependencies are introduced.
+Latest execution displays the actual most recent Playground event sequence, elapsed time, reported usage and outcome. It uses the same run query and polling rule as Playground: poll while RUNNING or CANCELLING, stop at terminal status, and use Refresh run to retrieve changes. Missing events are not fabricated. Open a saved run from History to view its historical flowchart without polling or re-executing. It is read-only; clicking nodes never runs a model, invokes tools or edits a configuration. No graph editor, autonomous execution or new dependencies are introduced.
 
 ## Review evaluations
 
@@ -82,7 +84,13 @@ Save review creates a new local snapshot of the case, rubric, answer and decisio
 
 These are Studio review notes, separate from canonical `evals/reports/` acceptance reports (which require tested Git revision, exact harness metadata and evidence file paths). The existing separate judge CLI remains available; Studio does not launch automated judge calls or import arbitrary evidence paths. No provider calls are made by evaluation browsing or scoring.
 
-Planned follow-ups: optional local semantic retrieval, session/memory/monitoring views (Phase 8), and separate judge report review.
+## Run history and monitoring
+
+Studio saves terminal Playground results in `.agent-state/studio-runs.sqlite3` through the existing SQLite record store. The file is separate from CLI session storage, and the directory is already gitignored. It contains plaintext prompts, responses and metadata, but no provider credentials, provider state or instructions. Redact input before running and protect backups. Completed, failed and cancelled runs are saved only after their terminal outcome; an interrupted process cannot recover an unfinished request. No replay is attempted. The history persists across rebuilds and backend restarts. Pre-Phase-8 in-memory runs cannot be recovered after a restart.
+
+History lists up to 200 records for 90 days. Expired entries are hidden and physically purged at the next run preflight/save (SQLite remnants and backups may still contain data). The UI shows filtered counts, average elapsed time and sums of reported input/output tokens, with coverage counts for missing usage. Select a stored item to inspect its prompt/response and historical flowchart, or explicitly confirm deletion. No new run is dispatched by history inspection. If capacity is reached, delete a record before running again. Storage failure before a run blocks it; a post-run failure leaves the current result visible but unsaved. Do not run multiple Studio servers against the same workspace.
+
+Evaluation reviews and notes keep their existing local stores. Run history is not conversational memory; Studio does not automatically reuse historical prompts or responses. Planned follow-ups: optional local semantic retrieval, explicit runtime session/memory inspection and separate judge report review.
 
 ## Stack and boundaries
 

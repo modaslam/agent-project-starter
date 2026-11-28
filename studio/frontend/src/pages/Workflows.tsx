@@ -1,7 +1,20 @@
-import { AlertCircle, BookOpen, Bot, CheckCircle2, Clock, Cpu, Database, GitBranch, Play, RefreshCw, Square } from 'lucide-react';
+import {
+  BookOpen,
+  Bot,
+  AlertCircle,
+  CheckCircle2,
+  Clock,
+  Cpu,
+  Database,
+  GitBranch,
+  Play,
+  RefreshCw,
+  Square,
+} from 'lucide-react';
+import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
-import { Link } from 'react-router';
-import type { Agent, PlaygroundRun } from '../api/client';
+import { Link, useSearchParams } from 'react-router';
+import { getRunRecord, type Agent, type PlaygroundRun } from '../api/client';
 import { isActive, usePlaygroundRun, useWorkspace } from '../api/queries';
 import { Field } from '../components/forms';
 import { Badge, ErrorPanel, Loading } from '../components/ui';
@@ -16,7 +29,8 @@ function configurationNodes(agent: Agent): DiagramNode[] {
       subtitle: agent.source === 'builtin' ? 'Built-in agent' : 'Project agent',
       icon: Bot,
       tone: known ? 'blue' : 'red',
-      description: 'Registered agent definition and configuration metadata from the local workspace.',
+      description:
+        'Registered agent definition and configuration metadata from the local workspace.',
       fields: [
         { label: 'Source', value: agent.source },
         { label: 'Version', value: agent.version ?? 'Unknown' },
@@ -30,9 +44,12 @@ function configurationNodes(agent: Agent): DiagramNode[] {
     {
       id: 'provider',
       title: 'Provider & model',
-      subtitle: agent.provider ? `${agent.provider} · ${agent.model ?? (agent.provider === 'demo' ? 'Offline' : 'Not configured')}` : 'Unknown',
+      subtitle: agent.provider
+        ? `${agent.provider} · ${agent.model ?? (agent.provider === 'demo' ? 'Offline' : 'Not configured')}`
+        : 'Unknown',
       icon: Cpu,
-      description: 'Effective provider and model from the agent configuration. This is not a live connectivity check.',
+      description:
+        'Effective provider and model from the agent configuration. This is not a live connectivity check.',
       fields: [
         { label: 'Provider', value: agent.provider ?? 'Unknown' },
         {
@@ -47,19 +64,23 @@ function configurationNodes(agent: Agent): DiagramNode[] {
       title: 'Reference knowledge',
       subtitle: 'Local notes · Optional',
       icon: BookOpen,
-      description: 'Agent-scoped notes can be searched locally and explicitly copied into a Playground prompt. No automatic attachment is implied by this diagram.',
+      description:
+        'Agent-scoped notes can be searched locally and explicitly copied into a Playground prompt. No automatic attachment is implied by this diagram.',
       fields: [
         { label: 'Storage', value: 'Local plaintext notes' },
         { label: 'Retrieval', value: 'Manual selection' },
       ],
-      link: known ? { to: `/knowledge?agent=${encodeURIComponent(agent.name)}`, label: 'Open knowledge' } : undefined,
+      link: known
+        ? { to: `/knowledge?agent=${encodeURIComponent(agent.name)}`, label: 'Open knowledge' }
+        : undefined,
     },
     {
       id: 'settings',
       title: 'Runtime settings',
       subtitle: 'Configuration only',
       icon: Database,
-      description: 'Configured CLI storage and registered tool count. Playground does not dispatch tools or use runtime storage.',
+      description:
+        'Configured CLI storage and registered tool count. Playground does not dispatch tools or use runtime storage.',
       fields: [
         { label: 'Storage backend', value: agent.storage ?? 'Unknown' },
         { label: 'Registered tool count', value: agent.tool_count?.toString() ?? 'Unknown' },
@@ -115,7 +136,8 @@ function runNodes(run: PlaygroundRun): DiagramNode[] {
             : index === run.events.length - 1 && isActive(run)
               ? 'blue'
               : 'neutral',
-      description: 'Recorded Playground event. The diagram only shows events returned by the backend.',
+      description:
+        'Recorded Playground event. The diagram only shows events returned by the backend.',
       fields: [
         { label: 'Stage', value: event.stage },
         { label: 'Elapsed since start', value: `${event.elapsed_ms.toFixed(2)} ms` },
@@ -133,9 +155,16 @@ function runNodes(run: PlaygroundRun): DiagramNode[] {
   });
 }
 
-function ConfigurationView({ selected, setSelected }: { selected: string; setSelected: (name: string) => void }) {
+function ConfigurationView({
+  selected,
+  setSelected,
+}: {
+  selected: string;
+  setSelected: (name: string) => void;
+}) {
   const query = useWorkspace();
-  if (query.isError) return <ErrorPanel message="Could not load agents" onRetry={() => void query.refetch()} />;
+  if (query.isError)
+    return <ErrorPanel message="Could not load agents" onRetry={() => void query.refetch()} />;
   if (!query.data) return <Loading />;
   const agent = query.data.agents.find((item) => item.name === selected) ?? query.data.agents[0];
   if (!agent) return <div className="state-panel">No agents available.</div>;
@@ -151,36 +180,89 @@ function ConfigurationView({ selected, setSelected }: { selected: string; setSel
             ))}
           </select>
         </Field>
-        <button className="button secondary" type="button" disabled={query.isFetching} onClick={() => void query.refetch()}>
+        <button
+          className="button secondary"
+          type="button"
+          disabled={query.isFetching}
+          onClick={() => void query.refetch()}
+        >
           <RefreshCw size={15} /> Refresh configuration
         </button>
       </section>
-      <WorkflowDiagram key={agent.name} nodes={configurationNodes(agent)} label="Agent configuration diagram" layout="branches" />
-      <p className="form-description">Connections illustrate configuration relationships, not an executable workflow or actual tool calls.</p>
+      <WorkflowDiagram
+        key={agent.name}
+        nodes={configurationNodes(agent)}
+        label="Agent configuration diagram"
+        layout="branches"
+      />
+      <p className="form-description">
+        Connections illustrate configuration relationships, not an executable workflow or actual
+        tool calls.
+      </p>
     </>
   );
 }
 
-function ExecutionView() {
-  const query = usePlaygroundRun();
-  if (query.isError) return <ErrorPanel message="Could not load the latest run" onRetry={() => void query.refetch()} />;
+function ExecutionView({ runId }: { runId: string }) {
+  const latest = usePlaygroundRun(!runId);
+  const historical = useQuery({
+    queryKey: ['run-record', runId],
+    queryFn: ({ signal }) => getRunRecord(runId, signal),
+    enabled: !!runId,
+  });
+  const query = runId ? historical : latest;
+  if (query.isError)
+    return (
+      <ErrorPanel message="Could not load the latest run" onRetry={() => void query.refetch()} />
+    );
   if (!query.data) return <Loading>Loading latest run…</Loading>;
   const run = query.data.run;
   return (
     <>
       <section className="card workflow-toolbar">
         <div>
-          <h2>Latest Playground run</h2>
-          <p>{run ? `${run.agent} · ${run.provider}${run.model ? ` · ${run.model}` : ''}` : 'No recent run available'}</p>
+          <h2>{runId ? 'Historical Playground run' : 'Latest Playground run'}</h2>
+          <p>
+            {run
+              ? `${run.agent} · ${run.provider}${run.model ? ` · ${run.model}` : ''}`
+              : 'No recent run available'}
+          </p>
         </div>
         <div className="provider-actions">
-          {run && <Badge tone={run.status === 'COMPLETED' ? 'green' : run.status === 'FAILED' ? 'red' : isActive(run) ? 'blue' : 'neutral'}>{run.status}</Badge>}
-          <button type="button" className="button secondary" disabled={query.isFetching} onClick={() => void query.refetch()}>
+          {run && (
+            <Badge
+              tone={
+                run.status === 'COMPLETED'
+                  ? 'green'
+                  : run.status === 'FAILED'
+                    ? 'red'
+                    : isActive(run)
+                      ? 'blue'
+                      : 'neutral'
+              }
+            >
+              {run.status}
+            </Badge>
+          )}
+          <button
+            type="button"
+            className="button secondary"
+            disabled={query.isFetching}
+            onClick={() => void query.refetch()}
+          >
             <RefreshCw size={15} /> Refresh run
           </button>
           <Link className="button secondary" to="/playground">
             Open Playground
           </Link>
+          <Link className="button secondary" to="/history">
+            Run history
+          </Link>
+          {runId && (
+            <Link className="button secondary" to="/workflows">
+              View latest
+            </Link>
+          )}
         </div>
       </section>
       {run ? (
@@ -200,7 +282,12 @@ function ExecutionView() {
             </div>
           </div>
           {run.events.length ? (
-            <WorkflowDiagram key={run.run_id} nodes={runNodes(run)} label="Recorded execution diagram" layout="sequence" />
+            <WorkflowDiagram
+              key={run.run_id}
+              nodes={runNodes(run)}
+              label="Recorded execution diagram"
+              layout="sequence"
+            />
           ) : (
             <div className="state-panel">No events recorded yet.</div>
           )}
@@ -212,14 +299,21 @@ function ExecutionView() {
           <p>Run a prompt in Playground first, then return here to inspect the actual events.</p>
         </div>
       )}
-      <p className="form-description">Events are polled only while the run is active. The latest result expires according to Playground retention.</p>
+      <p className="form-description">
+        Events are polled only while the latest run is active. Terminal runs are available in local
+        history for 90 days unless deleted.
+      </p>
     </>
   );
 }
 
 export function WorkflowsPage() {
+  const [params] = useSearchParams();
+  const runId = params.get('run') ?? '';
+  const [view, setView] = useState<'configuration' | 'execution'>(
+    runId ? 'execution' : 'configuration',
+  );
   const [selected, setSelected] = useState('');
-  const [view, setView] = useState<'configuration' | 'execution'>('configuration');
   return (
     <>
       <div className="page-heading">
@@ -230,14 +324,26 @@ export function WorkflowsPage() {
         <Badge tone="blue">Inspection only</Badge>
       </div>
       <fieldset className="workflow-switch" aria-label="Diagram view">
-        <button type="button" aria-pressed={view === 'configuration'} onClick={() => setView('configuration')}>
+        <button
+          type="button"
+          aria-pressed={view === 'configuration'}
+          onClick={() => setView('configuration')}
+        >
           <GitBranch size={17} /> Agent configuration
         </button>
-        <button type="button" aria-pressed={view === 'execution'} onClick={() => setView('execution')}>
+        <button
+          type="button"
+          aria-pressed={view === 'execution'}
+          onClick={() => setView('execution')}
+        >
           <Clock size={17} /> Latest execution
         </button>
       </fieldset>
-      {view === 'configuration' ? <ConfigurationView selected={selected} setSelected={setSelected} /> : <ExecutionView />}
+      {view === 'configuration' ? (
+        <ConfigurationView selected={selected} setSelected={setSelected} />
+      ) : (
+        <ExecutionView runId={runId} />
+      )}
     </>
   );
 }

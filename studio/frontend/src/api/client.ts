@@ -13,6 +13,9 @@ export type PlaygroundPlan = components['schemas']['PlaygroundPlan'];
 export type PlaygroundRun = components['schemas']['PlaygroundRun'];
 export type PlaygroundState = components['schemas']['PlaygroundState'];
 export type PlaygroundStart = components['schemas']['PlaygroundStart'];
+export type RunHistory = components['schemas']['RunHistory'];
+export type RunRecord = components['schemas']['RunRecord'];
+export type RunSummary = components['schemas']['RunSummary'];
 export type EvaluationCase = components['schemas']['EvaluationCase'];
 export type EvaluationSuite = components['schemas']['EvaluationSuite'];
 export type EvaluationCreate = components['schemas']['EvaluationCreate'];
@@ -42,6 +45,34 @@ async function sessionHeaders(signal?: AbortSignal): Promise<Record<string, stri
   if (!result.data)
     throw new Error('Could not establish the local Studio session. Reload this page.');
   return { 'X-Studio-Token': result.data.token };
+}
+
+export async function getRunHistory(signal?: AbortSignal): Promise<RunHistory> {
+  const result = await api.GET('/api/v1/playground/history', {
+    headers: await sessionHeaders(signal),
+    signal,
+  });
+  if (!result.data) throw apiError(result.error, 'Could not load run history.');
+  return result.data;
+}
+
+export async function getRunRecord(run_id: string, signal?: AbortSignal): Promise<RunRecord> {
+  const result = await api.GET('/api/v1/playground/history/{run_id}', {
+    params: { path: { run_id } },
+    headers: await sessionHeaders(signal),
+    signal,
+  });
+  if (!result.data) throw apiError(result.error, 'Could not load stored run.');
+  return result.data;
+}
+
+export async function deleteRunRecord(run_id: string): Promise<RunHistory> {
+  const result = await api.POST('/api/v1/playground/history/delete', {
+    body: { run_id },
+    headers: await sessionHeaders(),
+  });
+  if (!result.data) throw apiError(result.error, 'Could not delete stored run.');
+  return result.data;
 }
 
 export async function getEvaluationCases(signal?: AbortSignal): Promise<EvaluationSuite> {

@@ -261,6 +261,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/playground/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Run History */
+        get: operations["getRunHistory"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/playground/history/delete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Delete Run Record */
+        post: operations["deleteRunRecord"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/playground/history/{run_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Run Record */
+        get: operations["getRunRecord"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/playground/run": {
         parameters: {
             query?: never;
@@ -725,6 +776,11 @@ export interface components {
             elapsed_ms: number;
             /** Events */
             events: components["schemas"]["PlaygroundEvent"][];
+            /**
+             * History Saved
+             * @default false
+             */
+            history_saved: boolean;
             /** Input Tokens */
             input_tokens?: number | null;
             /** Model */
@@ -829,6 +885,50 @@ export interface components {
              * @enum {string}
              */
             status: "PASS" | "WARN" | "FAIL";
+        };
+        /** RunHistory */
+        RunHistory: {
+            /** Capacity */
+            capacity: number;
+            /** Retention Days */
+            retention_days: number;
+            /** Runs */
+            runs: components["schemas"]["RunSummary"][];
+        };
+        /** RunRecord */
+        RunRecord: {
+            /** Prompt */
+            prompt: string;
+            run: components["schemas"]["PlaygroundRun"];
+            /** Saved At */
+            saved_at: string;
+        };
+        /** RunSummary */
+        RunSummary: {
+            /** Agent */
+            agent: string;
+            /** Elapsed Ms */
+            elapsed_ms: number;
+            /** Input Tokens */
+            input_tokens: number | null;
+            /** Model */
+            model: string | null;
+            /** Output Tokens */
+            output_tokens: number | null;
+            /**
+             * Provider
+             * @enum {string}
+             */
+            provider: "demo" | "openai" | "claude";
+            /** Run Id */
+            run_id: string;
+            /** Saved At */
+            saved_at: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "COMPLETED" | "FAILED" | "CANCELLED";
         };
         /** Session */
         Session: {
@@ -1379,6 +1479,90 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PlaygroundState"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    getRunHistory: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunHistory"];
+                };
+            };
+        };
+    };
+    deleteRunRecord: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlaygroundCancel"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunHistory"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    getRunRecord: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunRecord"];
                 };
             };
             /** @description Validation Error */

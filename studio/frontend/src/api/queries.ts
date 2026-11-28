@@ -17,10 +17,11 @@ export function isActive(run: PlaygroundRun | null | undefined) {
   return run?.status === 'RUNNING' || run?.status === 'CANCELLING';
 }
 
-export function usePlaygroundRun() {
+export function usePlaygroundRun(enabled = true) {
   return useQuery({
     queryKey: ['playground-run'],
     queryFn: ({ signal }) => getPlaygroundRun(signal),
+    enabled,
     refetchInterval: ({ state }) => (isActive(state.data?.run) ? 1000 : false),
     staleTime: 0,
   });
