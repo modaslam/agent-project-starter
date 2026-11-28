@@ -5,13 +5,12 @@ import { Link, useLocation } from 'react-router';
 import {
   cancelPlaygroundRun,
   getPlaygroundPlan,
-  getPlaygroundRun,
   type PlaygroundPlan,
   type PlaygroundRun,
   type PlaygroundStart,
   startPlaygroundRun,
 } from '../api/client';
-import { useWorkspace } from '../api/queries';
+import { isActive, usePlaygroundRun, useWorkspace } from '../api/queries';
 import { Field, FormMessage } from '../components/forms';
 import { Badge, ErrorPanel, Loading } from '../components/ui';
 
@@ -22,10 +21,6 @@ const stageLabels = {
   cancel_requested: 'Cancellation requested',
   finished: 'Run finished',
 };
-
-function isActive(run: PlaygroundRun | null | undefined) {
-  return run?.status === 'RUNNING' || run?.status === 'CANCELLING';
-}
 
 function RunForm({
   plan,
@@ -231,12 +226,7 @@ export function PlaygroundPage() {
     enabled: !!name,
     staleTime: 0,
   });
-  const state = useQuery({
-    queryKey: ['playground-run'],
-    queryFn: ({ signal }) => getPlaygroundRun(signal),
-    refetchInterval: ({ state }) => (isActive(state.data?.run) ? 1000 : false),
-    staleTime: 0,
-  });
+  const state = usePlaygroundRun();
   const run = state.data?.run;
   const active = isActive(run);
   async function start(body: PlaygroundStart) {

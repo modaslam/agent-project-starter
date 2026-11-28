@@ -105,4 +105,4 @@ Use the separate [LLM judge](evals/LLM_JUDGE.md) to assess supplied answers agai
 
 ## Optional Agent Studio
 
-Use the [local Studio UI](studio/README.md) for workspace overview, agent creation and configuration/instructions editing, provider credential management, readiness checks, single-turn text Playground, and Phase 5 local knowledge notes/search. It has a separate locked dependency set. Live model requests require explicit approval; the CLI remains available.
+Use the [local Studio UI](studio/README.md) for workspace overview, agent creation and configuration/instructions editing, provider credential management, readiness checks, single-turn text Playground, local knowledge notes/search, and Phase 6 read-only configuration and execution diagrams. It has a separate locked dependency set. Live model requests require explicit approval; the CLI remains available.

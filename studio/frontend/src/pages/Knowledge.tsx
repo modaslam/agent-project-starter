@@ -1,7 +1,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { BookOpen, Plus, RefreshCw, Search, Trash2 } from 'lucide-react';
 import { type FormEvent, useState } from 'react';
-import { useNavigate } from 'react-router';
+import { useNavigate, useSearchParams } from 'react-router';
 import {
   getKnowledge,
   type KnowledgeDocument,
@@ -306,10 +306,11 @@ function Collection({ name, onEditing }: { name: string; onEditing: (editing: bo
 
 export function KnowledgePage() {
   const workspace = useWorkspace();
-  const [selected, setSelected] = useState('');
+  const [params] = useSearchParams();
+  const [selected, setSelected] = useState(params.get('agent') ?? '');
   const [editing, setEditing] = useState(false);
   const agents = workspace.data?.agents.filter((agent) => agent.config_status !== 'invalid') ?? [];
-  const name = selected || agents[0]?.name || '';
+  const name = agents.find((agent) => agent.name === selected)?.name || agents[0]?.name || '';
   return (
     <>
       <div className="page-heading">

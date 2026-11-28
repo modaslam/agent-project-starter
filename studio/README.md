@@ -2,7 +2,9 @@
 
 Studio is a local developer UI for the repository's existing Python agent runtime. It is intentionally part of this template so it can evolve alongside the CLI without duplicating configuration and orchestration logic. The core repository has no Studio dependency and works without Node or FastAPI at runtime.
 
-## Phase 5 capabilities
+## Phase 6 capabilities
+
+- Workflows page: inspect a read-only agent configuration map or the latest Playground execution diagram. Select nodes to inspect metadata, event timing and outcomes; navigate to existing configuration pages from the inspector. The execution diagram shows recorded events only and polls only while a run is active.
 
 - Knowledge page: create, edit, remove and search local plain-text/Markdown references scoped to an agent. Search ranks matching words and returns excerpts with provenance. Explicitly transfer a selected excerpt into the editable Playground prompt; no automatic retrieval or model calls are made.
 
@@ -64,7 +66,13 @@ Choose Knowledge and select an agent. Add a title, source description and docume
 
 Search the collection by words. Deterministic, case-insensitive lexical search ranks excerpts by matched distinct words and returns up to eight documents with a source and excerpt. This is not vector/semantic search; no embeddings, remote requests, model calls or database dependency are used. Select Use excerpt in Playground to prefill the prompt with labeled reference evidence. Edit the question and review the entire prompt before running. This is an explicit copy of the excerpt, not a live attachment or a trusted instruction. Only the existing paid-run approval can send it to a provider. Model output is not written back to knowledge automatically.
 
-Planned follow-ups: optional local semantic retrieval, read-only visual agent/workflow diagrams using the execution-event contract (Phase 6), evaluation review (Phase 7), and session/memory/monitoring views (Phase 8).
+## Visualize workflows
+
+Open Workflows and choose **Agent configuration** or **Latest execution**. The first diagram is a map of registered agent metadata, effective provider/model, optional local references, and runtime settings. Connections describe configuration relationships; they are not executable edges or evidence of tool dispatch. Select a node to inspect its details and open existing management pages.
+
+Latest execution displays the actual most recent Playground event sequence, elapsed time, reported usage and outcome. It uses the same run query and polling rule as Playground: poll while RUNNING or CANCELLING, stop at terminal status, and use Refresh run to retrieve changes. Missing events are not fabricated. The diagram reflects the existing in-memory retention window, not durable history. It is read-only; clicking nodes never runs a model, invokes tools or edits a configuration. No graph editor, autonomous execution or new dependencies are introduced.
+
+Planned follow-ups: optional local semantic retrieval, evaluation review (Phase 7), and session/memory/monitoring views (Phase 8).
 
 ## Stack and boundaries
 
