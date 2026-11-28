@@ -25,4 +25,16 @@ Phase 3 adds scoped, write-only management of the two supported provider credent
 
 Studio assumes a single trusted local developer and repository. Browser mutations require exact same-origin (or fixed local Vite proxy origin) and a process-scoped random token; the token is retrieved over the same local origin, not persisted in browser storage. It is a browser request guard, not OS-user or multi-user authentication. Playground permits a single provider request only after explicit approval of current effective limits and destination. No external tool dispatch or arbitrary shell/network commands are authorized. Hosting outside localhost requires a separate security and deployment design.
 
+## Future milestones (proposed)
+
+The project roadmap is maintained in [PROJECT_CONTEXT.md](../../PROJECT_CONTEXT.md#planned-development-roadmap). Phase 12.1 is next; subsequent milestones are prospective, not implemented features or permission grants.
+
+- Phase 12.1: direct, explicitly approved automated judging of saved text responses, reusing the existing judge and keeping human reviews independent.
+- Phase 13: optional structured presentation, including investigation of OpenUI. Keep rendering separate from inference; validate structured data and prohibit arbitrary executable output or implicit network actions.
+- Phase 14: human-directed, bounded, text-only collaboration between specialist agents for benign tasks, with explicit responsibilities and individual execution traces. No autonomous external tool dispatch.
+- Phase 15: visual configuration and inspection of predefined benign collaboration workflows.
+- Phase 16: streaming responses and cooperative execution controls, with explicit interruption and recovery semantics.
+
+Maintain the local-first architecture, existing approval boundaries, provider independence, regression coverage and backwards-compatible persistence. Evaluate each milestone independently before selecting new dependencies or expanding execution capabilities.
+
 Verified product references: [Vite guide](https://vite.dev/guide/), [FastAPI manual deployment guide](https://fastapi.tiangolo.com/deployment/manually/), [Node setup action](https://github.com/actions/setup-node/releases/tag/v7.1.0). Version selections are recorded directly in lock inputs and tested together rather than relying on floating latest packages.

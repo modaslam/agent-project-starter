@@ -261,3 +261,17 @@ Phase 10 adds `studio/backend/vectors.py`, per-agent SQLite vector snapshots in 
 Phase 11.1 extends `studio/backend/conversations.py` and the Conversations page with explicit message sends, durable user/assistant turn history, and restart-safe context reconstruction over the existing conversation SQLite store. The same bounded, no-tool text execution helper serves Playground and Conversations. Completed turns are included in role order; failed or interrupted turns are retained but not reused. The server checks both conversation and effective agent plan revisions and persists an interrupted marker before dispatch. Chat turns are saved separately from Playground History. Archived conversations are read-only until restored, and existing notebooks remain compatible. No provider state, automatic replay, tool dispatch or automated judging is introduced. See [multi-turn conversations](studio/README.md#multi-turn-conversations-phase-111).
 
 Phase 11.2 redesigns the Conversations frontend around an independent scrollable timeline and persistent composer, searchable active/archived list, URL-selected thread, responsive list/chat navigation, optimistic submitted-message display, and collapsed per-turn telemetry. Markdown rendering uses pinned `react-markdown` and `remark-gfm` dependencies on the lazy-loaded route; raw HTML and remote image loading are disabled. Management and import controls are opened on demand. The existing API, SQLite records, live-request approval and no-tool execution boundaries remain unchanged.
+
+## Planned development roadmap
+
+Status: planned, not implemented. Phase 11.2 is the current conversational UI baseline; Phase 12 saved-run evaluation review is already present. Implement the following milestones individually, preserving existing local data and verification gates.
+
+| Phase | Goal | Planned scope |
+| --- | --- | --- |
+| 12.1 | Direct automated judging | Explicitly evaluate saved responses using the existing judge abstraction; persist criterion-level results and explanations alongside manual reviews; require approval for live inference. |
+| 13 | Structured and interactive responses | Investigate optional [OpenUI](https://www.openui.com/) integration for conversational and other agents. Support validated forms, tables, charts and reports through an optional provider-independent presentation layer. Treat model output as untrusted data; no arbitrary executable UI or implicit external actions. |
+| 14 | Multi-agent collaboration | Explore user-defined roles, sequential and parallel text-only collaboration, producer–reviewer patterns, and human-directed task delegation for benign applications. Preserve individual traces, explicit approvals and bounded costs. No autonomous external tool dispatch. |
+| 15 | Visual workflow configuration | Explore a visual representation and editor for predefined benign collaboration workflows, with validation and clear responsibility boundaries. |
+| 16 | Streaming and execution controls | Investigate incremental response display, cooperative cancellation, progress indicators and clear interrupted-request recovery. |
+
+Phase 12.1 is the next implementation task. The later phases are design goals, not approved dependencies or implementation claims. Review each phase's requirements and trust boundaries before building it. See [ADR 0002](docs/decisions/0002-agent-studio.md).
