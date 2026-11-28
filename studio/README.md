@@ -2,7 +2,9 @@
 
 Studio is a local developer UI for the repository's existing Python agent runtime. It is intentionally part of this template so it can evolve alongside the CLI without duplicating configuration and orchestration logic. The core repository has no Studio dependency and works without Node or FastAPI at runtime.
 
-## Phase 8 capabilities
+## Phase 9 capabilities
+
+- Provider model discovery for OpenAI and Claude: explicitly fetch a bounded catalog of available model identifiers with the configured server-side credential, browse the local cache on Providers, or choose an identifier in the creator/editor. Manual model entry remains available.
 
 - Persistent Playground run history using the existing SQLite store adapter, with saved prompts, responses, timing, reported usage and recorded events. The History page filters by agent/provider/model/status, shows aggregate execution metrics and supports confirmed deletion and historical flowcharts.
 
@@ -14,7 +16,7 @@ Studio is a local developer UI for the repository's existing Python agent runtim
 
 - Playground: select an agent, review its effective model and execution limits, enter a prompt and run a single text-only request. View output, elapsed time, provider-reported token counts and execution timeline. Explicit approval is required for each potentially billable run.
 
-- Providers page: view offline demo, OpenAI and Claude credential presence and source; add, replace or explicitly remove a local provider key. The API never returns keys, and no provider authentication or model calls occur.
+- Providers page: view offline demo, OpenAI and Claude credential presence and source; add, replace or explicitly remove a local provider key. The API never returns keys. Credential management and readiness remain local; only explicit discovery contacts a provider for its catalog.
 - Exported environment values take precedence (including empty values); edit those outside Studio. Local changes update only the selected provider assignment in the gitignored project-root `.env`, preserving unrelated lines and using restrictive temporary files and revision checks.
 
 - Workspace overview with counts derived from real registered agent definitions and effective settings.
@@ -25,7 +27,7 @@ Studio is a local developer UI for the repository's existing Python agent runtim
 - Project agent editor for provider/model, execution limits, storage, explicit memory, retention, recovery and observability settings. Separately save the agent's own Markdown instructions. Built-in definitions, toolsets, arbitrary paths, scope IDs and transient run actions remain CLI/code-managed.
 - Readiness displays completed status, last checked time and elapsed duration, with a running state and optional developer tooling.
 
-Studio's Playground does not execute tools, perform live evaluation, edit stored sessions or browse logs. Existing CLI workflows remain available. Creating or editing an agent makes no API requests to model providers and creates no runtime state files.
+Studio's Playground does not execute tools, perform live evaluation, edit stored sessions or browse logs. Existing CLI workflows remain available. Saving agent creation or editing makes no API requests to model providers and creates no runtime state files. Optional model discovery is a separate explicit metadata action.
 
 ## Start locally
 
@@ -66,6 +68,15 @@ Open Agents and select **Manage** on a project agent, or on an entry under Archi
 - Delete requires the exact case-sensitive agent name and current preview revision. It removes only the four listed scaffold files, after moving the directory out of the active catalog. It cannot be undone in Studio. If cleanup fails, remaining files are in `.agent-state/studio-deleted-agents/NAME/` for local inspection. Other references to removed files may break.
 
 All actions preserve the tracked knowledge profile, local knowledge notes, runtime data, run history and archived runs, evaluation reviews, provider credentials and unrelated files. Preserved profiles reserve the original name; saved local data is not automatically deleted or reattached to a duplicate. Archived agents' notes become selectable again after restoration; deleted agents' retained notes remain on disk. Built-in agents, symlinks, custom/extra scaffold files, and agents with an active or cancelling Studio Playground run are protected. Stop separately launched CLI runs before managing an agent; Studio cannot detect other processes. File revisions prevent stale previews from authorizing changes within the supported single-server workspace. No provider calls are made.
+
+## Discover provider models (Phase 9)
+
+1. Open **Providers** and configure an OpenAI or Claude API key as described above. Exported environment values still take precedence over the project `.env`.
+2. Choose **Discover models** on the provider card. Studio sends an authenticated, metadata-only GET request to the provider's official models endpoint. No prompt, instructions, tools, or inference request are sent. The demo provider has no catalog and requires no network request.
+3. Browse the returned model identifiers on Providers, or open Create agent / Edit configuration, select the provider, and choose an entry under Discovered models. The selected identifier fills the editable model field; save the agent normally. Manual entry remains available for aliases, fine-tuned models, missing keys, unavailable catalogs and unsupported models.
+4. Use **Refresh models** explicitly when needed. The cache is process-local, shared across Studio pages, and marked stale after 15 minutes. Restarting the server clears it. Page loads, credential saving and readiness checks do not trigger provider requests. A credential replacement/removal invalidates the corresponding cache. Authentication or permission failures clear previous results; other failures retain the same-key cached catalog marked stale, with a classified message.
+
+The backend uses [OpenAI's list models endpoint](https://developers.openai.com/api/reference/resources/models/methods/list) and [Claude's paginated models endpoint](https://platform.claude.com/docs/en/api/models/list), with the existing Claude API version and credential precedence. URLs and headers are fixed by provider, redirects are rejected, and responses are bounded to 2 MB per page, 10 Claude pages, and 1,000 displayed identifiers. Each request uses at most a 10-second socket timeout within a 20-second discovery budget; this is not a guaranteed hard wall-clock interruption. No automatic retries, raw provider errors, credential values, or provider metadata beyond validated model IDs are exposed. A listed model is not proof of compatibility with the runtime's text inference API, access to a specific feature, pricing or successful execution. Playground's separate paid-run approval remains required.
 
 ## Test an agent in Playground
 

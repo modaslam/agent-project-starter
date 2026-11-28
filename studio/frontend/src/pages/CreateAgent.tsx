@@ -6,6 +6,7 @@ import { Link, useNavigate } from 'react-router';
 import type { AgentCreate } from '../api/client';
 import { createAgent, getCreationOptions } from '../api/client';
 import { Field, FormMessage, FormSection, useUnsavedWarning } from '../components/forms';
+import { ModelCatalogPanel } from '../components/ModelCatalog';
 import { Badge, ErrorPanel, Loading } from '../components/ui';
 
 export function CreateAgentPage() {
@@ -21,9 +22,13 @@ export function CreateAgentPage() {
     handleSubmit,
     formState: { isDirty },
     reset,
+    watch,
+    setValue,
   } = useForm<AgentCreate>({
     defaultValues: { name: '', purpose: '', provider: 'demo', model: null, toolset: 'none' },
   });
+  const provider = watch('provider');
+  const selectedModel = watch('model');
   const mutation = useMutation({
     mutationFn: createAgent,
     onSuccess: async (result) => {
@@ -54,7 +59,7 @@ export function CreateAgentPage() {
           <h1>Create agent</h1>
           <p>Generate a project-specific agent using the shared initializer.</p>
         </div>
-        <Badge tone="blue">No model requests</Badge>
+        <Badge tone="blue">No inference requests</Badge>
       </div>
       <div className="wizard-steps">
         <span
@@ -124,7 +129,7 @@ export function CreateAgentPage() {
             </Field>
             <Field
               label="Model identifier"
-              help="Optional for drafts. Set credentials through .env, never here."
+              help="Optional for drafts. Enter a model ID manually or choose one from discovery."
             >
               <input
                 {...register('model', {
@@ -135,6 +140,18 @@ export function CreateAgentPage() {
                 autoComplete="off"
               />
             </Field>
+            {provider !== 'demo' && (
+              <div className="form-wide">
+                <ModelCatalogPanel
+                  key={provider}
+                  provider={provider}
+                  selected={selectedModel}
+                  onSelect={(model) =>
+                    setValue('model', model, { shouldDirty: true, shouldValidate: true })
+                  }
+                />
+              </div>
+            )}
           </FormSection>
         ) : (
           <FormSection

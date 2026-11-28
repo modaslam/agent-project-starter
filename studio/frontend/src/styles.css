@@ -1001,6 +1001,34 @@ button.text-link {
   font-size: 13px;
   overflow-wrap: anywhere;
 }
+.model-catalog {
+  display: grid;
+  gap: 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 14px;
+  min-width: 0;
+}
+.provider-card .model-catalog {
+  margin-top: 16px;
+}
+.model-catalog p {
+  margin: 0;
+}
+.model-catalog-list {
+  min-width: 0;
+  font-size: 13px;
+}
+.model-catalog-list summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.model-catalog-list ul {
+  max-height: 220px;
+  overflow: auto;
+  padding-left: 18px;
+  overflow-wrap: anywhere;
+}
 .button.danger {
   background: #b42318;
   border-color: #b42318;

@@ -168,6 +168,7 @@ class StudioApiTests(unittest.IsolatedAsyncioTestCase):
                 "/api/v1/evaluations/reviews/{review_id}",
                 "/api/v1/providers",
                 "/api/v1/providers/{provider}",
+                "/api/v1/providers/{provider}/models",
                 "/api/v1/agents/{name}/playground",
                 "/api/v1/agents/{name}/knowledge",
                 "/api/v1/agents/{name}/knowledge/remove",
@@ -200,6 +201,7 @@ class StudioApiTests(unittest.IsolatedAsyncioTestCase):
                 ("/api/v1/agents", "post"),
                 ("/api/v1/evaluations/reviews", "post"),
                 ("/api/v1/providers/{provider}", "put"),
+                ("/api/v1/providers/{provider}/models", "post"),
                 ("/api/v1/playground/run", "post"),
                 ("/api/v1/playground/cancel", "post"),
                 ("/api/v1/playground/history/delete", "post"),
@@ -914,6 +916,47 @@ class StudioApiTests(unittest.IsolatedAsyncioTestCase):
             result = await self.wait_playground(headers)
             self.assertEqual(result["status"], "CANCELLED")
             self.assertIsNone(result["response"])
+
+    async def test_model_discovery_requires_explicit_authenticated_request(self):
+        headers = await self.headers()
+        endpoint = "/api/v1/providers/openai/models"
+        with patch(
+            "studio.backend.discovery.get", return_value={"data": [{"id": "fixture-model"}]}
+        ) as transport:
+            self.assertEqual((await self.client.get(endpoint)).status_code, 403)
+            self.assertEqual(
+                (await self.client.get(endpoint, headers=headers)).json()["status"], "missing_key"
+            )
+            (self.root / ".env").write_text("OPENAI_API_KEY=fictional-discovery-key\n")
+            self.assertEqual(
+                (await self.client.get(endpoint, headers=headers)).json()["status"], "not_loaded"
+            )
+            self.assertEqual(
+                (await self.client.post(endpoint, json={"discover": True})).status_code, 403
+            )
+            self.assertEqual(
+                (
+                    await self.client.post(endpoint, headers=headers, json={"discover": False})
+                ).status_code,
+                422,
+            )
+            transport.assert_not_called()
+            loaded = await self.client.post(endpoint, headers=headers, json={"discover": True})
+            self.assertEqual(loaded.status_code, 200)
+            self.assertEqual(loaded.json()["models"], ["fixture-model"])
+            self.assertNotIn("fictional-discovery-key", loaded.text)
+            self.assertEqual(
+                (await self.client.get(endpoint, headers=headers)).json(), loaded.json()
+            )
+            self.assertEqual(
+                (
+                    await self.client.post(
+                        "/api/v1/providers/demo/models", headers=headers, json={"discover": True}
+                    )
+                ).status_code,
+                422,
+            )
+            transport.assert_called_once()
 
     async def test_provider_credentials_write_only_and_revision_checked(self):
         path = self.root / ".env"

@@ -16,6 +16,7 @@ from runtime.definitions import ROOT, toolset_names
 
 from . import evaluation, knowledge, lifecycle
 from .credentials import Provider, inventory, update
+from .discovery import Catalog
 from .management import ManagementError, create_agent, save_config, save_instructions, snapshot
 from .models import (
     AgentCreate,
@@ -40,6 +41,8 @@ from .models import (
     KnowledgeSearch,
     LifecycleChange,
     LifecyclePreview,
+    ModelCatalog,
+    ModelDiscovery,
     PlaygroundCancel,
     PlaygroundPlan,
     PlaygroundRun,
@@ -66,6 +69,7 @@ def create_app(root: Path = ROOT, *, serve_frontend: bool = True) -> FastAPI:
     credential_revision_key = secrets.token_urlsafe(32)
     edits = threading.RLock()
     playground = Playground(root)
+    catalog = Catalog(root)
 
     @app.exception_handler(RequestValidationError)
     async def invalid_input(request: Request, exc: RequestValidationError):
@@ -491,14 +495,49 @@ def create_app(root: Path = ROOT, *, serve_frontend: bool = True) -> FastAPI:
         except (OSError, ValueError):
             raise HTTPException(status_code=409, detail="Review the local .env file") from None
 
+    @app.get(
+        "/api/v1/providers/{provider}/models",
+        response_model=ModelCatalog,
+        operation_id="getModelCatalog",
+    )
+    def model_catalog(provider: Provider, request: Request) -> ModelCatalog:
+        require_token(request)
+        try:
+            return catalog.view(provider)
+        except (OSError, ValueError):
+            raise HTTPException(
+                status_code=409, detail="Review the local provider configuration"
+            ) from None
+
+    @app.post(
+        "/api/v1/providers/{provider}/models",
+        response_model=ModelCatalog,
+        operation_id="discoverModels",
+    )
+    def discover_models(
+        provider: Provider, consent: ModelDiscovery, request: Request
+    ) -> ModelCatalog:
+        require_token(request, mutation=True)
+        try:
+            return catalog.refresh(provider)
+        except ManagementError:
+            raise
+        except (OSError, ValueError, RuntimeError):
+            raise HTTPException(
+                status_code=409,
+                detail="Model discovery unavailable; review the local provider configuration",
+            ) from None
+
     @app.put(
         "/api/v1/providers/{provider}", response_model=Providers, operation_id="saveCredential"
     )
     def credential(provider: Provider, request: CredentialEdit, http_request: Request) -> Providers:
         require_token(http_request, mutation=True)
         try:
-            with edits:
-                return update(root, provider, request, credential_revision_key)
+            with edits, catalog.lock:
+                result = update(root, provider, request, credential_revision_key)
+                catalog.invalidate(provider)
+                return result
         except ManagementError:
             raise
         except (OSError, ValueError):

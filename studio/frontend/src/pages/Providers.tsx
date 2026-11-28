@@ -3,6 +3,7 @@ import { KeyRound, RefreshCw } from 'lucide-react';
 import { type FormEvent, useRef, useState } from 'react';
 import { getProviders, type Providers, type ProviderStatus, saveCredential } from '../api/client';
 import { Badge, ErrorPanel, Loading } from '../components/ui';
+import { ModelCatalogPanel } from '../components/ModelCatalog';
 
 const labels = { demo: 'Offline demo', openai: 'OpenAI', claude: 'Anthropic Claude' };
 const variables = {
@@ -121,6 +122,7 @@ function ProviderCard({
           )}
         </form>
       )}
+      {provider !== 'demo' && <ModelCatalogPanel provider={provider} disabled={busy} />}
     </section>
   );
 }
@@ -142,6 +144,7 @@ export function ProvidersPage() {
       await Promise.all([
         client.invalidateQueries({ queryKey: ['workspace'] }),
         client.invalidateQueries({ queryKey: ['readiness'] }),
+        client.resetQueries({ queryKey: ['model-catalog', provider] }),
       ]);
       setMessage({
         text: credential === null ? 'Local key removed.' : 'Local key saved.',
@@ -168,14 +171,18 @@ export function ProvidersPage() {
           type="button"
           className="button secondary"
           disabled={busy || query.isFetching}
-          onClick={() => void query.refetch()}
+          onClick={() => {
+            void query.refetch();
+            void client.invalidateQueries({ queryKey: ['model-catalog'] });
+          }}
         >
           <RefreshCw size={16} /> Refresh
         </button>
       </div>
       <div className="form-message form-warning">
         Credentials are stored in plaintext in your gitignored project-root .env file. Presence is
-        checked locally; no authentication or paid model requests are made.
+        checked locally. Model discovery makes an explicit authenticated metadata request only; it
+        does not run an inference or submit a prompt.
       </div>
       {message && (
         <div

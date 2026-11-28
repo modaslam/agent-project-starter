@@ -15,6 +15,8 @@ import {
   getEvaluationReviews,
   getReadiness,
   getProviders,
+  getModelCatalog,
+  discoverModels,
   getPlaygroundPlan,
   getPlaygroundRun,
   getRunHistory,
@@ -48,6 +50,8 @@ vi.mock('./api/client', () => ({
   searchKnowledge: vi.fn(),
   getReadiness: vi.fn(),
   getProviders: vi.fn(),
+  getModelCatalog: vi.fn(),
+  discoverModels: vi.fn(),
   getPlaygroundPlan: vi.fn(),
   getPlaygroundRun: vi.fn(),
   getRunHistory: vi.fn(),
@@ -138,6 +142,14 @@ function show(path = '/') {
 
 beforeEach(() => {
   vi.mocked(getWorkspace).mockResolvedValue(workspace);
+  vi.mocked(getModelCatalog).mockImplementation(async (provider) => ({
+    provider,
+    status: 'not_loaded',
+    models: [],
+    fetched_at: null,
+    truncated: false,
+    error_code: null,
+  }));
   vi.mocked(getCreationOptions).mockResolvedValue({ toolsets: ['none', 'diagnostics'] });
   vi.mocked(createAgent).mockImplementation(async (data) => ({ name: data.name }));
   vi.mocked(getAgentEditor).mockImplementation(async (name) => ({ ...editor, name }));
@@ -177,6 +189,98 @@ afterEach(() => {
 });
 
 describe('Studio workspace', () => {
+  it('discovers models only on explicit request and saves a selected model in the editor', async () => {
+    vi.mocked(discoverModels).mockResolvedValue({
+      provider: 'openai',
+      status: 'ready',
+      models: ['fixture-model', 'other-model'],
+      fetched_at: '2026-11-28T12:00:00Z',
+      truncated: false,
+      error_code: null,
+    });
+    show('/agents/test-agent/edit');
+    await screen.findByText('No models discovered yet.');
+    expect(discoverModels).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Discover models' }));
+    const select = await screen.findByLabelText('Discovered models');
+    fireEvent.change(select, { target: { value: 'fixture-model' } });
+    expect((screen.getByLabelText('Model identifier') as HTMLInputElement).value).toBe(
+      'fixture-model',
+    );
+    expect(discoverModels).toHaveBeenCalledWith('openai');
+    fireEvent.click(screen.getByRole('button', { name: 'Save configuration' }));
+    await waitFor(() =>
+      expect(saveAgentConfig).toHaveBeenCalledWith(
+        'test-agent',
+        'a'.repeat(64),
+        expect.objectContaining({ model: 'fixture-model' }),
+      ),
+    );
+    expect(startPlaygroundRun).not.toHaveBeenCalled();
+  });
+
+  it('keeps manual model entry available when the selected provider lacks a key', async () => {
+    vi.mocked(getModelCatalog).mockImplementation(async (provider) => ({
+      provider,
+      status: 'missing_key',
+      models: [],
+      fetched_at: null,
+      truncated: false,
+      error_code: null,
+    }));
+    show('/agents/new');
+    fireEvent.change(await screen.findByLabelText('Agent name'), {
+      target: { value: 'manual-agent' },
+    });
+    fireEvent.change(screen.getByLabelText('Purpose'), { target: { value: 'Synthetic task' } });
+    fireEvent.change(screen.getByLabelText('Provider'), { target: { value: 'claude' } });
+    await screen.findByText('Configure the provider key first, or enter the model ID manually.');
+    expect(
+      (screen.getByRole('button', { name: 'Discover models' }) as HTMLButtonElement).disabled,
+    ).toBe(true);
+    fireEvent.change(screen.getByLabelText('Model identifier'), {
+      target: { value: 'manual-model' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Review agent/ }));
+    expect(await screen.findByText('manual-model')).toBeTruthy();
+    expect(discoverModels).not.toHaveBeenCalled();
+  });
+
+  it('browses model IDs in Providers and reports stale catalog refresh failures', async () => {
+    vi.mocked(getProviders).mockResolvedValue({
+      revision: 'a'.repeat(64),
+      providers: [
+        { provider: 'claude', source: 'exported', configured: true, saved_locally: false },
+      ],
+    });
+    const catalog = {
+      provider: 'claude' as const,
+      status: 'ready' as const,
+      models: ['claude-fixture'],
+      fetched_at: '2026-11-28T12:00:00Z',
+      truncated: false,
+      error_code: null,
+    };
+    vi.mocked(discoverModels)
+      .mockResolvedValueOnce(catalog)
+      .mockResolvedValueOnce({
+        ...catalog,
+        status: 'stale',
+        error_code: 'RATE_LIMITED',
+      });
+    show('/providers');
+    await screen.findByText('No models discovered yet.');
+    expect(discoverModels).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Discover models' }));
+    expect(await screen.findByText('Browse 1 model ID')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Refresh models' }));
+    expect(await screen.findByText('Stale cache')).toBeTruthy();
+    expect(
+      screen.getByText('The provider is rate limiting requests. Try again later.'),
+    ).toBeTruthy();
+    expect(discoverModels).toHaveBeenCalledWith('claude');
+  });
+
   it('requires the exact agent name before submitting lifecycle deletion', async () => {
     const preview = {
       name: example.name,

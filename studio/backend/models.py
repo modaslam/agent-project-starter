@@ -65,6 +65,21 @@ class Providers(BaseModel):
     providers: list[ProviderStatus]
 
 
+class ModelCatalog(BaseModel):
+    provider: Literal["openai", "claude"]
+    status: Literal["missing_key", "not_loaded", "ready", "stale", "error"]
+    models: list[str]
+    fetched_at: str | None
+    truncated: bool
+    error_code: str | None
+
+
+class ModelDiscovery(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    # Explicit consent to a metadata-only request to the selected provider.
+    discover: Literal[True]
+
+
 class CredentialEdit(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
     revision: str = Field(pattern=r"^[a-f0-9]{64}$")

@@ -11,6 +11,8 @@ export type LifecycleChange = components['schemas']['LifecycleChange'];
 export type EditableSettings = components['schemas']['EditableSettings'];
 export type ProviderStatus = components['schemas']['ProviderStatus'];
 export type Providers = components['schemas']['Providers'];
+export type ModelCatalog = components['schemas']['ModelCatalog'];
+export type ModelProvider = ModelCatalog['provider'];
 export type PlaygroundPlan = components['schemas']['PlaygroundPlan'];
 export type PlaygroundRun = components['schemas']['PlaygroundRun'];
 export type PlaygroundState = components['schemas']['PlaygroundState'];
@@ -251,6 +253,29 @@ export async function getProviders(signal?: AbortSignal): Promise<Providers> {
     signal,
   });
   if (!result.data) throw apiError(result.error, 'Could not load providers.');
+  return result.data;
+}
+
+export async function getModelCatalog(
+  provider: ModelProvider,
+  signal?: AbortSignal,
+): Promise<ModelCatalog> {
+  const result = await api.GET('/api/v1/providers/{provider}/models', {
+    params: { path: { provider } },
+    headers: await sessionHeaders(signal),
+    signal,
+  });
+  if (!result.data) throw apiError(result.error, 'Could not load model catalog.');
+  return result.data;
+}
+
+export async function discoverModels(provider: ModelProvider): Promise<ModelCatalog> {
+  const result = await api.POST('/api/v1/providers/{provider}/models', {
+    params: { path: { provider } },
+    body: { discover: true },
+    headers: await sessionHeaders(),
+  });
+  if (!result.data) throw apiError(result.error, 'Could not discover models.');
   return result.data;
 }
 

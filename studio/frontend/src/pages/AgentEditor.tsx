@@ -6,6 +6,7 @@ import { Link, useLocation, useParams } from 'react-router';
 import type { AgentEditor, EditableSettings } from '../api/client';
 import { getAgentEditor, saveAgentConfig, saveAgentInstructions } from '../api/client';
 import { Field, FormMessage, FormSection, useUnsavedWarning } from '../components/forms';
+import { ModelCatalogPanel } from '../components/ModelCatalog';
 import { Badge, ErrorPanel, Loading } from '../components/ui';
 
 type NumericKey = {
@@ -37,8 +38,12 @@ function ConfigForm({
     register,
     handleSubmit,
     reset,
+    watch,
+    setValue,
     formState: { isDirty },
   } = useForm<EditableSettings>({ defaultValues: editor.settings });
+  const provider = watch('provider');
+  const selectedModel = watch('model');
   const mutation = useMutation({
     mutationKey: ['agent-save', editor.name],
     mutationFn: (settings: EditableSettings) =>
@@ -64,7 +69,7 @@ function ConfigForm({
       <fieldset className="editor-body" disabled={busy}>
         <FormSection
           title="Model"
-          description="Provider credentials are always configured outside Studio."
+          description="Use the configured provider key for optional discovery, or enter the model identifier manually."
         >
           <Field label="Provider">
             <select {...register('provider')}>
@@ -83,6 +88,19 @@ function ConfigForm({
               placeholder="Model ID"
             />
           </Field>
+          {provider !== 'demo' && (
+            <div className="form-wide">
+              <ModelCatalogPanel
+                key={provider}
+                provider={provider}
+                selected={selectedModel}
+                disabled={busy}
+                onSelect={(model) =>
+                  setValue('model', model, { shouldDirty: true, shouldValidate: true })
+                }
+              />
+            </div>
+          )}
         </FormSection>
         <FormSection
           title="Execution limits"

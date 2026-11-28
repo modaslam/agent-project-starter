@@ -42,6 +42,15 @@ def post(url, headers, body, timeout):
         headers={"Content-Type": "application/json", **headers},
         method="POST",
     )
+    return request_json(request, timeout)
+
+
+def get(url: str, headers: dict[str, str], timeout: float) -> dict:
+    request = urllib.request.Request(url, headers=headers, method="GET")
+    return request_json(request, timeout)
+
+
+def request_json(request: urllib.request.Request, timeout: float) -> dict:
     try:
         with urllib.request.build_opener(NoRedirect()).open(request, timeout=timeout) as response:
             data = response.read(2_000_001)
