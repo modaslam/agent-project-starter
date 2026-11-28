@@ -13,7 +13,7 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from runtime.definitions import ROOT, toolset_names
 
-from . import knowledge
+from . import evaluation, knowledge
 from .credentials import Provider, inventory, update
 from .management import ManagementError, create_agent, save_config, save_instructions, snapshot
 from .models import (
@@ -23,6 +23,10 @@ from .models import (
     ConfigEdit,
     CreationOptions,
     CredentialEdit,
+    EvaluationCreate,
+    EvaluationHistory,
+    EvaluationReview,
+    EvaluationSuite,
     Health,
     InstructionsEdit,
     KnowledgeCollection,
@@ -153,6 +157,73 @@ def create_app(root: Path = ROOT, *, serve_frontend: bool = True) -> FastAPI:
     def session(request: Request) -> Session:
         require_scope(request)
         return Session(token=token)
+
+    @app.get(
+        "/api/v1/evaluations/cases",
+        response_model=EvaluationSuite,
+        operation_id="getEvaluationCases",
+    )
+    def evaluation_cases(request: Request) -> EvaluationSuite:
+        require_token(request)
+        try:
+            return evaluation.suite(root)
+        except ManagementError:
+            raise
+        except (OSError, ValueError, RuntimeError):
+            raise HTTPException(
+                status_code=409, detail="Review the local evaluation case suite"
+            ) from None
+
+    @app.get(
+        "/api/v1/evaluations/reviews",
+        response_model=EvaluationHistory,
+        operation_id="getEvaluationReviews",
+    )
+    def evaluation_reviews(request: Request) -> EvaluationHistory:
+        require_token(request)
+        try:
+            with edits:
+                return evaluation.history(root)
+        except ManagementError:
+            raise
+        except (OSError, ValueError, RuntimeError):
+            raise HTTPException(status_code=409, detail="Review local evaluation storage") from None
+
+    @app.post(
+        "/api/v1/evaluations/reviews",
+        response_model=EvaluationReview,
+        status_code=201,
+        operation_id="createEvaluationReview",
+    )
+    def create_evaluation_review(
+        request: EvaluationCreate, http_request: Request
+    ) -> EvaluationReview:
+        require_token(http_request, mutation=True)
+        try:
+            with edits:
+                return evaluation.create(root, request)
+        except ManagementError:
+            raise
+        except (OSError, ValueError, RuntimeError):
+            raise HTTPException(
+                status_code=409, detail="Unable to save local evaluation review"
+            ) from None
+
+    @app.get(
+        "/api/v1/evaluations/reviews/{review_id}",
+        response_model=EvaluationReview,
+        operation_id="getEvaluationReview",
+    )
+    def evaluation_review(review_id: str, request: Request) -> EvaluationReview:
+        require_token(request)
+        try:
+            return evaluation.read(root, review_id)
+        except ManagementError:
+            raise
+        except (OSError, ValueError, RuntimeError):
+            raise HTTPException(
+                status_code=409, detail="Unable to read local evaluation review"
+            ) from None
 
     @app.get(
         "/api/v1/agents/{name}/knowledge",

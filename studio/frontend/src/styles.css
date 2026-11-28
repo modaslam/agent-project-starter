@@ -955,6 +955,41 @@ svg {
   margin-top: 20px;
   align-items: start;
 }
+.evaluation-criterion {
+  display: grid;
+  gap: 10px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  padding: 12px;
+  min-width: 0;
+}
+.evaluation-criterion p {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.evaluation-criterion strong {
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.evaluation-review-row {
+  justify-content: space-between;
+}
+.evaluation-review-row[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: #eff4ff;
+}
+.evaluation-details {
+  display: grid;
+  gap: 12px;
+  border-top: 1px solid var(--line);
+  padding-top: 16px;
+  min-width: 0;
+}
+.evaluation-evidence {
+  white-space: pre-wrap;
+}
 .workflow-switch {
   display: flex;
   flex-wrap: wrap;

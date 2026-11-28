@@ -115,6 +115,65 @@ class KnowledgeResults(BaseModel):
     hits: list[KnowledgeHit]
 
 
+class EvaluationCase(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    id: str = Field(pattern=r"^[a-z0-9]+(?:-[a-z0-9]+)*$", max_length=128)
+    prompt: str = Field(min_length=1, max_length=12000)
+    criteria: list[str] = Field(min_length=1, max_length=32)
+    critical: bool
+
+
+class EvaluationSuite(BaseModel):
+    revision: str
+    cases: list[EvaluationCase]
+
+
+class EvaluationScore(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    criterion_index: int = Field(ge=0, le=31)
+    status: Literal["pass", "fail", "not-run"]
+    evidence: str | None = Field(max_length=4000)
+
+
+class EvaluationCreate(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    suite_revision: str = Field(pattern=r"^[a-f0-9]{64}$")
+    case_id: str = Field(min_length=1, max_length=128)
+    subject: str = Field(min_length=1, max_length=200)
+    reviewer: str = Field(min_length=1, max_length=120)
+    answer: str = Field(min_length=1, max_length=12000)
+    scores: list[EvaluationScore] = Field(min_length=1, max_length=32)
+
+
+class EvaluationReview(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    id: str = Field(pattern=r"^[a-f0-9]{32}$")
+    created_at: str
+    case: EvaluationCase
+    suite_revision: str
+    subject: str
+    reviewer: str
+    answer: str
+    scores: list[EvaluationScore]
+    status: Literal["pass", "fail", "not-run", "incomplete"]
+
+
+class EvaluationSummary(BaseModel):
+    id: str
+    created_at: str
+    case_id: str
+    subject: str
+    reviewer: str
+    status: Literal["pass", "fail", "not-run", "incomplete"]
+    passed: int
+    failed: int
+    not_run: int
+
+
+class EvaluationHistory(BaseModel):
+    reviews: list[EvaluationSummary]
+
+
 class PlaygroundPlan(BaseModel):
     agent: str
     provider: Literal["demo", "openai", "claude"]

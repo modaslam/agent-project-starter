@@ -72,3 +72,7 @@ Local Linux Python 3.12 / Node 24 verification: 182 core regression tests, 25 St
 ## Studio Phase 6 update
 
 Local Linux Python 3.12 / Node 24 verification: 182 core regression tests, 25 Studio HTTP/API tests and 17 UI tests passed. Quality checks, schema/client drift, type checks, lint, formatting and production build passed. New UI tests verify agent configuration and node selection, actual recorded failure outcomes, empty runs, and active-only polling with a terminal stop. No provider calls were made. Manual desktop/mobile browser verification could not run because the local Chromium executable was missing; remote matrix verification remains pending.
+
+## Studio Phase 7 update
+
+Local Linux Python 3.12 / Node 24 verification: 182 core regression tests, 27 Studio HTTP/API tests and 19 UI tests passed. Quality checks, schema/client drift, type checks, lint, formatting and production build passed. New tests exercise evidence requirements, score consistency, stale suite revision rejection, immutable review snapshots, local history filtering and credential rejection. No agent or provider calls were made. Manual browser and remote matrix verification remain pending.

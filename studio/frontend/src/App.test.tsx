@@ -6,9 +6,13 @@ import { App } from './App';
 import type { Agent, AgentEditor, Workspace } from './api/client';
 import {
   cancelPlaygroundRun,
+  createEvaluationReview,
   createAgent,
   getAgentEditor,
   getCreationOptions,
+  getEvaluationCases,
+  getEvaluationReview,
+  getEvaluationReviews,
   getReadiness,
   getProviders,
   getPlaygroundPlan,
@@ -26,6 +30,10 @@ import {
 
 vi.mock('./api/client', () => ({
   getWorkspace: vi.fn(),
+  getEvaluationCases: vi.fn(),
+  getEvaluationReview: vi.fn(),
+  getEvaluationReviews: vi.fn(),
+  createEvaluationReview: vi.fn(),
   getKnowledge: vi.fn(),
   saveKnowledge: vi.fn(),
   removeKnowledge: vi.fn(),
@@ -151,6 +159,109 @@ afterEach(() => {
 });
 
 describe('Studio workspace', () => {
+  it('reviews a supplied answer manually, records evidence and shows the saved result', async () => {
+    const evalCase = {
+      id: 'math',
+      prompt: 'What is 2 + 2?',
+      criteria: ['Answer 4', 'No tools'],
+      critical: true,
+    };
+    vi.mocked(getEvaluationCases).mockResolvedValue({
+      revision: 'a'.repeat(64),
+      cases: [evalCase],
+    });
+    vi.mocked(getEvaluationReviews).mockResolvedValue({ reviews: [] });
+    const record = {
+      id: 'b'.repeat(32),
+      created_at: '2026-11-28T12:00:00Z',
+      case: evalCase,
+      suite_revision: 'a'.repeat(64),
+      subject: 'Example model',
+      reviewer: 'Tester',
+      answer: '4',
+      scores: [
+        { criterion_index: 0, status: 'pass' as const, evidence: 'Answer contains 4' },
+        { criterion_index: 1, status: 'not-run' as const, evidence: null },
+      ],
+      status: 'incomplete' as const,
+    };
+    vi.mocked(createEvaluationReview).mockResolvedValue(record);
+    vi.mocked(getEvaluationReview).mockResolvedValue(record);
+    show('/evaluations');
+    fireEvent.change(await screen.findByLabelText('Subject'), {
+      target: { value: record.subject },
+    });
+    fireEvent.change(screen.getByLabelText('Reviewer'), { target: { value: record.reviewer } });
+    fireEvent.change(screen.getByLabelText('Response under review'), {
+      target: { value: record.answer },
+    });
+    fireEvent.change(screen.getByLabelText('Criterion 1 result'), { target: { value: 'pass' } });
+    const evidence = screen.getByLabelText('Criterion 1 evidence') as HTMLTextAreaElement;
+    expect(evidence.required).toBe(true);
+    fireEvent.change(evidence, { target: { value: 'Answer contains 4' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save review' }));
+    expect(await screen.findByText('Evaluation review saved locally.')).toBeTruthy();
+    expect(await screen.findByText('Answer contains 4')).toBeTruthy();
+    expect(createEvaluationReview).toHaveBeenCalledWith(
+      expect.objectContaining({ case_id: 'math', answer: '4', scores: record.scores }),
+    );
+    expect(startPlaygroundRun).not.toHaveBeenCalled();
+  });
+
+  it('filters saved evaluation reviews and opens their immutable snapshot', async () => {
+    const evalCase = {
+      id: 'math',
+      prompt: 'What is 2 + 2?',
+      criteria: ['Answer 4'],
+      critical: true,
+    };
+    vi.mocked(getEvaluationCases).mockResolvedValue({
+      revision: 'a'.repeat(64),
+      cases: [evalCase],
+    });
+    vi.mocked(getEvaluationReviews).mockResolvedValue({
+      reviews: [
+        {
+          id: 'a'.repeat(32),
+          created_at: '2026-11-28T12:00:00Z',
+          case_id: 'math',
+          subject: 'Passing model',
+          reviewer: 'Tester',
+          status: 'pass',
+          passed: 1,
+          failed: 0,
+          not_run: 0,
+        },
+        {
+          id: 'b'.repeat(32),
+          created_at: '2026-11-28T12:00:00Z',
+          case_id: 'math',
+          subject: 'Failing model',
+          reviewer: 'Tester',
+          status: 'fail',
+          passed: 0,
+          failed: 1,
+          not_run: 0,
+        },
+      ],
+    });
+    vi.mocked(getEvaluationReview).mockResolvedValue({
+      id: 'b'.repeat(32),
+      created_at: '2026-11-28T12:00:00Z',
+      case: evalCase,
+      suite_revision: 'a'.repeat(64),
+      subject: 'Failing model',
+      reviewer: 'Tester',
+      answer: '5',
+      scores: [{ criterion_index: 0, status: 'fail', evidence: 'Wrong answer' }],
+      status: 'fail',
+    });
+    show('/evaluations');
+    fireEvent.change(await screen.findByLabelText('Review status'), { target: { value: 'fail' } });
+    expect(screen.queryByText('Passing model')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: /Failing model/ }));
+    expect(await screen.findByText('Wrong answer')).toBeTruthy();
+  });
   it('shows agent configuration relationships and switches the selected node', async () => {
     show('/workflows');
     const selector = await screen.findByLabelText('Agent');

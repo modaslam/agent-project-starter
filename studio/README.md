@@ -2,7 +2,9 @@
 
 Studio is a local developer UI for the repository's existing Python agent runtime. It is intentionally part of this template so it can evolve alongside the CLI without duplicating configuration and orchestration logic. The core repository has no Studio dependency and works without Node or FastAPI at runtime.
 
-## Phase 6 capabilities
+## Phase 7 capabilities
+
+- Evaluations page: browse the repository case suite, paste a redacted response, manually record criterion-level pass/fail/unverified decisions with evidence, and inspect immutable local review snapshots and status counts. No model or harness is executed.
 
 - Workflows page: inspect a read-only agent configuration map or the latest Playground execution diagram. Select nodes to inspect metadata, event timing and outcomes; navigate to existing configuration pages from the inspector. The execution diagram shows recorded events only and polls only while a run is active.
 
@@ -72,7 +74,15 @@ Open Workflows and choose **Agent configuration** or **Latest execution**. The f
 
 Latest execution displays the actual most recent Playground event sequence, elapsed time, reported usage and outcome. It uses the same run query and polling rule as Playground: poll while RUNNING or CANCELLING, stop at terminal status, and use Refresh run to retrieve changes. Missing events are not fabricated. The diagram reflects the existing in-memory retention window, not durable history. It is read-only; clicking nodes never runs a model, invokes tools or edits a configuration. No graph editor, autonomous execution or new dependencies are introduced.
 
-Planned follow-ups: optional local semantic retrieval, evaluation review (Phase 7), and session/memory/monitoring views (Phase 8).
+## Review evaluations
+
+Open Evaluations and choose a case from `evals/cases.json`. The catalog is read-only in Studio; edit the tracked suite through your repository workflow. Enter the subject (agent/model/run reference), reviewer and redacted answer. Mark each criterion pass, fail or not run/unverified. Every pass or fail needs an inline evidence observation; unverified criteria have no evidence. The backend derives the overall status using the same outcome rule as the existing human report validator: any failure is fail, all pass is pass, all unrun is not-run, and mixed pass/unrun is incomplete. No automatic score or release approval is produced.
+
+Save review creates a new local snapshot of the case, rubric, answer and decisions under `.agent-state/studio-evaluations/ID.json`. The directory is gitignored, and stored data is plaintext; redact before submitting and protect backups. The suite revision is checked before saving. Up to 64 reviews are available; each is bounded to 128 KiB. Saved records are read-only in Studio; archive/remove old records locally if needed. Select a saved review to inspect its original prompt, response and evidence, or filter by outcome. Subsequent suite edits do not alter existing review snapshots.
+
+These are Studio review notes, separate from canonical `evals/reports/` acceptance reports (which require tested Git revision, exact harness metadata and evidence file paths). The existing separate judge CLI remains available; Studio does not launch automated judge calls or import arbitrary evidence paths. No provider calls are made by evaluation browsing or scoring.
+
+Planned follow-ups: optional local semantic retrieval, session/memory/monitoring views (Phase 8), and separate judge report review.
 
 ## Stack and boundaries
 

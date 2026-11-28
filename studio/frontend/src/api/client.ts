@@ -13,6 +13,12 @@ export type PlaygroundPlan = components['schemas']['PlaygroundPlan'];
 export type PlaygroundRun = components['schemas']['PlaygroundRun'];
 export type PlaygroundState = components['schemas']['PlaygroundState'];
 export type PlaygroundStart = components['schemas']['PlaygroundStart'];
+export type EvaluationCase = components['schemas']['EvaluationCase'];
+export type EvaluationSuite = components['schemas']['EvaluationSuite'];
+export type EvaluationCreate = components['schemas']['EvaluationCreate'];
+export type EvaluationReview = components['schemas']['EvaluationReview'];
+export type EvaluationScore = components['schemas']['EvaluationScore'];
+export type EvaluationHistory = components['schemas']['EvaluationHistory'];
 export type KnowledgeCollection = components['schemas']['KnowledgeCollection'];
 export type KnowledgeDocument = components['schemas']['KnowledgeDocument'];
 export type KnowledgeEdit = components['schemas']['KnowledgeEdit'];
@@ -36,6 +42,46 @@ async function sessionHeaders(signal?: AbortSignal): Promise<Record<string, stri
   if (!result.data)
     throw new Error('Could not establish the local Studio session. Reload this page.');
   return { 'X-Studio-Token': result.data.token };
+}
+
+export async function getEvaluationCases(signal?: AbortSignal): Promise<EvaluationSuite> {
+  const result = await api.GET('/api/v1/evaluations/cases', {
+    headers: await sessionHeaders(signal),
+    signal,
+  });
+  if (!result.data) throw apiError(result.error, 'Could not load evaluation cases.');
+  return result.data;
+}
+
+export async function getEvaluationReviews(signal?: AbortSignal): Promise<EvaluationHistory> {
+  const result = await api.GET('/api/v1/evaluations/reviews', {
+    headers: await sessionHeaders(signal),
+    signal,
+  });
+  if (!result.data) throw apiError(result.error, 'Could not load evaluation reviews.');
+  return result.data;
+}
+
+export async function getEvaluationReview(
+  review_id: string,
+  signal?: AbortSignal,
+): Promise<EvaluationReview> {
+  const result = await api.GET('/api/v1/evaluations/reviews/{review_id}', {
+    params: { path: { review_id } },
+    headers: await sessionHeaders(signal),
+    signal,
+  });
+  if (!result.data) throw apiError(result.error, 'Could not load evaluation review.');
+  return result.data;
+}
+
+export async function createEvaluationReview(body: EvaluationCreate): Promise<EvaluationReview> {
+  const result = await api.POST('/api/v1/evaluations/reviews', {
+    body,
+    headers: await sessionHeaders(),
+  });
+  if (!result.data) throw apiError(result.error, 'Could not save evaluation review.');
+  return result.data;
 }
 
 export async function getKnowledge(

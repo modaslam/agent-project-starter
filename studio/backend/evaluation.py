@@ -1,0 +1,166 @@
+"""Offline human review of supplied responses against a versioned case suite."""
+
+import json
+import os
+import re
+import secrets
+import tempfile
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Literal, cast
+
+from runtime.definitions import project_file
+from runtime.environment import environment
+from scripts.validation import outcome
+
+from .management import ManagementError, bounded, reject_credentials, revision
+from .models import (
+    EvaluationCase,
+    EvaluationCreate,
+    EvaluationHistory,
+    EvaluationReview,
+    EvaluationScore,
+    EvaluationSuite,
+    EvaluationSummary,
+)
+
+DIRECTORY = ".agent-state/studio-evaluations"
+MAX_REVIEWS = 64
+MAX_BYTES = 131072
+
+
+def validate_case(case: EvaluationCase) -> None:
+    if (
+        not case.prompt.strip()
+        or any(not item.strip() or len(item) > 2000 for item in case.criteria)
+        or len(set(case.criteria)) != len(case.criteria)
+    ):
+        raise ManagementError("Invalid evaluation case criteria", 409)
+
+
+def suite(root: Path) -> EvaluationSuite:
+    raw = bounded(project_file(root, "evals/cases.json"), MAX_BYTES)
+    data = json.loads(raw)
+    if not isinstance(data, list) or not 1 <= len(data) <= 64:
+        raise ManagementError("Invalid evaluation suite", 409)
+    cases = [EvaluationCase.model_validate(item) for item in data]
+    if len({case.id for case in cases}) != len(cases):
+        raise ManagementError("Duplicate evaluation case IDs", 409)
+    for case in cases:
+        validate_case(case)
+    reject_credentials(raw.decode("utf-8"), environment(root))
+    return EvaluationSuite(revision=revision(raw), cases=cases)
+
+
+def validate_scores(
+    case: EvaluationCase, scores: list[EvaluationScore]
+) -> Literal["pass", "fail", "not-run", "incomplete"]:
+    if [score.criterion_index for score in scores] != list(range(len(case.criteria))):
+        raise ManagementError("Review every criterion exactly once in case order")
+    for score in scores:
+        if score.status == "not-run":
+            if score.evidence is not None:
+                raise ManagementError("Unrun criteria must have no evidence")
+        elif not score.evidence or not score.evidence.strip():
+            raise ManagementError("Each scored criterion requires evidence")
+    return cast(
+        Literal["pass", "fail", "not-run", "incomplete"],
+        outcome([score.status for score in scores]),
+    )
+
+
+def location(root: Path, ident: str) -> Path:
+    if not re.fullmatch(r"[a-f0-9]{32}", ident):
+        raise ManagementError("Evaluation review not found", 404)
+    return project_file(root, f"{DIRECTORY}/{ident}.json")
+
+
+def read(root: Path, ident: str) -> EvaluationReview:
+    path = location(root, ident)
+    if not path.exists():
+        raise ManagementError("Evaluation review not found", 404)
+    record = EvaluationReview.model_validate_json(bounded(path, MAX_BYTES))
+    validate_case(record.case)
+    if record.id != ident or record.status != validate_scores(record.case, record.scores):
+        raise ManagementError("Invalid saved evaluation review", 409)
+    reject_credentials(record.model_dump_json(), environment(root))
+    return record
+
+
+def ids(root: Path) -> list[str]:
+    folder = project_file(root, DIRECTORY)
+    if not folder.exists():
+        return []
+    if not folder.is_dir():
+        raise ManagementError("Invalid evaluation storage", 409)
+    names = [
+        path.stem for path in folder.iterdir() if re.fullmatch(r"[a-f0-9]{32}\.json", path.name)
+    ]
+    if len(names) > MAX_REVIEWS:
+        raise ManagementError("Evaluation history exceeds local capacity", 409)
+    return names
+
+
+def history(root: Path) -> EvaluationHistory:
+    reviews = []
+    for ident in ids(root):
+        record = read(root, ident)
+        statuses = [score.status for score in record.scores]
+        reviews.append(
+            EvaluationSummary(
+                id=record.id,
+                created_at=record.created_at,
+                case_id=record.case.id,
+                subject=record.subject,
+                reviewer=record.reviewer,
+                status=record.status,
+                passed=statuses.count("pass"),
+                failed=statuses.count("fail"),
+                not_run=statuses.count("not-run"),
+            )
+        )
+    reviews.sort(key=lambda item: (item.created_at, item.id), reverse=True)
+    return EvaluationHistory(reviews=reviews)
+
+
+def create(root: Path, request: EvaluationCreate) -> EvaluationReview:
+    current = suite(root)
+    if request.suite_revision != current.revision:
+        raise ManagementError("Case suite changed; reload before reviewing", 409)
+    case = next((case for case in current.cases if case.id == request.case_id), None)
+    if case is None:
+        raise ManagementError("Evaluation case not found", 404)
+    status = validate_scores(case, request.scores)
+    if not all(value.strip() for value in (request.subject, request.reviewer, request.answer)):
+        raise ManagementError("Provide a subject, reviewer and answer")
+    reject_credentials(request.model_dump_json(), environment(root))
+    if len(ids(root)) >= MAX_REVIEWS:
+        raise ManagementError("Evaluation history is full; archive old reviews locally", 409)
+    record = EvaluationReview(
+        id=secrets.token_hex(16),
+        created_at=datetime.now(timezone.utc).isoformat(),
+        case=case,
+        suite_revision=current.revision,
+        subject=request.subject.strip(),
+        reviewer=request.reviewer.strip(),
+        answer=request.answer.strip(),
+        scores=request.scores,
+        status=status,
+    )
+    content = record.model_dump_json(indent=2).encode("utf-8") + b"\n"
+    if len(content) > MAX_BYTES:
+        raise ManagementError("Evaluation review exceeds local size limit")
+    path = location(root, record.id)
+    path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+    project_file(root, path.relative_to(root).as_posix())
+    fd, temporary_name = tempfile.mkstemp(prefix=".review-", dir=path.parent)
+    temp = Path(temporary_name)
+    try:
+        with os.fdopen(fd, "wb") as file:
+            file.write(content)
+            file.flush()
+            os.fsync(file.fileno())
+        os.link(temp, path)
+    finally:
+        temp.unlink(missing_ok=True)
+    return record

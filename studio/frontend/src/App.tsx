@@ -3,6 +3,7 @@ import {
   BookOpen,
   Box,
   ChevronRight,
+  ClipboardCheck,
   Gauge,
   GitBranch,
   KeyRound,
@@ -17,6 +18,7 @@ import { AgentEditorPage } from './pages/AgentEditor';
 import { CreateAgentPage } from './pages/CreateAgent';
 import { Overview } from './pages/Overview';
 import { KnowledgePage } from './pages/Knowledge';
+import { EvaluationsPage } from './pages/Evaluations';
 import { PlaygroundPage } from './pages/Playground';
 import { ProvidersPage } from './pages/Providers';
 import { ReadinessPage } from './pages/Readiness';
@@ -29,6 +31,7 @@ const links = [
   { to: '/playground', label: 'Playground', icon: Play },
   { to: '/knowledge', label: 'Knowledge', icon: BookOpen },
   { to: '/workflows', label: 'Workflows', icon: GitBranch },
+  { to: '/evaluations', label: 'Evaluations', icon: ClipboardCheck },
   { to: '/readiness', label: 'Readiness', icon: ShieldCheck },
 ];
 
@@ -80,7 +83,7 @@ export function App() {
             <Gauge size={19} />
             <span>
               <strong>Local workspace</strong>
-              <small>Agent management · v0.6</small>
+              <small>Agent management · v0.7</small>
             </span>
           </div>
         </div>
@@ -117,6 +120,7 @@ export function App() {
             <Route path="/playground" element={<PlaygroundPage />} />
             <Route path="/knowledge" element={<KnowledgePage />} />
             <Route path="/workflows" element={<WorkflowsPage />} />
+            <Route path="/evaluations" element={<EvaluationsPage />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
         </main>

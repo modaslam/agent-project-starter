@@ -175,6 +175,58 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/evaluations/cases": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Evaluation Cases */
+        get: operations["getEvaluationCases"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/evaluations/reviews": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Evaluation Reviews */
+        get: operations["getEvaluationReviews"];
+        put?: never;
+        /** Create Evaluation Review */
+        post: operations["createEvaluationReview"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/evaluations/reviews/{review_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Evaluation Review */
+        get: operations["getEvaluationReview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/health": {
         parameters: {
             query?: never;
@@ -435,6 +487,103 @@ export interface components {
             store: "none" | "memory" | "sqlite";
             /** Ttl Seconds */
             ttl_seconds: number;
+        };
+        /** EvaluationCase */
+        EvaluationCase: {
+            /** Criteria */
+            criteria: string[];
+            /** Critical */
+            critical: boolean;
+            /** Id */
+            id: string;
+            /** Prompt */
+            prompt: string;
+        };
+        /** EvaluationCreate */
+        EvaluationCreate: {
+            /** Answer */
+            answer: string;
+            /** Case Id */
+            case_id: string;
+            /** Reviewer */
+            reviewer: string;
+            /** Scores */
+            scores: components["schemas"]["EvaluationScore"][];
+            /** Subject */
+            subject: string;
+            /** Suite Revision */
+            suite_revision: string;
+        };
+        /** EvaluationHistory */
+        EvaluationHistory: {
+            /** Reviews */
+            reviews: components["schemas"]["EvaluationSummary"][];
+        };
+        /** EvaluationReview */
+        EvaluationReview: {
+            /** Answer */
+            answer: string;
+            case: components["schemas"]["EvaluationCase"];
+            /** Created At */
+            created_at: string;
+            /** Id */
+            id: string;
+            /** Reviewer */
+            reviewer: string;
+            /** Scores */
+            scores: components["schemas"]["EvaluationScore"][];
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "pass" | "fail" | "not-run" | "incomplete";
+            /** Subject */
+            subject: string;
+            /** Suite Revision */
+            suite_revision: string;
+        };
+        /** EvaluationScore */
+        EvaluationScore: {
+            /** Criterion Index */
+            criterion_index: number;
+            /** Evidence */
+            evidence: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "pass" | "fail" | "not-run";
+        };
+        /** EvaluationSuite */
+        EvaluationSuite: {
+            /** Cases */
+            cases: components["schemas"]["EvaluationCase"][];
+            /** Revision */
+            revision: string;
+        };
+        /** EvaluationSummary */
+        EvaluationSummary: {
+            /** Case Id */
+            case_id: string;
+            /** Created At */
+            created_at: string;
+            /** Failed */
+            failed: number;
+            /** Id */
+            id: string;
+            /** Not Run */
+            not_run: number;
+            /** Passed */
+            passed: number;
+            /** Reviewer */
+            reviewer: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "pass" | "fail" | "not-run" | "incomplete";
+            /** Subject */
+            subject: string;
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -1073,6 +1222,110 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Readiness"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    getEvaluationCases: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EvaluationSuite"];
+                };
+            };
+        };
+    };
+    getEvaluationReviews: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EvaluationHistory"];
+                };
+            };
+        };
+    };
+    createEvaluationReview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EvaluationCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EvaluationReview"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    getEvaluationReview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                review_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EvaluationReview"];
                 };
             };
             /** @description Validation Error */

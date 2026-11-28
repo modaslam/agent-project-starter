@@ -30,6 +30,7 @@ class StudioApiTests(unittest.IsolatedAsyncioTestCase):
             "runtime/agents/text.md",
             "knowledge/index.md",
             "knowledge/project.md",
+            "evals/cases.json",
         ):
             target = self.root / relative
             target.parent.mkdir(parents=True, exist_ok=True)
@@ -162,6 +163,9 @@ class StudioApiTests(unittest.IsolatedAsyncioTestCase):
                 "/api/v1/workspace",
                 "/api/v1/agents/{name}/readiness",
                 "/api/v1/session",
+                "/api/v1/evaluations/cases",
+                "/api/v1/evaluations/reviews",
+                "/api/v1/evaluations/reviews/{review_id}",
                 "/api/v1/providers",
                 "/api/v1/providers/{provider}",
                 "/api/v1/agents/{name}/playground",
@@ -186,6 +190,7 @@ class StudioApiTests(unittest.IsolatedAsyncioTestCase):
             },
             {
                 ("/api/v1/agents", "post"),
+                ("/api/v1/evaluations/reviews", "post"),
                 ("/api/v1/providers/{provider}", "put"),
                 ("/api/v1/playground/run", "post"),
                 ("/api/v1/playground/cancel", "post"),
@@ -195,6 +200,91 @@ class StudioApiTests(unittest.IsolatedAsyncioTestCase):
                 ("/api/v1/agents/{name}/config", "put"),
                 ("/api/v1/agents/{name}/instructions", "put"),
             },
+        )
+
+    async def test_evaluation_manual_review_and_snapshot(self):
+        headers = await self.headers()
+        endpoint = "/api/v1/evaluations/reviews"
+        self.assertEqual((await self.client.get(endpoint)).status_code, 403)
+        suite = (await self.client.get("/api/v1/evaluations/cases", headers=headers)).json()
+        case = next(case for case in suite["cases"] if case["id"] == "negative-routing")
+        self.assertFalse((self.root / ".agent-state").exists())
+        body = {
+            "suite_revision": suite["revision"],
+            "case_id": case["id"],
+            "subject": "Synthetic answer",
+            "reviewer": "Tester",
+            "answer": "4",
+            "scores": [
+                {"criterion_index": i, "status": "not-run", "evidence": None}
+                for i in range(len(case["criteria"]))
+            ],
+        }
+        self.assertEqual((await self.client.post(endpoint, json=body)).status_code, 403)
+        body["scores"][0] = {"criterion_index": 0, "status": "pass", "evidence": "Answer is 4"}
+        with patch("runtime.providers.post", side_effect=AssertionError("network")):
+            saved = await self.client.post(endpoint, headers=headers, json=body)
+        self.assertEqual(saved.status_code, 201, saved.text)
+        record = saved.json()
+        self.assertEqual(record["status"], "incomplete")
+        self.assertEqual(record["case"], case)
+        self.assertEqual(
+            (await self.client.get(endpoint + "/" + record["id"], headers=headers)).json(), record
+        )
+        summary = (await self.client.get(endpoint, headers=headers)).json()["reviews"][0]
+        self.assertEqual(summary["passed"], 1)
+        self.assertEqual(summary["not_run"], 2)
+        self.assertNotIn("answer", summary)
+        case_file = self.root / "evals/cases.json"
+        changed = json.loads(case_file.read_text())
+        changed[0]["prompt"] += " Updated."
+        case_file.write_text(json.dumps(changed))
+        self.assertEqual(
+            (await self.client.post(endpoint, headers=headers, json=body)).status_code, 409
+        )
+        self.assertEqual(
+            (await self.client.get(endpoint + "/" + record["id"], headers=headers)).json(), record
+        )
+
+    async def test_evaluation_rejects_missing_evidence_duplicate_scores_and_credentials(self):
+        headers = await self.headers()
+        endpoint = "/api/v1/evaluations/reviews"
+        suite = (await self.client.get("/api/v1/evaluations/cases", headers=headers)).json()
+        case = suite["cases"][0]
+        scores = [
+            {"criterion_index": i, "status": "pass", "evidence": "Observed fixture"}
+            for i in range(len(case["criteria"]))
+        ]
+        body = {
+            "suite_revision": suite["revision"],
+            "case_id": case["id"],
+            "subject": "Fixture",
+            "reviewer": "Tester",
+            "answer": "Example",
+            "scores": scores,
+        }
+        scores[0]["evidence"] = None
+        self.assertEqual(
+            (await self.client.post(endpoint, headers=headers, json=body)).status_code, 422
+        )
+        scores[0]["evidence"] = "Observed"
+        scores[0]["criterion_index"] = 1
+        self.assertEqual(
+            (await self.client.post(endpoint, headers=headers, json=body)).status_code, 422
+        )
+        scores[0]["criterion_index"] = 0
+        (self.root / ".env").write_text("OPENAI_API_KEY=synthetic-secret\n")
+        rejected = await self.client.post(
+            endpoint, headers=headers, json={**body, "answer": "synthetic-secret"}
+        )
+        self.assertEqual(rejected.status_code, 409)
+        self.assertNotIn("synthetic-secret", rejected.text)
+        self.assertFalse((self.root / ".agent-state").exists())
+        scores[0]["status"] = "fail"
+        saved = await self.client.post(endpoint, headers=headers, json=body)
+        self.assertEqual(saved.json()["status"], "fail")
+        self.assertEqual(
+            (await self.client.get(endpoint + "/not-a-review", headers=headers)).status_code, 404
         )
 
     async def test_knowledge_crud_search_and_agent_isolation(self):
