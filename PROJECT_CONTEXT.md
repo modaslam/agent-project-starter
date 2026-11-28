@@ -176,7 +176,7 @@ As of this guide's update:
 | Surface | State |
 | --- | --- |
 | Offline tests | 182 core tests passed locally on Linux in Phase 10; automated live acceptance and remote OS jobs pending |
-| Optional Studio | Phase 15 adds visual workflow configuration and dependency validation over the Phase 14 human-directed collaboration model. Playground remains single-turn. Remote Studio matrix and live-provider verification pending. |
+| Optional Studio | Phase 16 adds streaming responses, cooperative cancellation and interrupted-request recovery to Playground, Conversations and Collaboration. Remote Studio matrix and live-provider verification pending. |
 | Extracted archive | Successfully checked after packaging the preceding readiness changes; rechecked when this guide is packaged |
 | Remote CI | 12 jobs configured: Linux/macOS/Windows × Python 3.11/3.12/3.13/3.14; execution pending upload |
 | Codex native test | CLI 0.167.0-alpha.4 available; initialization failed due to read-only harness state location, before discovery |
@@ -268,9 +268,11 @@ Phase 14 adds `studio/backend/collaboration.py` and the Collaboration page with 
 
 Phase 15 adds the visual collaboration workflow editor and inspector (`CollaborationGraph.tsx`, `workflowGraph.ts`) with independent, sequential, fan-in and fan-out presets and editable directed handoffs. The versioned API and existing session record carry optional `handoffs`; null/absent preserves legacy unrestricted handoffs. The server validates the bounded acyclic graph in `studio/backend/workflow.py` and rejects a contribution until its required predecessors have completed. No graph traversal triggers inference or transfers output. The UI shows readiness and restricts the handoff picker to configured completed predecessors; each excerpt and request remains explicitly reviewed. Reuse copies a session configuration into a new editable draft, never its runs. See [visual configuration](studio/README.md#phase-15--visual-workflow-configuration).
 
+Phase 16 adds a bounded text-only SSE adapter (`studio/backend/streaming.py`) for OpenAI/Claude and scripted demo progression, with optional stream fields that default off for existing API clients and on in the three browser interaction surfaces. Playground publishes partial progress through its existing run state; `live.py` exposes transient owner-scoped conversation/collaboration progress through independent read/cancel endpoints. Browser polling renders incremental Markdown and inert structured previews until terminal validation. Cancellation cooperatively stops consumption, discards partial data, records terminal status and does not promise remote termination/refund. New streaming Playground requests reserve an interrupted history marker before inference; Conversations and Collaboration retain their existing markers. No replay, automatic retries, migration, new dependencies or tool calls. See [streaming controls](studio/README.md#phase-16--streaming-responses-and-execution-controls).
+
 ## Planned development roadmap
 
-Status: Phase 15 implemented and verified locally; Phase 16 planned. Phase 11.2 remains the conversational UI baseline. Implement subsequent milestones individually, preserving existing local data and verification gates.
+Status: Phase 16 implemented and verified locally. All milestones in this roadmap are implemented at their documented scope. Phase 11.2 remains the conversational UI baseline. Additional milestones require separate design and verification.
 
 | Phase | Goal | Planned scope |
 | --- | --- | --- |
@@ -278,8 +280,8 @@ Status: Phase 15 implemented and verified locally; Phase 16 planned. Phase 11.2 
 | 13 | Structured and interactive responses (implemented) | Optional provider-independent versioned JSON report, card, table, chart and form rendering; safe fallback; local draft staging; OpenUI evaluated and deferred. |
 | 14 | Multi-agent collaboration (implemented) | Human-directed specialist roles, ordered or independent text contributions, producer–reviewer handoffs, individual traces and per-request paid approval for benign tasks. Requests are serialized; parallel inference is deferred. |
 | 15 | Visual workflow configuration (implemented) | Visual editor and inspector for bounded benign collaboration workflows, four presets, validated dependencies, readiness and reusable configurations. Explicit contributions and reviewed handoffs only. |
-| 16 | Streaming and execution controls | Investigate incremental response display, cooperative cancellation, progress indicators and clear interrupted-request recovery. |
+| 16 | Streaming and execution controls (implemented) | Provider SSE text streaming, incremental Markdown, inert structured previews, execution progress, cooperative cancellation and interrupted-request recovery. |
 
-Phase 16 is the next planned milestone. The later phases are design goals, not approved dependencies or implementation claims. Review each phase's requirements and trust boundaries before building it. See [ADR 0002](docs/decisions/0002-agent-studio.md).
+The documented roadmap is complete through Phase 16. Live-provider/browser acceptance and remote CI verification remain pending; future milestones must be designed separately. See [ADR 0002](docs/decisions/0002-agent-studio.md).
 
 Phase 12.1 adds an explicitly triggered single-case judge endpoint and an automated assessment section in Evaluations. The existing CLI judge validates structured scores, with null representing unverified criteria. Immutable review snapshots retain provider, model, rubric identity, threshold, scores and rationales; manual review records remain readable. Demo never scores quality. Live judging requires per-request approval, uses no tools, and evaluates only the selected case and supplied answer. Failed judge responses do not create reviews.

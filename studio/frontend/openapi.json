@@ -542,6 +542,11 @@
             "pattern": "^[a-f0-9]{32}$",
             "title": "Revision",
             "type": "string"
+          },
+          "stream": {
+            "default": false,
+            "title": "Stream",
+            "type": "boolean"
           }
         },
         "required": [
@@ -781,6 +786,11 @@
             "pattern": "^[a-f0-9]{32}$",
             "title": "Revision",
             "type": "string"
+          },
+          "stream": {
+            "default": false,
+            "title": "Stream",
+            "type": "boolean"
           }
         },
         "required": [
@@ -2047,6 +2057,82 @@
         "title": "LifecyclePreview",
         "type": "object"
       },
+      "LiveProgress": {
+        "properties": {
+          "elapsed_ms": {
+            "default": 0,
+            "title": "Elapsed Ms",
+            "type": "number"
+          },
+          "member": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Member"
+          },
+          "owner": {
+            "title": "Owner",
+            "type": "string"
+          },
+          "response": {
+            "default": "",
+            "title": "Response",
+            "type": "string"
+          },
+          "run_id": {
+            "title": "Run Id",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "RUNNING",
+              "CANCELLING"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "surface": {
+            "enum": [
+              "conversation",
+              "collaboration"
+            ],
+            "title": "Surface",
+            "type": "string"
+          }
+        },
+        "required": [
+          "run_id",
+          "surface",
+          "owner",
+          "status"
+        ],
+        "title": "LiveProgress",
+        "type": "object"
+      },
+      "LiveState": {
+        "properties": {
+          "active": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LiveProgress"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "active"
+        ],
+        "title": "LiveState",
+        "type": "object"
+      },
       "ModelCatalog": {
         "properties": {
           "error_code": {
@@ -2401,6 +2487,11 @@
             "pattern": "^[a-f0-9]{64}$",
             "title": "Revision",
             "type": "string"
+          },
+          "stream": {
+            "default": false,
+            "title": "Stream",
+            "type": "boolean"
           }
         },
         "required": [
@@ -4167,6 +4258,62 @@
           }
         },
         "summary": "Health"
+      }
+    },
+    "/api/v1/live": {
+      "get": {
+        "operationId": "getLiveProgress",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LiveState"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Live Progress"
+      }
+    },
+    "/api/v1/live/cancel": {
+      "post": {
+        "operationId": "cancelLiveProgress",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlaygroundCancel"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LiveState"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Cancel Live Progress"
       }
     },
     "/api/v1/playground/cancel": {

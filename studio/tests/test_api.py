@@ -177,6 +177,8 @@ class StudioApiTests(unittest.IsolatedAsyncioTestCase):
                 "/api/v1/agents/{name}/knowledge/index",
                 "/api/v1/agents/{name}/knowledge/retrieve",
                 "/api/v1/playground/run",
+                "/api/v1/live",
+                "/api/v1/live/cancel",
                 "/api/v1/playground/cancel",
                 "/api/v1/playground/history",
                 "/api/v1/playground/history/{run_id}",
@@ -215,6 +217,7 @@ class StudioApiTests(unittest.IsolatedAsyncioTestCase):
                 ("/api/v1/providers/{provider}", "put"),
                 ("/api/v1/providers/{provider}/models", "post"),
                 ("/api/v1/playground/run", "post"),
+                ("/api/v1/live/cancel", "post"),
                 ("/api/v1/playground/cancel", "post"),
                 ("/api/v1/playground/history/delete", "post"),
                 ("/api/v1/playground/history/settings", "put"),
@@ -742,6 +745,163 @@ class StudioApiTests(unittest.IsolatedAsyncioTestCase):
                 return result
             await asyncio.sleep(0.01)
         self.fail("Playground run did not finish")
+
+    async def test_streamed_playground_partial_cancel_and_recovery_marker(self):
+        headers = await self.headers()
+        plan = (
+            await self.client.get("/api/v1/agents/text-assistant/playground", headers=headers)
+        ).json()
+        published = threading.Event()
+        release = threading.Event()
+
+        def stream(prepared, messages, publish, cancelled):
+            publish("Partial answer")
+            published.set()
+            release.wait(3)
+            return "CANCELLED" if cancelled() else "COMPLETED", None, {}
+
+        with patch("studio.backend.playground.stream_text_turn", side_effect=stream):
+            try:
+                response = await self.client.post(
+                    "/api/v1/playground/run",
+                    headers=headers,
+                    json={
+                        "agent": "text-assistant",
+                        "revision": plan["revision"],
+                        "prompt": "Draft",
+                        "approve_paid": False,
+                        "stream": True,
+                    },
+                )
+                self.assertEqual(response.status_code, 202, response.text)
+                self.assertTrue(await asyncio.to_thread(published.wait, 2))
+                run_id = response.json()["run_id"]
+                active = (await self.client.get("/api/v1/playground/run", headers=headers)).json()[
+                    "run"
+                ]
+                self.assertEqual(active["response"], "Partial answer")
+                marker = (
+                    await self.client.get("/api/v1/playground/history/" + run_id, headers=headers)
+                ).json()
+                self.assertEqual(marker["run"]["outcome"], "INTERRUPTED")
+                self.assertIsNone(marker["run"]["response"])
+                async with AsyncClient(
+                    transport=ASGITransport(app=create_app(self.root, serve_frontend=False)),
+                    base_url="http://127.0.0.1",
+                ) as restarted:
+                    token = (await restarted.get("/api/v1/session")).json()["token"]
+                    auth = {"Origin": "http://127.0.0.1", "X-Studio-Token": token}
+                    recovered = (
+                        await restarted.get("/api/v1/playground/run", headers=auth)
+                    ).json()["run"]
+                    self.assertEqual(recovered["outcome"], "INTERRUPTED")
+                cancelled = await self.client.post(
+                    "/api/v1/playground/cancel", headers=headers, json={"run_id": run_id}
+                )
+                self.assertEqual(cancelled.json()["run"]["status"], "CANCELLING")
+                self.assertIsNone(cancelled.json()["run"]["response"])
+            finally:
+                release.set()
+            terminal = await self.wait_playground(headers)
+        self.assertEqual(terminal["status"], "CANCELLED")
+        self.assertTrue(terminal["history_saved"])
+        stored = (
+            await self.client.get("/api/v1/playground/history/" + run_id, headers=headers)
+        ).json()
+        self.assertEqual(stored["run"]["status"], "CANCELLED")
+
+    async def test_streamed_conversation_progress_and_cancel_during_request(self):
+        headers = await self.headers()
+        created = await self.client.post(
+            "/api/v1/conversations",
+            headers=headers,
+            json={"agent": "text-assistant", "title": "Streaming"},
+        )
+        self.assertEqual(created.status_code, 201, created.text)
+        thread = created.json()
+        path = "/api/v1/conversations/" + thread["id"]
+        plan = (
+            await self.client.get("/api/v1/agents/text-assistant/playground", headers=headers)
+        ).json()
+        published = threading.Event()
+        release = threading.Event()
+
+        def stream(prepared, messages, publish, cancelled):
+            publish("Live draft")
+            published.set()
+            release.wait(3)
+            return "CANCELLED" if cancelled() else "COMPLETED", None, {}
+
+        with patch("studio.backend.live.stream_text_turn", side_effect=stream):
+            task = asyncio.create_task(
+                self.client.post(
+                    path + "/send",
+                    headers=headers,
+                    json={
+                        "revision": thread["revision"],
+                        "plan_revision": plan["revision"],
+                        "prompt": "Draft",
+                        "approve_paid": False,
+                        "stream": True,
+                    },
+                )
+            )
+            try:
+                self.assertTrue(await asyncio.to_thread(published.wait, 2))
+                self.assertEqual((await self.client.get("/api/v1/live")).status_code, 403)
+                progress = (await self.client.get("/api/v1/live", headers=headers)).json()["active"]
+                self.assertEqual(progress["surface"], "conversation")
+                self.assertEqual(progress["owner"], thread["id"])
+                self.assertEqual(progress["response"], "Live draft")
+                cancelled = await self.client.post(
+                    "/api/v1/live/cancel", headers=headers, json={"run_id": progress["run_id"]}
+                )
+                self.assertEqual(cancelled.status_code, 200)
+                self.assertEqual(cancelled.json()["active"]["status"], "CANCELLING")
+            finally:
+                release.set()
+            result = await task
+        self.assertEqual(result.status_code, 200, result.text)
+        self.assertEqual(result.json()["runs"][0]["run"]["status"], "CANCELLED")
+        self.assertIsNone((await self.client.get("/api/v1/live", headers=headers)).json()["active"])
+
+    async def test_streamed_demo_collaboration_persists_one_role(self):
+        headers = await self.headers()
+        created = await self.client.post(
+            "/api/v1/collaborations",
+            headers=headers,
+            json={
+                "title": "Demo team",
+                "objective": "Draft a report",
+                "assignments": [
+                    {"agent": "text-assistant", "role": "Author", "responsibility": "Draft"},
+                    {"agent": "text-assistant", "role": "Reviewer", "responsibility": "Review"},
+                ],
+                "handoffs": [{"source": 0, "target": 1}],
+            },
+        )
+        self.assertEqual(created.status_code, 201, created.text)
+        session = created.json()
+        plan = (
+            await self.client.get("/api/v1/agents/text-assistant/playground", headers=headers)
+        ).json()
+        result = await self.client.post(
+            "/api/v1/collaborations/" + session["id"] + "/contribute",
+            headers=headers,
+            json={
+                "revision": session["revision"],
+                "plan_revision": plan["revision"],
+                "member": 0,
+                "prompt": "Draft",
+                "approve_paid": False,
+                "stream": True,
+            },
+        )
+        self.assertEqual(result.status_code, 200, result.text)
+        roles = result.json()["members"]
+        self.assertEqual(roles[0]["record"]["run"]["status"], "COMPLETED")
+        self.assertIn("Offline scaffold demo", roles[0]["record"]["run"]["response"])
+        self.assertIsNone(roles[1]["record"])
 
     async def test_conversation_followup_after_restart_uses_real_provider_message_contract(self):
         (self.root / ".env").write_text("OPENAI_API_KEY=fixture-key\n", encoding="utf-8")

@@ -452,6 +452,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/live": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Live Progress */
+        get: operations["getLiveProgress"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/live/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cancel Live Progress */
+        post: operations["cancelLiveProgress"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/playground/cancel": {
         parameters: {
             query?: never;
@@ -856,6 +890,11 @@ export interface components {
             prompt: string;
             /** Revision */
             revision: string;
+            /**
+             * Stream
+             * @default false
+             */
+            stream: boolean;
         };
         /** CollaborationSummary */
         CollaborationSummary: {
@@ -928,6 +967,11 @@ export interface components {
             prompt: string;
             /** Revision */
             revision: string;
+            /**
+             * Stream
+             * @default false
+             */
+            stream: boolean;
         };
         /** ConversationSummary */
         ConversationSummary: {
@@ -1374,6 +1418,39 @@ export interface components {
             /** Revision */
             revision: string;
         };
+        /** LiveProgress */
+        LiveProgress: {
+            /**
+             * Elapsed Ms
+             * @default 0
+             */
+            elapsed_ms: number;
+            /** Member */
+            member?: number | null;
+            /** Owner */
+            owner: string;
+            /**
+             * Response
+             * @default
+             */
+            response: string;
+            /** Run Id */
+            run_id: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "RUNNING" | "CANCELLING";
+            /**
+             * Surface
+             * @enum {string}
+             */
+            surface: "conversation" | "collaboration";
+        };
+        /** LiveState */
+        LiveState: {
+            active: components["schemas"]["LiveProgress"] | null;
+        };
         /** ModelCatalog */
         ModelCatalog: {
             /** Error Code */
@@ -1503,6 +1580,11 @@ export interface components {
             prompt: string;
             /** Revision */
             revision: string;
+            /**
+             * Stream
+             * @default false
+             */
+            stream: boolean;
         };
         /** PlaygroundState */
         PlaygroundState: {
@@ -2691,6 +2773,59 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Health"];
+                };
+            };
+        };
+    };
+    getLiveProgress: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveState"];
+                };
+            };
+        };
+    };
+    cancelLiveProgress: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlaygroundCancel"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveState"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

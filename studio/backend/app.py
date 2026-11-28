@@ -58,6 +58,7 @@ from .models import (
     KnowledgeSearch,
     LifecycleChange,
     LifecyclePreview,
+    LiveState,
     ModelCatalog,
     ModelDiscovery,
     PlaygroundCancel,
@@ -423,6 +424,16 @@ def create_app(root: Path = ROOT, *, serve_frontend: bool = True) -> FastAPI:
                 status_code=409, detail="Review the agent configuration and instructions"
             ) from None
 
+    @app.get("/api/v1/live", response_model=LiveState, operation_id="getLiveProgress")
+    def live_progress(request: Request) -> LiveState:
+        require_token(request)
+        return playground.live.state()
+
+    @app.post("/api/v1/live/cancel", response_model=LiveState, operation_id="cancelLiveProgress")
+    def cancel_live_progress(body: PlaygroundCancel, request: Request) -> LiveState:
+        require_token(request, mutation=True)
+        return playground.live.cancel(body.run_id)
+
     @app.get(
         "/api/v1/playground/run", response_model=PlaygroundState, operation_id="getPlaygroundRun"
     )
@@ -683,6 +694,14 @@ def create_app(root: Path = ROOT, *, serve_frontend: bool = True) -> FastAPI:
         require_token(request, mutation=True)
         try:
             with playground.lock:
+                if (
+                    playground.current
+                    and playground.current.status in ("RUNNING", "CANCELLING")
+                    and playground.current.run_id in selection.run_ids
+                ):
+                    raise ManagementError(
+                        "Wait for the active run before archiving its marker", 409
+                    )
                 playground.history.archive(selection.run_ids)
                 return playground.history.list()
         except ManagementError:

@@ -15,6 +15,7 @@ import { Field, FormMessage } from '../components/forms';
 import { Badge, ErrorPanel, Loading } from '../components/ui';
 import { RetrievalPreview } from '../components/RetrievalPreview';
 import { AgentResponse } from '../components/AgentResponse';
+import { PartialResponse } from '../components/LiveResponse';
 
 const stageLabels = {
   accepted: 'Run accepted',
@@ -56,6 +57,7 @@ function RunForm({
       revision: plan.revision,
       prompt,
       approve_paid: paid && approved,
+      stream: true,
     });
   }
   return (
@@ -234,7 +236,11 @@ function RunResult({
       )}
       <h3>Response</h3>
       {run.response !== null && run.response !== undefined ? (
-        <AgentResponse response={run.response} format={run.response_format} onDraft={onDraft} />
+        isActive(run) ? (
+          <PartialResponse response={run.response} format={run.response_format} />
+        ) : (
+          <AgentResponse response={run.response} format={run.response_format} onDraft={onDraft} />
+        )
       ) : (
         <p className="form-description">
           {isActive(run) ? 'Waiting for response…' : 'No response available.'}

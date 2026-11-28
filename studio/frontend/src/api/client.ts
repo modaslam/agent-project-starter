@@ -29,6 +29,7 @@ export type CollaborationDetail = components['schemas']['CollaborationDetail'];
 export type CollaborationRun = components['schemas']['CollaborationRun'];
 export type CollaborationDelete = components['schemas']['CollaborationDelete'];
 export type WorkflowEdge = components['schemas']['WorkflowEdge'];
+export type LiveProgress = components['schemas']['LiveProgress'];
 export type RunSummary = components['schemas']['RunSummary'];
 export type ArchiveBundle = components['schemas']['ArchiveBundle'];
 export type HistorySettings = components['schemas']['HistorySettings'];
@@ -47,6 +48,21 @@ export type RetrievalHit = components['schemas']['RetrievalHit'];
 export type RetrievalMode = components['schemas']['KnowledgeRetrieval']['mode'];
 
 const api = createClient<paths>({ baseUrl: '' });
+
+export async function getLiveProgress(signal?: AbortSignal) {
+  const result = await api.GET('/api/v1/live', { headers: await sessionHeaders(signal), signal });
+  if (!result.data) throw apiError(result.error, 'Could not read live execution progress.');
+  return result.data;
+}
+
+export async function cancelLiveProgress(run_id: string) {
+  const result = await api.POST('/api/v1/live/cancel', {
+    body: { run_id },
+    headers: await sessionHeaders(),
+  });
+  if (!result.data) throw apiError(result.error, 'Could not cancel the live request.');
+  return result.data;
+}
 
 export async function getCollaborations(signal?: AbortSignal) {
   const result = await api.GET('/api/v1/collaborations', {

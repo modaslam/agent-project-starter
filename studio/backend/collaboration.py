@@ -254,17 +254,28 @@ class Collaborations:
                 raise ManagementError("Collaboration storage limit reached", 409)
             revision = db.put(self.key(ident), session.model_dump(mode="json"), revision, NO_EXPIRY)
             model_started = round((time.monotonic() - started) * 1000, 2)
-            outcome, response, usage = text_turn(prepared, messages)
+            outcome, response, usage = (
+                playground.live.execute(
+                    prepared, messages, run.run_id, "collaboration", ident, request.member
+                )
+                if request.stream
+                else text_turn(prepared, messages)
+            )
             elapsed = round((time.monotonic() - started) * 1000, 2)
             member.record.run = run.model_copy(
                 update={
-                    "status": "COMPLETED" if outcome == "COMPLETED" else "FAILED",
+                    "status": "COMPLETED"
+                    if outcome == "COMPLETED"
+                    else "CANCELLED"
+                    if outcome == "CANCELLED"
+                    else "FAILED",
                     "outcome": outcome,
                     "response": response,
                     "elapsed_ms": elapsed,
                     "events": [
                         *run.events,
                         PlaygroundEvent(stage="model_started", elapsed_ms=model_started),
+                        *(playground.live.cancellation_events(started) if request.stream else []),
                         PlaygroundEvent(stage="model_finished", elapsed_ms=elapsed),
                         PlaygroundEvent(stage="finished", elapsed_ms=elapsed),
                     ],

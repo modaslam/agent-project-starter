@@ -18,6 +18,7 @@ import {
 } from '../api/client';
 import { useWorkspace } from '../api/queries';
 import { AgentResponse } from '../components/AgentResponse';
+import { LiveResponse } from '../components/LiveResponse';
 import { CollaborationGraph, GraphEditor, type GraphRole } from '../components/CollaborationGraph';
 import { Field, FormMessage } from '../components/forms';
 import { Badge, ErrorPanel, Loading } from '../components/ui';
@@ -474,6 +475,7 @@ function Draft({
                 member: index,
                 prompt,
                 approve_paid: paid && approval === approvalKey,
+                stream: true,
               }),
             );
           } catch (cause) {
@@ -524,6 +526,14 @@ function Draft({
           {busy ? 'Waiting for contribution…' : 'Run this role'}
         </button>
       </form>
+      {busy && (
+        <LiveResponse
+          surface="collaboration"
+          owner={session.id}
+          member={index}
+          format={plan.data?.response_format}
+        />
+      )}
     </div>
   );
 }

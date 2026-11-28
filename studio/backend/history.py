@@ -160,6 +160,23 @@ class History:
                 raise ManagementError("Run ID already archived", 409)
             self.write(store, PREFIX + run.run_id, record.model_dump_json())
 
+    def replace_interrupted(self, run: PlaygroundRun, prompt: str) -> None:
+        """Settle a pre-dispatch marker, never create or replay a request."""
+        record = RunRecord(saved_at=datetime.now(timezone.utc).isoformat(), prompt=prompt, run=run)
+        env = environment(self.root)
+        self.validate(record, env)
+        with self.store(create=True) as store:
+            assert store is not None
+            previous = self.lookup(store, PREFIX, run.run_id)
+            if (
+                previous is None
+                or previous.run.outcome != "INTERRUPTED"
+                or previous.prompt != prompt
+            ):
+                raise ManagementError("Run recovery marker unavailable", 409)
+            store.db.execute("DELETE FROM records WHERE key=?", (PREFIX + run.run_id,))
+            self.write(store, PREFIX + run.run_id, record.model_dump_json())
+
     def update_settings(self, settings: HistorySettings) -> None:
         with self.store(create=True) as store:
             assert store is not None

@@ -18,10 +18,12 @@ from runtime.providers import ClaudeProvider, OpenAIProvider, TextDemoProvider
 from runtime.telemetry import token_counts
 
 from .history import History
+from .live import LiveExecution
 from .management import ManagementError, bounded, reject_credentials
 from .models import PlaygroundEvent, PlaygroundPlan, PlaygroundRun, PlaygroundStart, PlaygroundState
 from .presentation import STRUCTURED_INSTRUCTIONS, demo_response
 from .service import agent_names, config_for, safe_label
+from .streaming import stream_text_turn
 
 
 @dataclass(frozen=True)
@@ -156,6 +158,8 @@ class Playground:
         self.current: PlaygroundRun | None = None
         self.started = 0.0
         self.history = History(root)
+        self.live = LiveExecution()
+        self.streaming = False
 
     def plan(self, name: str) -> PlaygroundPlan:
         return prepare(self.root, name, self.revision_key).plan
@@ -173,6 +177,12 @@ class Playground:
 
     def delete_history(self, run_id: str) -> None:
         with self.lock:
+            if (
+                self.current
+                and self.current.run_id == run_id
+                and self.current.status in ("RUNNING", "CANCELLING")
+            ):
+                raise ManagementError("Wait for the active run before deleting its marker", 409)
             self.history.delete(run_id)
             if self.current and self.current.run_id == run_id:
                 self.current = None
@@ -181,7 +191,10 @@ class Playground:
         assert self.current is not None
         saved = self.current.model_copy(update={"history_saved": True})
         try:
-            self.history.save(saved, prompt)
+            if self.streaming:
+                self.history.replace_interrupted(saved, prompt)
+            else:
+                self.history.save(saved, prompt)
         except (OSError, ValueError, sqlite3.Error, RuntimeError):
             # The provider result remains visible; never claim persistence on failure.
             return
@@ -239,6 +252,7 @@ class Playground:
                     "Local run history unavailable; review storage before running", 503
                 ) from exc
             self.started = time.monotonic()
+            self.streaming = request.stream
             self.current = PlaygroundRun(
                 response_format=plan.response_format,
                 run_id=secrets.token_hex(16),
@@ -248,6 +262,17 @@ class Playground:
                 status="RUNNING",
                 events=[PlaygroundEvent(stage="accepted", elapsed_ms=0)],
             )
+            if request.stream:
+                marker = self.current.model_copy(
+                    update={"status": "FAILED", "outcome": "INTERRUPTED", "history_saved": True}
+                )
+                try:
+                    self.history.save(marker, prompt)
+                except (OSError, ValueError, sqlite3.Error, RuntimeError):
+                    self.current = None
+                    raise ManagementError(
+                        "Unable to reserve run history before inference", 409
+                    ) from None
             initial = self.current
             try:
                 threading.Thread(target=self.execute, args=(prepared, prompt), daemon=True).start()
@@ -262,7 +287,7 @@ class Playground:
             if self.current is None or self.current.run_id != run_id:
                 raise ManagementError("Run not found", 404)
             if self.current.status == "RUNNING":
-                self.event("cancel_requested", status="CANCELLING")
+                self.event("cancel_requested", status="CANCELLING", response=None)
             return self.state()
 
     def execute(self, prepared: Prepared, prompt: str) -> None:
@@ -273,12 +298,28 @@ class Playground:
                 self.save_terminal(prompt)
                 return
             self.event("model_started")
-        outcome, response, usage = text_turn(prepared, [{"role": "user", "content": prompt}])
+        messages = [{"role": "user", "content": prompt}]
+        if self.streaming:
+
+            def publish(text: str):
+                with self.lock:
+                    if self.current and self.current.status == "RUNNING":
+                        self.current = self.current.model_copy(update={"response": text})
+
+            def cancelled():
+                with self.lock:
+                    return self.current is None or self.current.status == "CANCELLING"
+
+            outcome, response, usage = stream_text_turn(prepared, messages, publish, cancelled)
+        else:
+            outcome, response, usage = text_turn(prepared, messages)
         with self.lock:
             assert self.current is not None
             self.event("model_finished")
-            if self.current.status == "CANCELLING":
-                self.event("finished", status="CANCELLED", outcome="CANCELLED", **usage)
+            if self.current.status == "CANCELLING" or outcome == "CANCELLED":
+                self.event(
+                    "finished", status="CANCELLED", outcome="CANCELLED", response=None, **usage
+                )
             else:
                 self.event(
                     "finished",

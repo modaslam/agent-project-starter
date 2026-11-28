@@ -30,6 +30,7 @@ import { Field, FormMessage } from '../components/forms';
 import { Badge, ErrorPanel, Loading } from '../components/ui';
 import { WorkflowDiagram } from '../components/WorkflowDiagram';
 import { AgentResponse } from '../components/AgentResponse';
+import { LiveResponse } from '../components/LiveResponse';
 import './Conversations.css';
 import { runNodes } from './Workflows';
 
@@ -234,6 +235,7 @@ function Thread({
         plan_revision: plan.data.revision,
         prompt,
         approve_paid: paid && approval === approvalKey,
+        stream: true,
       });
       client.setQueryData(['conversation', id], result);
       setPending(undefined);
@@ -527,13 +529,12 @@ function Thread({
                 <div className="chat-avatar">
                   <Bot size={19} />
                 </div>
-                <div className="chat-thinking" role="status">
-                  <span className="chat-thinking-dots" aria-hidden="true">
-                    <i />
-                    <i />
-                    <i />
-                  </span>{' '}
-                  Waiting for response…
+                <div className="chat-agent-content">
+                  <LiveResponse
+                    surface="conversation"
+                    owner={id}
+                    format={plan.data?.response_format}
+                  />
                 </div>
               </div>
             </article>

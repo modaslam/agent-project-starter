@@ -22,7 +22,7 @@ export function usePlaygroundRun(enabled = true) {
     queryKey: ['playground-run'],
     queryFn: ({ signal }) => getPlaygroundRun(signal),
     enabled,
-    refetchInterval: ({ state }) => (isActive(state.data?.run) ? 1000 : false),
+    refetchInterval: ({ state }) => (isActive(state.data?.run) ? 350 : false),
     staleTime: 0,
   });
 }

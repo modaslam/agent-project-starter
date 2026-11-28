@@ -20,6 +20,7 @@ import {
   getModelCatalog,
   discoverModels,
   getPlaygroundPlan,
+  getLiveProgress,
   getPlaygroundRun,
   getRunHistory,
   getConversations,
@@ -71,6 +72,8 @@ vi.mock('./api/client', () => ({
   getModelCatalog: vi.fn(),
   discoverModels: vi.fn(),
   getPlaygroundPlan: vi.fn(),
+  getLiveProgress: vi.fn(),
+  cancelLiveProgress: vi.fn(),
   getPlaygroundRun: vi.fn(),
   getRunHistory: vi.fn(),
   getConversations: vi.fn(),
@@ -170,6 +173,7 @@ function show(path = '/') {
 }
 
 beforeEach(() => {
+  vi.mocked(getLiveProgress).mockResolvedValue({ active: null });
   vi.mocked(getWorkspace).mockResolvedValue(workspace);
   vi.mocked(getKnowledgeIndex).mockResolvedValue({
     status: 'missing',
@@ -802,6 +806,7 @@ describe('Studio workspace', () => {
         plan_revision: 'd'.repeat(64),
         prompt: 'Edited',
         approve_paid: true,
+        stream: true,
       }),
     );
     expect(startPlaygroundRun).not.toHaveBeenCalled();
@@ -1694,6 +1699,7 @@ describe('Studio workspace', () => {
       revision: 'a'.repeat(64),
       prompt: 'Hello',
       approve_paid: true,
+      stream: true,
     });
     expect((screen.getByRole('checkbox') as HTMLInputElement).checked).toBe(false);
   });

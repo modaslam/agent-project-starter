@@ -270,6 +270,7 @@ class PlaygroundStart(BaseModel):
     revision: str = Field(pattern=r"^[a-f0-9]{64}$")
     prompt: str = Field(min_length=1, max_length=16384)
     approve_paid: bool
+    stream: bool = False
 
 
 class PlaygroundCancel(BaseModel):
@@ -358,6 +359,7 @@ class ConversationSend(BaseModel):
     plan_revision: str = Field(pattern=r"^[a-f0-9]{64}$")
     prompt: str = Field(min_length=1, max_length=16384)
     approve_paid: bool
+    stream: bool = False
 
 
 class CollaborationAssignment(BaseModel):
@@ -414,6 +416,21 @@ class CollaborationRun(BaseModel):
     member: int = Field(ge=0, le=3)
     prompt: str = Field(min_length=1, max_length=16384)
     approve_paid: bool
+    stream: bool = False
+
+
+class LiveProgress(BaseModel):
+    run_id: str
+    surface: Literal["conversation", "collaboration"]
+    owner: str
+    member: int | None = None
+    status: Literal["RUNNING", "CANCELLING"]
+    response: str = ""
+    elapsed_ms: float = 0
+
+
+class LiveState(BaseModel):
+    active: LiveProgress | None
 
 
 class CollaborationDelete(BaseModel):
