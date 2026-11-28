@@ -237,7 +237,8 @@ describe('Studio workspace', () => {
             model: null,
             status: 'COMPLETED' as const,
             history_saved: true,
-            response: 'Saved response',
+            response:
+              'Saved response\n\n**Important**\n\n```python\nprint("hello")\n```\n\n![remote](https://example.invalid/tracker.png)\n\n[unsafe](javascript:alert%281%29)\n\n<script>alert(1)</script>',
             elapsed_ms: 100,
             input_tokens: 12,
             output_tokens: 8,
@@ -276,13 +277,110 @@ describe('Studio workspace', () => {
     ]);
     fireEvent.click(await screen.findByRole('button', { name: /Example notebook/ }));
     expect(await screen.findByText('Saved response')).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'View execution flowchart' }));
+    expect(screen.getByText('Important').tagName).toBe('STRONG');
+    expect(screen.getByText('print("hello")').tagName).toBe('CODE');
+    expect(screen.getByText('[Image: remote]')).toBeTruthy();
+    expect(screen.getByRole('log').querySelector('img, script')).toBeNull();
+    expect(screen.getByText('unsafe').tagName).toBe('SPAN');
+    expect(screen.queryByText('Input tokens')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Execution details' }));
     expect(
       await screen.findByRole('region', { name: 'Recorded conversation run diagram' }),
     ).toBeTruthy();
     expect(screen.getByRole('button', { name: /Run finished/ })).toBeTruthy();
     expect(getRunRecord).not.toHaveBeenCalled();
     expect(startPlaygroundRun).not.toHaveBeenCalled();
+  });
+  it('resumes the URL-selected conversation, shows a pending message and sends only once on Enter', async () => {
+    const thread = {
+      id: 'a'.repeat(32),
+      agent: 'diagnostics',
+      title: 'Resume chat',
+      created_at: '2026-11-28T12:00:00Z',
+      updated_at: '2026-11-28T12:00:00Z',
+      archived: false,
+      run_count: 0,
+      revision: 'b'.repeat(32),
+      runs: [],
+    };
+    vi.mocked(getConversations).mockResolvedValue({
+      threads: [thread, { ...thread, id: 'e'.repeat(32), title: 'Other chat' }],
+      capacity: 64,
+      run_capacity: 32,
+    });
+    vi.mocked(getConversation).mockResolvedValue(thread);
+    vi.mocked(getPlaygroundPlan).mockResolvedValue({
+      agent: 'diagnostics',
+      provider: 'demo',
+      model: null,
+      ready: true,
+      revision: 'd'.repeat(64),
+      max_output_tokens: 2048,
+      max_context_bytes: 65536,
+      deadline_seconds: 60,
+      request_timeout_seconds: 30,
+    });
+    let finish: (result: Awaited<ReturnType<typeof sendConversationMessage>>) => void = () => {};
+    vi.mocked(sendConversationMessage).mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          finish = resolve;
+        }),
+    );
+    show(`/conversations?thread=${thread.id}`);
+    await screen.findByRole('heading', { name: 'Resume chat' });
+    const search = screen.getByLabelText('Search conversations');
+    fireEvent.change(search, { target: { value: 'Resume' } });
+    expect(screen.queryByRole('button', { name: /Other chat/ })).toBeNull();
+    const input = screen.getByLabelText('Message');
+    fireEvent.change(input, { target: { value: 'Hello again' } });
+    await waitFor(() =>
+      expect(
+        (screen.getByRole('button', { name: 'Send message' }) as HTMLButtonElement).disabled,
+      ).toBe(false),
+    );
+    fireEvent.keyDown(input, { key: 'Enter', shiftKey: true });
+    expect(sendConversationMessage).not.toHaveBeenCalled();
+    fireEvent.keyDown(input, { key: 'Enter' });
+    expect(await screen.findByText('Waiting for response…')).toBeTruthy();
+    expect(screen.getByText('Hello again')).toBeTruthy();
+    fireEvent.keyDown(input, { key: 'Enter' });
+    expect(sendConversationMessage).toHaveBeenCalledTimes(1);
+    const completed: Awaited<ReturnType<typeof sendConversationMessage>> = {
+      ...thread,
+      revision: 'f'.repeat(32),
+      run_count: 1,
+      runs: [
+        {
+          saved_at: thread.created_at,
+          prompt: 'Hello again',
+          run: {
+            run_id: 'c'.repeat(32),
+            agent: thread.agent,
+            provider: 'demo',
+            model: null,
+            status: 'COMPLETED',
+            response: 'Hello back',
+            elapsed_ms: 10,
+            events: [],
+            history_saved: true,
+          },
+        },
+      ],
+    };
+    finish(completed);
+    expect(await screen.findByText('Hello back')).toBeTruthy();
+    expect(screen.getAllByText('Hello again')).toHaveLength(1);
+    expect(screen.queryByText('Waiting for response…')).toBeNull();
+    vi.mocked(getConversation).mockResolvedValue(completed);
+    vi.mocked(sendConversationMessage).mockRejectedValueOnce(new Error('Request unavailable'));
+    await waitFor(() => expect((input as HTMLTextAreaElement).disabled).toBe(false));
+    fireEvent.change(input, { target: { value: 'A follow-up' } });
+    fireEvent.keyDown(input, { key: 'Enter' });
+    expect(await screen.findByText('Request unavailable')).toBeTruthy();
+    await waitFor(() => expect((input as HTMLTextAreaElement).value).toBe('A follow-up'));
+    expect(screen.queryByText('Waiting for response…')).toBeNull();
+    expect(sendConversationMessage).toHaveBeenCalledTimes(2);
   });
   it('creates a named notebook and requires exact title to delete it without inference', async () => {
     const thread = {
@@ -309,6 +407,7 @@ describe('Studio workspace', () => {
     });
     vi.mocked(changeConversation).mockResolvedValue(null);
     show('/conversations');
+    fireEvent.click(await screen.findByRole('button', { name: 'New conversation' }));
     await screen.findByRole('option', { name: 'diagnostics' });
     fireEvent.change(await screen.findByLabelText('Conversation agent'), {
       target: { value: 'diagnostics' },
@@ -318,7 +417,8 @@ describe('Studio workspace', () => {
     });
     fireEvent.click(screen.getByRole('button', { name: 'Create conversation' }));
     await waitFor(() => expect(getConversation).toHaveBeenCalled());
-    await waitFor(() => expect(getRunHistory).toHaveBeenCalled());
+    expect(getRunHistory).not.toHaveBeenCalled();
+    fireEvent.click(await screen.findByRole('button', { name: 'Conversation settings' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Delete conversation' }));
     const button = (await screen.findByRole('button', {
       name: 'Confirm deletion',

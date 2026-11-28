@@ -137,7 +137,17 @@ Evaluation reviews and notes keep their existing local stores. Playground histor
 
 ## Multi-turn conversations (Phase 11.1)
 
-Open Conversations, choose an agent and enter a title. Add saved runs from active or archived history belonging to the same agent. Alternatively, open a run in History and select Save to new conversation. Threads contain independent copies of terminal run transcripts. Duplicate run IDs within a thread are rejected. Rename, archive or restore a thread; archived threads are read-only until restored. Delete requires the exact thread title and preserves original history.
+### Conversation workspace (Phase 11.2)
+
+Open Conversations and choose **New chat** to create a conversation, or search existing conversations by title or agent. Select Active or Archived to switch lists. The selected thread is encoded in the page URL so refreshing resumes it. On smaller screens, use the back arrow to return to the conversation list.
+
+The message timeline scrolls independently from the composer. Enter sends, Shift+Enter inserts a newline, and the composer grows with the draft. A submitted message appears immediately with a waiting indicator; the persisted response replaces it when the request resolves. Failed requests are not retried automatically. Review the refreshed thread before resending; unaccepted drafts are restored. Live requests still require fresh per-message approval.
+
+Agent responses support Markdown, tables and fenced code. Raw HTML is ignored, external images are shown as text placeholders (not fetched), and unsafe link destinations are not rendered as links. Expand **Execution details** below a response for timing, token usage, status and flowchart. The header's import and settings buttons expose saved-run imports, rename, archive, restore and exact-title deletion without cluttering the timeline. The Markdown dependencies are pinned in the frontend lockfile and loaded with the Conversations route. No API contract or data migration is required.
+
+### Persistence and execution
+
+Choose an agent and enter a title when creating a conversation. Import saved runs from active or archived history belonging to the same agent. Alternatively, open a run in History and select Save to new conversation. Threads contain independent copies of terminal run transcripts. Duplicate run IDs within a thread are rejected. Archived threads are read-only until restored. Delete requires the exact thread title and preserves original history.
 
 Compose a message and select **Send message**. The selected agent's current instructions, completed user/assistant message pairs (including any explicitly added saved runs), and the new message are passed to the existing text-only provider adapter in role order. Failed, cancelled and interrupted turns remain visible but are excluded from context. Each live request needs fresh approval of the provider, model and completed conversation context; the demo is scripted and does not infer. No tools, automatic retries, hidden reasoning, provider session IDs or automatic knowledge retrieval are used. Playground remains isolated and single-turn.
 

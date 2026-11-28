@@ -13,6 +13,7 @@ import {
   Play,
   ShieldCheck,
 } from 'lucide-react';
+import { lazy, Suspense } from 'react';
 import { Link, NavLink, Navigate, Route, Routes, useLocation } from 'react-router';
 import { useWorkspace } from './api/queries';
 import { Agents } from './pages/Agents';
@@ -22,7 +23,7 @@ import { Overview } from './pages/Overview';
 import { KnowledgePage } from './pages/Knowledge';
 import { EvaluationsPage } from './pages/Evaluations';
 import { HistoryPage } from './pages/History';
-import { ConversationsPage } from './pages/Conversations';
+import { Loading } from './components/ui';
 import { PlaygroundPage } from './pages/Playground';
 import { ProvidersPage } from './pages/Providers';
 import { ReadinessPage } from './pages/Readiness';
@@ -56,6 +57,9 @@ const groups = [
   { label: 'System', links: [{ to: '/readiness', label: 'Readiness', icon: ShieldCheck }] },
 ];
 const links = groups.flatMap((group) => group.links);
+const ConversationsPage = lazy(() =>
+  import('./pages/Conversations').then((module) => ({ default: module.ConversationsPage })),
+);
 
 export function App() {
   const location = useLocation();
@@ -148,7 +152,14 @@ export function App() {
             <Route path="/workflows" element={<WorkflowsPage />} />
             <Route path="/evaluations" element={<EvaluationsPage />} />
             <Route path="/history" element={<HistoryPage />} />
-            <Route path="/conversations" element={<ConversationsPage />} />
+            <Route
+              path="/conversations"
+              element={
+                <Suspense fallback={<Loading />}>
+                  <ConversationsPage />
+                </Suspense>
+              }
+            />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
         </main>

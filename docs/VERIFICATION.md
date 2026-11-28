@@ -104,3 +104,7 @@ Local Linux Python 3.12 / Node 24 verification: 182 core regression tests, 55 St
 ## Studio Phase 11.1 update
 
 Local Linux Python 3.12 / Node 24 verification: 182 core regression tests, 59 Studio backend tests and 39 frontend tests passed. Core quality, generated contract drift, backend/frontend type checks, lint, formatting and production build passed. New tests verify role-separated OpenAI request context after an app restart using an offline transport, paid approval, stale thread revisions, durable interrupted-turn markers and exclusion from subsequent context, and fresh UI approval after editing a message. No live model calls were made. Browser, live-provider and remote matrix verification remain pending.
+
+## Studio Phase 11.2 update
+
+Local Linux Python 3.12 / Node 24 verification: 182 core regression tests, 59 Studio backend tests and 40 frontend tests passed. Core quality, generated contract drift, type checks, lint, formatting and production build passed. Frontend regressions cover URL-selected threads, searching, Enter vs Shift+Enter, pending user messages, duplicate-send prevention, safe Markdown rendering, collapsed execution details and on-demand management. Chromium smoke checks with mocked API responses passed at 1440×900 and 390×844, including execution-detail disclosure, reload, auto-scroll to the latest turn, mobile list/chat navigation and opening the new-chat form. No horizontal workspace overflow or page errors were observed. No live provider calls were made. Remote matrix and live-provider verification remain pending.

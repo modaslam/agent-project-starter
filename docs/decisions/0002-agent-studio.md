@@ -1,8 +1,10 @@
 # ADR 0002: Optional, local Agent Studio
 
-Status: extended in Phase 11.1 (2026-11-28).
+Status: extended in Phase 11.2 (2026-11-28).
 
 Phase 11 uses a separate gitignored SQLite database for agent-scoped conversation notebooks. Explicit copies of saved terminal runs survive source history expiration and deletion. Revision checks protect modifications, and archived notebooks can be restored. Phase 11.1 reuses this store and the Playground text-only execution helper: explicit sends rebuild role-separated messages from completed turns and use the current agent plan, with fresh paid consent, no tool calls, and bounded context. A revision-bound interrupted marker is persisted before dispatch, then replaced by the terminal result. This avoids automatic replay after process loss and requires no schema migration or provider state. The synchronous send shares the edit/run locks; streaming and cancellation remain future chat improvements. Playground history remains independent.
+
+Phase 11.2 separates the conversation list, scrolling chat timeline and message composer. Selection is represented in the route query, management and saved-run import are opt-in panels, and turn telemetry is disclosed on demand. Frontend-only pending state never substitutes for a saved execution; errors refresh the thread before a draft can be resent. Markdown is rendered through pinned, lazy-loaded parser dependencies with raw HTML and remote image loading disabled. The execution API and storage schema are unchanged.
 
 Keep the UI in the starter under studio/, with distinct optional Python and Node dependency locks and a dedicated verification command. The runtime and CLI must not import Studio. Start with a single trusted local workspace; avoid a hosted or multi-tenant assumption. FastAPI handles typed contracts and derives OpenAPI. React/TypeScript/Vite provide a separate application with route boundaries, server-state caching, shared UI tokens, and a generated client. No additional database is required; future session and metric views should use existing runtime abstractions.
 
