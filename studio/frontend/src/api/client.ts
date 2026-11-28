@@ -210,6 +210,17 @@ export async function createEvaluationReview(body: EvaluationCreate): Promise<Ev
   return result.data;
 }
 
+export async function judgeEvaluation(
+  body: components['schemas']['EvaluationJudgeRequest'],
+): Promise<EvaluationReview> {
+  const result = await api.POST('/api/v1/evaluations/judge', {
+    body,
+    headers: await sessionHeaders(),
+  });
+  if (!result.data) throw apiError(result.error, 'Automated assessment failed.');
+  return result.data;
+}
+
 export async function getKnowledge(
   name: string,
   signal?: AbortSignal,

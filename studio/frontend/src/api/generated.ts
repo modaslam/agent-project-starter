@@ -314,6 +314,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/evaluations/judge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Judge Evaluation */
+        post: operations["judgeEvaluation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/evaluations/reviews": {
         parameters: {
             query?: never;
@@ -880,6 +897,29 @@ export interface components {
             /** Reviews */
             reviews: components["schemas"]["EvaluationSummary"][];
         };
+        /** EvaluationJudgeRequest */
+        EvaluationJudgeRequest: {
+            /** Answer */
+            answer: string;
+            /**
+             * Approve Paid
+             * @default false
+             */
+            approve_paid: boolean;
+            /** Case Id */
+            case_id: string;
+            /** Model */
+            model?: string | null;
+            /**
+             * Provider
+             * @enum {string}
+             */
+            provider: "demo" | "openai" | "claude";
+            /** Subject */
+            subject: string;
+            /** Suite Revision */
+            suite_revision: string;
+        };
         /** EvaluationReview */
         EvaluationReview: {
             /** Answer */
@@ -889,6 +929,7 @@ export interface components {
             created_at: string;
             /** Id */
             id: string;
+            judge?: components["schemas"]["JudgeAssessment"] | null;
             /** Reviewer */
             reviewer: string;
             /** Scores */
@@ -924,6 +965,11 @@ export interface components {
         };
         /** EvaluationSummary */
         EvaluationSummary: {
+            /**
+             * Automated
+             * @default false
+             */
+            automated: boolean;
             /** Case Id */
             case_id: string;
             /** Created At */
@@ -990,6 +1036,33 @@ export interface components {
             instructions: string;
             /** Revision */
             revision: string;
+        };
+        /** JudgeAssessment */
+        JudgeAssessment: {
+            /** Model */
+            model: string | null;
+            /** Pass Threshold */
+            pass_threshold: number;
+            /**
+             * Provider
+             * @enum {string}
+             */
+            provider: "demo" | "openai" | "claude";
+            /** Results */
+            results: components["schemas"]["JudgeCriterion"][];
+            /** Rubric Id */
+            rubric_id: string;
+            /** Rubric Version */
+            rubric_version: string;
+        };
+        /** JudgeCriterion */
+        JudgeCriterion: {
+            /** Criterion Index */
+            criterion_index: number;
+            /** Rationale */
+            rationale: string;
+            /** Score */
+            score: number | null;
         };
         /** KnowledgeCollection */
         KnowledgeCollection: {
@@ -2134,6 +2207,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["EvaluationSuite"];
+                };
+            };
+        };
+    };
+    judgeEvaluation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EvaluationJudgeRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EvaluationReview"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

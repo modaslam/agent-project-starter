@@ -1,6 +1,6 @@
 # ADR 0002: Optional, local Agent Studio
 
-Status: extended in Phase 11.2 (2026-11-28).
+Status: extended in Phase 12.1 (2026-11-28).
 
 Phase 11 uses a separate gitignored SQLite database for agent-scoped conversation notebooks. Explicit copies of saved terminal runs survive source history expiration and deletion. Revision checks protect modifications, and archived notebooks can be restored. Phase 11.1 reuses this store and the Playground text-only execution helper: explicit sends rebuild role-separated messages from completed turns and use the current agent plan, with fresh paid consent, no tool calls, and bounded context. A revision-bound interrupted marker is persisted before dispatch, then replaced by the terminal result. This avoids automatic replay after process loss and requires no schema migration or provider state. The synchronous send shares the edit/run locks; streaming and cancellation remain future chat improvements. Playground history remains independent.
 
@@ -27,9 +27,9 @@ Studio assumes a single trusted local developer and repository. Browser mutation
 
 ## Future milestones (proposed)
 
-The project roadmap is maintained in [PROJECT_CONTEXT.md](../../PROJECT_CONTEXT.md#planned-development-roadmap). Phase 12.1 is next; subsequent milestones are prospective, not implemented features or permission grants.
+The project roadmap is maintained in [PROJECT_CONTEXT.md](../../PROJECT_CONTEXT.md#planned-development-roadmap). Phase 12.1 is implemented; Phase 13 is next. Subsequent milestones are prospective, not implemented features or permission grants.
 
-- Phase 12.1: direct, explicitly approved automated judging of saved text responses, reusing the existing judge and keeping human reviews independent.
+- Phase 12.1 (implemented): direct, explicitly approved automated judging of supplied text responses, reusing the existing judge and keeping human reviews independent. One bounded request evaluates a single selected case. Structured results are persisted with optional judge metadata in the existing immutable review store. The demo returns unverified criteria; no agent or tool execution or release approval occurs.
 - Phase 13: optional structured presentation, including investigation of OpenUI. Keep rendering separate from inference; validate structured data and prohibit arbitrary executable output or implicit network actions.
 - Phase 14: human-directed, bounded, text-only collaboration between specialist agents for benign tasks, with explicit responsibilities and individual execution traces. No autonomous external tool dispatch.
 - Phase 15: visual configuration and inspection of predefined benign collaboration workflows.

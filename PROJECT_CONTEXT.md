@@ -264,14 +264,16 @@ Phase 11.2 redesigns the Conversations frontend around an independent scrollable
 
 ## Planned development roadmap
 
-Status: planned, not implemented. Phase 11.2 is the current conversational UI baseline; Phase 12 saved-run evaluation review is already present. Implement the following milestones individually, preserving existing local data and verification gates.
+Status: Phase 12.1 implemented; Phases 13–16 planned. Phase 11.2 remains the conversational UI baseline. Implement subsequent milestones individually, preserving existing local data and verification gates.
 
 | Phase | Goal | Planned scope |
 | --- | --- | --- |
-| 12.1 | Direct automated judging | Explicitly evaluate saved responses using the existing judge abstraction; persist criterion-level results and explanations alongside manual reviews; require approval for live inference. |
+| 12.1 | Direct automated judging (implemented) | Explicitly evaluate supplied and saved responses using the existing judge abstraction; persist criterion-level results and explanations alongside manual reviews; require approval for live inference. |
 | 13 | Structured and interactive responses | Investigate optional [OpenUI](https://www.openui.com/) integration for conversational and other agents. Support validated forms, tables, charts and reports through an optional provider-independent presentation layer. Treat model output as untrusted data; no arbitrary executable UI or implicit external actions. |
 | 14 | Multi-agent collaboration | Explore user-defined roles, sequential and parallel text-only collaboration, producer–reviewer patterns, and human-directed task delegation for benign applications. Preserve individual traces, explicit approvals and bounded costs. No autonomous external tool dispatch. |
 | 15 | Visual workflow configuration | Explore a visual representation and editor for predefined benign collaboration workflows, with validation and clear responsibility boundaries. |
 | 16 | Streaming and execution controls | Investigate incremental response display, cooperative cancellation, progress indicators and clear interrupted-request recovery. |
 
-Phase 12.1 is the next implementation task. The later phases are design goals, not approved dependencies or implementation claims. Review each phase's requirements and trust boundaries before building it. See [ADR 0002](docs/decisions/0002-agent-studio.md).
+Phase 13 is the next planned milestone. The later phases are design goals, not approved dependencies or implementation claims. Review each phase's requirements and trust boundaries before building it. See [ADR 0002](docs/decisions/0002-agent-studio.md).
+
+Phase 12.1 adds an explicitly triggered single-case judge endpoint and an automated assessment section in Evaluations. The existing CLI judge validates structured scores, with null representing unverified criteria. Immutable review snapshots retain provider, model, rubric identity, threshold, scores and rationales; manual review records remain readable. Demo never scores quality. Live judging requires per-request approval, uses no tools, and evaluates only the selected case and supplied answer. Failed judge responses do not create reviews.

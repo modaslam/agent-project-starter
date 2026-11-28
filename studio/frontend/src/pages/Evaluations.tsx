@@ -10,6 +10,7 @@ import {
   getEvaluationCases,
   getEvaluationReview,
   getEvaluationReviews,
+  judgeEvaluation,
 } from '../api/client';
 import { Field, FormMessage, useUnsavedWarning } from '../components/forms';
 import { Badge, ErrorPanel, Loading } from '../components/ui';
@@ -64,8 +65,12 @@ function ReviewForm({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
   const [success, setSuccess] = useState<string>();
+  const [provider, setProvider] = useState<'demo' | 'openai' | 'claude'>('demo');
+  const [model, setModel] = useState('');
+  const [approved, setApproved] = useState(false);
   useUnsavedWarning(dirty);
   function change(next: EvaluationCreate) {
+    setApproved(false);
     setDraft(next);
     setDirty(true);
     onEditing(true);
@@ -75,6 +80,7 @@ function ReviewForm({
     change({ ...draft, scores: draft.scores.map((item, i) => (i === index ? next : item)) });
   }
   function reset() {
+    setApproved(false);
     setDraft({
       suite_revision: revision,
       case_id: selectedCase.id,
@@ -106,6 +112,39 @@ function ReviewForm({
       setError(cause instanceof Error ? cause.message : 'Could not save evaluation review.');
     } finally {
       setBusy(false);
+    }
+  }
+  async function assess() {
+    if (
+      busy ||
+      revision !== draft.suite_revision ||
+      !draft.subject.trim() ||
+      !draft.answer.trim() ||
+      (provider !== 'demo' && (!model.trim() || !approved))
+    )
+      return;
+    setBusy(true);
+    setApproved(false);
+    setError(undefined);
+    setSuccess(undefined);
+    onEditing(true);
+    try {
+      const saved = await judgeEvaluation({
+        suite_revision: revision,
+        case_id: selectedCase.id,
+        subject: draft.subject,
+        answer: draft.answer,
+        provider,
+        model: provider === 'demo' ? null : model.trim(),
+        approve_paid: provider !== 'demo' && approved,
+      });
+      onSaved(saved);
+      setSuccess('Automated assessment saved locally.');
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Automated assessment failed.');
+    } finally {
+      setBusy(false);
+      onEditing(dirty);
     }
   }
   return (
@@ -157,7 +196,67 @@ function ReviewForm({
           onChange={(event) => change({ ...draft, answer: event.target.value })}
         />
       </Field>
-      <h3>Review criteria</h3>
+      <section className="evaluation-criterion">
+        <h3>Automated assessment</h3>
+        <p className="form-description">
+          Assess the supplied response only. No agent or tool execution. Demo returns unverified
+          results; model scores are advisory.
+        </p>
+        <Field label="Judge provider">
+          <select
+            value={provider}
+            disabled={busy}
+            onChange={(event) => {
+              setProvider(event.target.value as typeof provider);
+              setApproved(false);
+            }}
+          >
+            <option value="demo">Offline demo</option>
+            <option value="openai">OpenAI</option>
+            <option value="claude">Claude</option>
+          </select>
+        </Field>
+        {provider !== 'demo' && (
+          <>
+            <Field label="Judge model">
+              <input
+                value={model}
+                maxLength={128}
+                disabled={busy}
+                onChange={(event) => {
+                  setModel(event.target.value);
+                  setApproved(false);
+                }}
+              />
+            </Field>
+            <label className="playground-approval form-message form-warning">
+              <input
+                type="checkbox"
+                checked={approved}
+                disabled={busy}
+                onChange={(event) => setApproved(event.target.checked)}
+              />{' '}
+              I approve one potentially billable request to {provider}, including the case and
+              supplied answer.
+            </label>
+          </>
+        )}
+        <button
+          type="button"
+          className="button secondary"
+          disabled={
+            busy ||
+            revision !== draft.suite_revision ||
+            !draft.subject.trim() ||
+            !draft.answer.trim() ||
+            (provider !== 'demo' && (!model.trim() || !approved))
+          }
+          onClick={() => void assess()}
+        >
+          {busy ? 'Working…' : 'Run automated judge'}
+        </button>
+      </section>
+      <h3>Manual review criteria</h3>
       {selectedCase.criteria.map((criterion, index) => {
         const current = draft.scores[index];
         if (!current) return null;
@@ -247,6 +346,12 @@ function ReviewDetails({ id }: { id: string }) {
       <p className="form-description">
         {review.subject} · Reviewed by {review.reviewer}
       </p>
+      {review.judge && (
+        <p className="form-description">
+          Automated · {review.judge.provider} / {review.judge.model ?? 'Demo'} · Pass threshold{' '}
+          {review.judge.pass_threshold}
+        </p>
+      )}
       <h3>Original case prompt</h3>
       <pre className="playground-response">{review.case.prompt}</pre>
       <h3>Reviewed response</h3>
@@ -257,7 +362,16 @@ function ReviewDetails({ id }: { id: string }) {
             <strong>{review.case.criteria[item.criterion_index]}</strong>
             <ScoreBadge status={item.status} />
           </div>
-          <p className="evaluation-evidence">{item.evidence ?? 'No evidence recorded.'}</p>
+          {review.judge && (
+            <small>
+              Score: {review.judge.results[item.criterion_index]?.score ?? 'Unverified'}
+            </small>
+          )}
+          <p className="evaluation-evidence">
+            {review.judge?.results[item.criterion_index]?.rationale ??
+              item.evidence ??
+              'No evidence recorded.'}
+          </p>
         </div>
       ))}
     </section>
@@ -305,11 +419,11 @@ export function EvaluationsPage() {
             Review supplied responses against the local case suite and inspect decision evidence.
           </p>
         </div>
-        <Badge tone="green">Manual review · Offline</Badge>
+        <Badge tone="green">Manual and automated review</Badge>
       </div>
       <div className="form-message form-warning">
-        Scores are human-entered observations, not automatic model judgments or release approvals.
-        Use redacted answers and evidence. Saved reviews are local plaintext and do not run agents.
+        Manual and automated assessments are evidence, not release approvals. Use redacted answers.
+        Saved reviews are local plaintext and do not run agents.
       </div>
       <JudgeReportPanel />
       {history.data && (
@@ -434,7 +548,10 @@ export function EvaluationsPage() {
                           {item.case_id} · {item.passed} pass / {item.failed} fail / {item.not_run}{' '}
                           unverified
                         </small>
-                        <small>{new Date(item.created_at).toLocaleString()}</small>
+                        <small>
+                          {item.automated ? 'Automated' : 'Manual'} ·{' '}
+                          {new Date(item.created_at).toLocaleString()}
+                        </small>
                       </span>
                       <ScoreBadge status={item.status} />
                     </button>

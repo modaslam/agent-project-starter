@@ -8,6 +8,7 @@ import type { Agent, AgentEditor, Workspace } from './api/client';
 import {
   cancelPlaygroundRun,
   createEvaluationReview,
+  judgeEvaluation,
   createAgent,
   getAgentEditor,
   getCreationOptions,
@@ -53,6 +54,7 @@ vi.mock('./api/client', () => ({
   getEvaluationReview: vi.fn(),
   getEvaluationReviews: vi.fn(),
   createEvaluationReview: vi.fn(),
+  judgeEvaluation: vi.fn(),
   getKnowledge: vi.fn(),
   saveKnowledge: vi.fn(),
   removeKnowledge: vi.fn(),
@@ -985,6 +987,62 @@ describe('Studio workspace', () => {
     expect(startPlaygroundRun).not.toHaveBeenCalled();
   });
 
+  it('requires fresh approval for a live judge and saves a separate automated result', async () => {
+    const evalCase = {
+      id: 'math',
+      prompt: 'What is 2 + 2?',
+      criteria: ['Answer 4'],
+      critical: true,
+    };
+    const revision = 'a'.repeat(64);
+    vi.mocked(getEvaluationCases).mockResolvedValue({ revision, cases: [evalCase] });
+    vi.mocked(getEvaluationReviews).mockResolvedValue({ reviews: [] });
+    const record = {
+      id: 'b'.repeat(32),
+      created_at: '2026-11-28T12:00:00Z',
+      case: evalCase,
+      suite_revision: revision,
+      subject: 'Example',
+      reviewer: 'Automated judge',
+      answer: '4',
+      scores: [{ criterion_index: 0, status: 'pass' as const, evidence: 'Correct answer' }],
+      status: 'pass' as const,
+      judge: {
+        provider: 'openai' as const,
+        model: 'fixture-model',
+        rubric_id: 'criterion-evidence',
+        rubric_version: '1',
+        pass_threshold: 1,
+        results: [{ criterion_index: 0, score: 1, rationale: 'Correct answer' }],
+      },
+    };
+    vi.mocked(judgeEvaluation).mockResolvedValue(record);
+    vi.mocked(getEvaluationReview).mockResolvedValue(record);
+    show('/evaluations');
+    fireEvent.change(await screen.findByLabelText('Subject'), { target: { value: 'Example' } });
+    fireEvent.change(screen.getByLabelText('Response under review'), { target: { value: '4' } });
+    fireEvent.change(screen.getByLabelText('Judge provider'), { target: { value: 'openai' } });
+    fireEvent.change(screen.getByLabelText('Judge model'), { target: { value: 'fixture-model' } });
+    const button = screen.getByRole('button', { name: 'Run automated judge' }) as HTMLButtonElement;
+    expect(button.disabled).toBe(true);
+    fireEvent.click(
+      screen.getByRole('checkbox', { name: /I approve one potentially billable request/ }),
+    );
+    fireEvent.change(screen.getByLabelText('Response under review'), {
+      target: { value: '4 revised' },
+    });
+    expect(button.disabled).toBe(true);
+    fireEvent.click(
+      screen.getByRole('checkbox', { name: /I approve one potentially billable request/ }),
+    );
+    fireEvent.click(button);
+    expect(await screen.findByText('Automated assessment saved locally.')).toBeTruthy();
+    expect(judgeEvaluation).toHaveBeenCalledWith(
+      expect.objectContaining({ answer: '4 revised', approve_paid: true, provider: 'openai' }),
+    );
+    expect(createEvaluationReview).not.toHaveBeenCalled();
+  });
+
   it('filters saved evaluation reviews and opens their immutable snapshot', async () => {
     const evalCase = {
       id: 'math',
@@ -1008,6 +1066,7 @@ describe('Studio workspace', () => {
           passed: 1,
           failed: 0,
           not_run: 0,
+          automated: false,
         },
         {
           id: 'b'.repeat(32),
@@ -1019,6 +1078,7 @@ describe('Studio workspace', () => {
           passed: 0,
           failed: 1,
           not_run: 0,
+          automated: false,
         },
       ],
     });

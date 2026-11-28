@@ -108,3 +108,7 @@ Local Linux Python 3.12 / Node 24 verification: 182 core regression tests, 59 St
 ## Studio Phase 11.2 update
 
 Local Linux Python 3.12 / Node 24 verification: 182 core regression tests, 59 Studio backend tests and 40 frontend tests passed. Core quality, generated contract drift, type checks, lint, formatting and production build passed. Frontend regressions cover URL-selected threads, searching, Enter vs Shift+Enter, pending user messages, duplicate-send prevention, safe Markdown rendering, collapsed execution details and on-demand management. Chromium smoke checks with mocked API responses passed at 1440×900 and 390×844, including execution-detail disclosure, reload, auto-scroll to the latest turn, mobile list/chat navigation and opening the new-chat form. No horizontal workspace overflow or page errors were observed. No live provider calls were made. Remote matrix and live-provider verification remain pending.
+
+## Studio Phase 12.1 update
+
+Local regressions cover demo judging, explicit paid approval, persisted numeric assessments, invalid provider responses, disabled tool schemas, and fresh UI approval following response edits. No billable requests are made by these checks. Live-provider and browser verification remain pending.

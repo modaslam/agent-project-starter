@@ -9,19 +9,23 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Literal, cast
 
+from evals import judge
 from runtime.definitions import project_file
 from runtime.environment import environment
 from scripts.validation import outcome
 
-from .management import ManagementError, bounded, reject_credentials, revision
+from .management import ManagementError, bounded, reject_credentials, revision, validate_model
 from .models import (
     EvaluationCase,
     EvaluationCreate,
     EvaluationHistory,
+    EvaluationJudgeRequest,
     EvaluationReview,
     EvaluationScore,
     EvaluationSuite,
     EvaluationSummary,
+    JudgeAssessment,
+    JudgeCriterion,
 )
 
 DIRECTORY = ".agent-state/studio-evaluations"
@@ -83,6 +87,8 @@ def read(root: Path, ident: str) -> EvaluationReview:
     validate_case(record.case)
     if record.id != ident or record.status != validate_scores(record.case, record.scores):
         raise ManagementError("Invalid saved evaluation review", 409)
+    if record.judge and record.scores != judge_scores(record.judge):
+        raise ManagementError("Invalid saved judge assessment", 409)
     reject_credentials(record.model_dump_json(), environment(root))
     return record
 
@@ -117,13 +123,16 @@ def history(root: Path) -> EvaluationHistory:
                 passed=statuses.count("pass"),
                 failed=statuses.count("fail"),
                 not_run=statuses.count("not-run"),
+                automated=record.judge is not None,
             )
         )
     reviews.sort(key=lambda item: (item.created_at, item.id), reverse=True)
     return EvaluationHistory(reviews=reviews)
 
 
-def create(root: Path, request: EvaluationCreate) -> EvaluationReview:
+def create(
+    root: Path, request: EvaluationCreate, assessment: JudgeAssessment | None = None
+) -> EvaluationReview:
     current = suite(root)
     if request.suite_revision != current.revision:
         raise ManagementError("Case suite changed; reload before reviewing", 409)
@@ -146,7 +155,9 @@ def create(root: Path, request: EvaluationCreate) -> EvaluationReview:
         answer=request.answer.strip(),
         scores=request.scores,
         status=status,
+        judge=assessment,
     )
+    reject_credentials(record.model_dump_json(), environment(root))
     content = record.model_dump_json(indent=2).encode("utf-8") + b"\n"
     if len(content) > MAX_BYTES:
         raise ManagementError("Evaluation review exceeds local size limit")
@@ -164,3 +175,86 @@ def create(root: Path, request: EvaluationCreate) -> EvaluationReview:
     finally:
         temp.unlink(missing_ok=True)
     return record
+
+
+def judge_scores(assessment: JudgeAssessment) -> list[EvaluationScore]:
+    return [
+        EvaluationScore(
+            criterion_index=row.criterion_index,
+            status="not-run"
+            if row.score is None
+            else "pass"
+            if row.score >= assessment.pass_threshold
+            else "fail",
+            evidence=None if row.score is None else row.rationale,
+        )
+        for row in assessment.results
+    ]
+
+
+def automated(root: Path, request: EvaluationJudgeRequest) -> EvaluationReview:
+    current = suite(root)
+    if request.suite_revision != current.revision:
+        raise ManagementError("Case suite changed; reload before judging", 409)
+    case = next((item for item in current.cases if item.id == request.case_id), None)
+    if case is None:
+        raise ManagementError("Evaluation case not found", 404)
+    if not request.subject.strip() or not request.answer.strip():
+        raise ManagementError("Provide a subject and response")
+    env = environment(root)
+    reject_credentials(request.model_dump_json(), env)
+    reject_credentials(request.answer, env)
+    reject_credentials(request.subject, env)
+    validate_model(request.model, env)
+    if len(ids(root)) >= MAX_REVIEWS:
+        raise ManagementError("Evaluation history is full", 409)
+    if request.provider != "demo" and not request.approve_paid:
+        raise ManagementError("Explicit paid-run approval is required", 403)
+    c = judge.config(
+        {
+            "provider": request.provider,
+            "model": request.model if request.provider != "demo" else None,
+            "case_ids": [case.id],
+            "max_calls": 1,
+            "deadline": 60.0,
+        }
+    )
+    jobs = judge.prepare(
+        c,
+        [case.model_dump()],
+        {
+            "schema_version": 1,
+            "responses": [{"case_id": case.id, "answer": request.answer.strip(), "evidence": []}],
+        },
+    )
+    report = judge.evaluate(c, jobs, allow_paid=request.approve_paid, env=env)
+    result = report["cases"][0]
+    if result["status"] in ("ERROR", "NOT_RUN"):
+        raise ManagementError("Judge did not return a valid assessment; no review saved", 502)
+    for row in result["results"]:
+        reject_credentials(row["rationale"], env)
+    assessment = JudgeAssessment(
+        provider=request.provider,
+        model=c["model"],
+        rubric_id=c["rubric_id"],
+        rubric_version=c["rubric_version"],
+        pass_threshold=c["pass_threshold"],
+        results=[
+            JudgeCriterion.model_validate(
+                {key: row[key] for key in ("criterion_index", "score", "rationale")}
+            )
+            for row in result["results"]
+        ],
+    )
+    return create(
+        root,
+        EvaluationCreate(
+            suite_revision=request.suite_revision,
+            case_id=case.id,
+            subject=request.subject,
+            reviewer="Automated judge",
+            answer=request.answer,
+            scores=judge_scores(assessment),
+        ),
+        assessment,
+    )

@@ -192,6 +192,34 @@ class EvaluationCreate(BaseModel):
     scores: list[EvaluationScore] = Field(min_length=1, max_length=32)
 
 
+class EvaluationJudgeRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    suite_revision: str = Field(pattern=r"^[a-f0-9]{64}$")
+    case_id: str = Field(min_length=1, max_length=128)
+    subject: str = Field(min_length=1, max_length=200)
+    answer: str = Field(min_length=1, max_length=12000)
+    provider: Literal["demo", "openai", "claude"]
+    model: str | None = Field(default=None, max_length=128)
+    approve_paid: bool = False
+
+
+class JudgeCriterion(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    criterion_index: int = Field(ge=0, le=31)
+    score: float | None = Field(ge=0, le=1, allow_inf_nan=False)
+    rationale: str = Field(min_length=1, max_length=2000)
+
+
+class JudgeAssessment(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    provider: Literal["demo", "openai", "claude"]
+    model: str | None
+    rubric_id: str
+    rubric_version: str
+    pass_threshold: float = Field(ge=0, le=1)
+    results: list[JudgeCriterion] = Field(min_length=1, max_length=32)
+
+
 class EvaluationReview(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
     id: str = Field(pattern=r"^[a-f0-9]{32}$")
@@ -203,6 +231,7 @@ class EvaluationReview(BaseModel):
     answer: str
     scores: list[EvaluationScore]
     status: Literal["pass", "fail", "not-run", "incomplete"]
+    judge: JudgeAssessment | None = None
 
 
 class EvaluationSummary(BaseModel):
@@ -215,6 +244,7 @@ class EvaluationSummary(BaseModel):
     passed: int
     failed: int
     not_run: int
+    automated: bool = False
 
 
 class EvaluationHistory(BaseModel):

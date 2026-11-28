@@ -873,6 +873,69 @@
         "title": "EvaluationHistory",
         "type": "object"
       },
+      "EvaluationJudgeRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "answer": {
+            "maxLength": 12000,
+            "minLength": 1,
+            "title": "Answer",
+            "type": "string"
+          },
+          "approve_paid": {
+            "default": false,
+            "title": "Approve Paid",
+            "type": "boolean"
+          },
+          "case_id": {
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Case Id",
+            "type": "string"
+          },
+          "model": {
+            "anyOf": [
+              {
+                "maxLength": 128,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model"
+          },
+          "provider": {
+            "enum": [
+              "demo",
+              "openai",
+              "claude"
+            ],
+            "title": "Provider",
+            "type": "string"
+          },
+          "subject": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Subject",
+            "type": "string"
+          },
+          "suite_revision": {
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Suite Revision",
+            "type": "string"
+          }
+        },
+        "required": [
+          "suite_revision",
+          "case_id",
+          "subject",
+          "answer",
+          "provider"
+        ],
+        "title": "EvaluationJudgeRequest",
+        "type": "object"
+      },
       "EvaluationReview": {
         "additionalProperties": false,
         "properties": {
@@ -891,6 +954,16 @@
             "pattern": "^[a-f0-9]{32}$",
             "title": "Id",
             "type": "string"
+          },
+          "judge": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/JudgeAssessment"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "reviewer": {
             "title": "Reviewer",
@@ -998,6 +1071,11 @@
       },
       "EvaluationSummary": {
         "properties": {
+          "automated": {
+            "default": false,
+            "title": "Automated",
+            "type": "boolean"
+          },
           "case_id": {
             "title": "Case Id",
             "type": "string"
@@ -1132,6 +1210,101 @@
           "instructions"
         ],
         "title": "InstructionsEdit",
+        "type": "object"
+      },
+      "JudgeAssessment": {
+        "additionalProperties": false,
+        "properties": {
+          "model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model"
+          },
+          "pass_threshold": {
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Pass Threshold",
+            "type": "number"
+          },
+          "provider": {
+            "enum": [
+              "demo",
+              "openai",
+              "claude"
+            ],
+            "title": "Provider",
+            "type": "string"
+          },
+          "results": {
+            "items": {
+              "$ref": "#/components/schemas/JudgeCriterion"
+            },
+            "maxItems": 32,
+            "minItems": 1,
+            "title": "Results",
+            "type": "array"
+          },
+          "rubric_id": {
+            "title": "Rubric Id",
+            "type": "string"
+          },
+          "rubric_version": {
+            "title": "Rubric Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "provider",
+          "model",
+          "rubric_id",
+          "rubric_version",
+          "pass_threshold",
+          "results"
+        ],
+        "title": "JudgeAssessment",
+        "type": "object"
+      },
+      "JudgeCriterion": {
+        "additionalProperties": false,
+        "properties": {
+          "criterion_index": {
+            "maximum": 31.0,
+            "minimum": 0.0,
+            "title": "Criterion Index",
+            "type": "integer"
+          },
+          "rationale": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Rationale",
+            "type": "string"
+          },
+          "score": {
+            "anyOf": [
+              {
+                "maximum": 1.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Score"
+          }
+        },
+        "required": [
+          "criterion_index",
+          "score",
+          "rationale"
+        ],
+        "title": "JudgeCriterion",
         "type": "object"
       },
       "KnowledgeCollection": {
@@ -3285,6 +3458,44 @@
           }
         },
         "summary": "Evaluation Cases"
+      }
+    },
+    "/api/v1/evaluations/judge": {
+      "post": {
+        "operationId": "judgeEvaluation",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EvaluationJudgeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EvaluationReview"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Judge Evaluation"
       }
     },
     "/api/v1/evaluations/reviews": {

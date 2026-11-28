@@ -36,6 +36,7 @@ from .models import (
     CredentialEdit,
     EvaluationCreate,
     EvaluationHistory,
+    EvaluationJudgeRequest,
     EvaluationReview,
     EvaluationSuite,
     Health,
@@ -234,6 +235,26 @@ def create_app(root: Path = ROOT, *, serve_frontend: bool = True) -> FastAPI:
         except (OSError, ValueError, RuntimeError):
             raise HTTPException(
                 status_code=409, detail="Unable to save local evaluation review"
+            ) from None
+
+    @app.post(
+        "/api/v1/evaluations/judge",
+        response_model=EvaluationReview,
+        status_code=201,
+        operation_id="judgeEvaluation",
+    )
+    def judge_evaluation(body: EvaluationJudgeRequest, request: Request) -> EvaluationReview:
+        require_token(request, mutation=True)
+        try:
+            with edits, playground.lock:
+                if playground.current and playground.current.status in ("RUNNING", "CANCELLING"):
+                    raise ManagementError("A Playground run is already active", 409)
+                return evaluation.automated(root, body)
+        except ManagementError:
+            raise
+        except (OSError, ValueError, RuntimeError):
+            raise HTTPException(
+                status_code=409, detail="Unable to judge response; check configuration or storage"
             ) from None
 
     @app.get(

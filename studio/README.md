@@ -4,6 +4,10 @@ Studio is a local developer UI for the repository's existing Python agent runtim
 
 ## Phase 12 capabilities
 
+### Phase 12.1 — Direct automated judging
+
+In Evaluations, select a case and supply a redacted answer (or start from History using Evaluate saved run). Enter a subject, select a judge provider and model, and choose **Run automated judge**. Live providers require fresh approval of the case, answer and destination; the offline demo returns only unverified criteria. One request is bounded to 2,048 output tokens, a 30-second request timeout and a 60-second deadline. A successful assessment is saved alongside manual reviews with a provider/model label, numeric criterion scores, rationales and pass threshold. Missing evidence remains unverified, and invalid judge responses do not create a review. Manual scores and imported CLI reports remain independent. Judge output is advisory evidence, not release approval. No tools or agents are run.
+
 - Inspect existing automated judge CLI JSON reports in Evaluations, with bounded local parsing and decision consistency checks. Start a human review directly from History using the saved run's response; scores remain unverified until reviewed.
 
 To review a saved run, open History, select the run, and choose Evaluate saved run. Select the relevant case and check the original prompt and copied response before saving. A response beyond 12,000 characters is visibly truncated. To inspect automated results generated separately by the existing judge CLI, open Evaluations and select its version 1 JSON report (up to 2 MB). The viewer checks the supported report shape and recomputes displayed outcomes from criterion scores and threshold. It does not authenticate the report, verify evidence, persist the uploaded file or launch a judge. Human reviews remain separate.
@@ -115,7 +119,7 @@ Open Evaluations and choose a case from `evals/cases.json`. The catalog is read-
 
 Save review creates a new local snapshot of the case, rubric, answer and decisions under `.agent-state/studio-evaluations/ID.json`. The directory is gitignored, and stored data is plaintext; redact before submitting and protect backups. The suite revision is checked before saving. Up to 64 reviews are available; each is bounded to 128 KiB. Saved records are read-only in Studio; archive/remove old records locally if needed. Select a saved review to inspect its original prompt, response and evidence, or filter by outcome. Subsequent suite edits do not alter existing review snapshots.
 
-These are Studio review notes, separate from canonical `evals/reports/` acceptance reports (which require tested Git revision, exact harness metadata and evidence file paths). The existing separate judge CLI remains available; Studio does not launch automated judge calls or import arbitrary evidence paths. No provider calls are made by evaluation browsing or scoring.
+These are Studio review notes, separate from canonical `evals/reports/` acceptance reports (which require tested Git revision, exact harness metadata and evidence file paths). The judge CLI remains available. Studio also supports explicit automated assessment as described above; browsing and manual scoring never call a provider or import arbitrary evidence paths.
 
 ## Run history and monitoring
 
