@@ -5,7 +5,9 @@ import { useSearchParams } from 'react-router';
 import {
   type Agent,
   type CollaborationAssignment,
+  type CollaborationCreate,
   type CollaborationDetail,
+  type WorkflowEdge,
   type RunRecord,
   contributeCollaboration,
   createCollaboration,
@@ -16,6 +18,7 @@ import {
 } from '../api/client';
 import { useWorkspace } from '../api/queries';
 import { AgentResponse } from '../components/AgentResponse';
+import { CollaborationGraph, GraphEditor, type GraphRole } from '../components/CollaborationGraph';
 import { Field, FormMessage } from '../components/forms';
 import { Badge, ErrorPanel, Loading } from '../components/ui';
 import { WorkflowDiagram } from '../components/WorkflowDiagram';
@@ -26,21 +29,31 @@ const message = (error: unknown) => (error instanceof Error ? error.message : 'O
 
 function CreateSession({
   agents,
+  template,
   onCreated,
 }: {
   agents: Agent[];
+  template?: CollaborationCreate;
   onCreated: (session: CollaborationDetail) => void;
 }) {
-  const [title, setTitle] = useState('');
-  const [objective, setObjective] = useState('');
-  const [assignments, setAssignments] = useState<CollaborationAssignment[]>([
-    { agent: agents[0]?.name ?? '', role: 'Author', responsibility: 'Prepare a first draft.' },
-    {
-      agent: agents[1]?.name ?? agents[0]?.name ?? '',
-      role: 'Reviewer',
-      responsibility: 'Review the draft and suggest improvements.',
-    },
-  ]);
+  const [title, setTitle] = useState(template?.title ?? '');
+  const [objective, setObjective] = useState(template?.objective ?? '');
+  const [assignments, setAssignments] = useState<CollaborationAssignment[]>(
+    template?.assignments ?? [
+      { agent: agents[0]?.name ?? '', role: 'Author', responsibility: 'Prepare a first draft.' },
+      {
+        agent: agents[1]?.name ?? agents[0]?.name ?? '',
+        role: 'Reviewer',
+        responsibility: 'Review the draft and suggest improvements.',
+      },
+    ],
+  );
+  const [handoffs, setHandoffs] = useState<WorkflowEdge[]>(
+    template ? (template.handoffs ?? []) : [{ source: 0, target: 1 }],
+  );
+  const validAgents = assignments.every((assignment) =>
+    agents.some((agent) => agent.name === assignment.agent),
+  );
   const [busy, setBusy] = useState(false);
   const pending = useRef(false);
   const [error, setError] = useState<string>();
@@ -54,12 +67,12 @@ function CreateSession({
       className="card collaboration-card"
       onSubmit={async (event) => {
         event.preventDefault();
-        if (pending.current) return;
+        if (pending.current || !validAgents) return;
         pending.current = true;
         setBusy(true);
         setError(undefined);
         try {
-          onCreated(await createCollaboration({ title, objective, assignments }));
+          onCreated(await createCollaboration({ title, objective, assignments, handoffs }));
         } catch (cause) {
           setError(message(cause));
         } finally {
@@ -117,6 +130,9 @@ function CreateSession({
                 disabled={busy}
                 onChange={(event) => update(index, { agent: event.target.value })}
               >
+                {!agents.some((agent) => agent.name === assignment.agent) && (
+                  <option value={assignment.agent}>{assignment.agent} (unavailable)</option>
+                )}
                 {agents.map((agent) => (
                   <option key={agent.name} value={agent.name}>
                     {agent.name}
@@ -156,18 +172,47 @@ function CreateSession({
             type="button"
             className="button secondary"
             disabled={busy}
-            onClick={() => setAssignments((previous) => previous.slice(0, -1))}
+            onClick={() => {
+              const count = assignments.length - 1;
+              setAssignments((previous) => previous.slice(0, -1));
+              setHandoffs((previous) =>
+                previous.filter((edge) => edge.source < count && edge.target < count),
+              );
+            }}
           >
             Remove last role
           </button>
         )}
       </div>
+      <GraphEditor roles={assignments} edges={handoffs} disabled={busy} onChange={setHandoffs} />
+      {!validAgents && (
+        <FormMessage error="Replace unavailable agents before creating this collaboration." />
+      )}
       <FormMessage error={error} />
-      <button type="submit" className="button primary" disabled={busy || !agents.length}>
+      <button
+        type="submit"
+        className="button primary"
+        disabled={busy || !agents.length || !validAgents}
+      >
         {busy ? 'Creating…' : 'Create collaboration'}
       </button>
     </form>
   );
+}
+
+function pendingPredecessors(session: CollaborationDetail, target: number) {
+  return (session.handoffs ?? [])
+    .filter(
+      (edge) =>
+        edge.target === target && session.members[edge.source]?.record?.run.status !== 'COMPLETED',
+    )
+    .map((edge) => session.members[edge.source]?.role ?? 'Unknown role');
+}
+
+function roleStatus(session: CollaborationDetail, index: number): NonNullable<GraphRole['status']> {
+  const record = session.members[index]?.record;
+  if (record) return record.run.status === 'COMPLETED' ? 'Complete' : 'Attempted';
+  return pendingPredecessors(session, index).length ? 'Blocked' : 'Ready';
 }
 
 function Handoff({
@@ -182,7 +227,11 @@ function Handoff({
   onAdd: (value: string) => boolean;
 }) {
   const sources = session.members.flatMap((member, index) =>
-    index !== target && member.record?.run.status === 'COMPLETED' && member.record.run.response
+    index !== target &&
+    (session.handoffs == null ||
+      session.handoffs.some((edge) => edge.source === index && edge.target === target)) &&
+    member.record?.run.status === 'COMPLETED' &&
+    member.record.run.response
       ? [{ member, record: member.record, index }]
       : [],
   );
@@ -190,11 +239,7 @@ function Handoff({
   const [excerpt, setExcerpt] = useState('');
   const selected = sources.find((item) => String(item.index) === source);
   if (!sources.length)
-    return (
-      <p className="form-description">
-        No completed peer contributions yet. You can run this role independently.
-      </p>
-    );
+    return <p className="form-description">No completed eligible peer contributions yet.</p>;
   return (
     <div className="collaboration-handoff">
       <h3>Reviewed handoff</h3>
@@ -353,9 +398,11 @@ function Draft({
   });
   if (!member) return null;
   const paid = plan.data?.provider !== 'demo';
+  const blockedBy = pendingPredecessors(session, index);
   const approvalKey = `${session.revision}:${plan.data?.revision}:${prompt}`;
   const ready = !!plan.data?.ready && !plan.isFetching && !plan.isError;
-  const canRun = ready && !busy && !!prompt.trim() && (!paid || approval === approvalKey);
+  const canRun =
+    ready && !busy && !blockedBy.length && !!prompt.trim() && (!paid || approval === approvalKey);
   return (
     <div className="collaboration-card">
       <div>
@@ -365,6 +412,11 @@ function Draft({
           external tools.
         </p>
       </div>
+      {!!blockedBy.length && (
+        <div className="form-message form-warning">
+          Blocked — complete these required roles first: {blockedBy.join(', ')}
+        </div>
+      )}
       <Handoff
         session={session}
         target={index}
@@ -458,7 +510,7 @@ function Draft({
             <input
               type="checkbox"
               checked={approval === approvalKey}
-              disabled={!ready || busy}
+              disabled={!ready || busy || !!blockedBy.length}
               onChange={(event) => setApproval(event.target.checked ? approvalKey : '')}
             />
             <span>
@@ -476,7 +528,15 @@ function Draft({
   );
 }
 
-function SessionPanel({ id, onDeleted }: { id: string; onDeleted: () => void }) {
+function SessionPanel({
+  id,
+  onDeleted,
+  onReuse,
+}: {
+  id: string;
+  onDeleted: () => void;
+  onReuse: (session: CollaborationDetail) => void;
+}) {
   const client = useQueryClient();
   const query = useQuery({
     queryKey: ['collaboration', id],
@@ -511,6 +571,25 @@ function SessionPanel({ id, onDeleted }: { id: string; onDeleted: () => void }) 
           </Badge>
         </div>
         <p className="collaboration-objective">{session.objective}</p>
+        {session.handoffs != null ? (
+          <CollaborationGraph
+            roles={session.members.map((role, index) => ({
+              ...role,
+              status: roleStatus(session, index),
+            }))}
+            edges={session.handoffs}
+          />
+        ) : (
+          <p className="form-description">Legacy session — reviewed handoffs are unrestricted.</p>
+        )}
+        <button
+          type="button"
+          className="button secondary"
+          disabled={busy}
+          onClick={() => onReuse(session)}
+        >
+          Reuse workflow configuration
+        </button>
         <fieldset className="collaboration-members">
           <legend className="sr-only">Specialist roles</legend>
           {session.members.map((role, index) => (
@@ -529,18 +608,16 @@ function SessionPanel({ id, onDeleted }: { id: string; onDeleted: () => void }) 
               </span>
               <Badge
                 tone={
-                  role.record?.run.status === 'COMPLETED'
+                  roleStatus(session, index) === 'Complete'
                     ? 'green'
-                    : role.record
+                    : roleStatus(session, index) === 'Attempted'
                       ? 'red'
-                      : 'neutral'
+                      : roleStatus(session, index) === 'Blocked'
+                        ? 'amber'
+                        : 'neutral'
                 }
               >
-                {role.record?.run.status === 'COMPLETED'
-                  ? 'Complete'
-                  : role.record
-                    ? 'Attempted'
-                    : 'Ready'}
+                {roleStatus(session, index)}
               </Badge>
             </button>
           ))}
@@ -627,6 +704,8 @@ export function CollaborationPage() {
   const workspace = useWorkspace();
   const client = useQueryClient();
   const [params, setParams] = useSearchParams();
+  const [template, setTemplate] = useState<CollaborationCreate>();
+  const [draftVersion, setDraftVersion] = useState(0);
   const id = params.get('session') ?? '';
   const list = useQuery({
     queryKey: ['collaborations'],
@@ -650,7 +729,15 @@ export function CollaborationPage() {
         <aside className="card collaboration-card">
           <div className="collaboration-heading">
             <h2>Sessions</h2>
-            <button type="button" className="button secondary" onClick={() => setParams({})}>
+            <button
+              type="button"
+              className="button secondary"
+              onClick={() => {
+                setTemplate(undefined);
+                setDraftVersion((value) => value + 1);
+                setParams({});
+              }}
+            >
               <Plus size={16} /> New
             </button>
           </div>
@@ -682,7 +769,28 @@ export function CollaborationPage() {
           )}
         </aside>
         {id ? (
-          <SessionPanel key={id} id={id} onDeleted={() => setParams({})} />
+          <SessionPanel
+            key={id}
+            id={id}
+            onDeleted={() => {
+              setTemplate(undefined);
+              setParams({});
+            }}
+            onReuse={(session) => {
+              setTemplate({
+                title: `${session.title.slice(0, 113)} (copy)`,
+                objective: session.objective,
+                assignments: session.members.map(({ agent, role, responsibility }) => ({
+                  agent,
+                  role,
+                  responsibility,
+                })),
+                handoffs: session.handoffs ?? [],
+              });
+              setDraftVersion((value) => value + 1);
+              setParams({});
+            }}
+          />
         ) : workspace.isError ? (
           <ErrorPanel message="Could not load agents" onRetry={() => void workspace.refetch()} />
         ) : !workspace.data ? (
@@ -691,6 +799,8 @@ export function CollaborationPage() {
           <p>No registered agents are available.</p>
         ) : (
           <CreateSession
+            key={draftVersion}
+            template={template}
             agents={agents}
             onCreated={(session) => {
               client.setQueryData(['collaboration', session.id], session);

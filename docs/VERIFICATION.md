@@ -120,3 +120,7 @@ Local verification (Linux, Python 3.12.14, Node 24.22.3): starter checks (182 te
 ## Studio Phase 14 update
 
 Local verification (Linux, Python 3.12.14, Node 24.22.3): starter checks (182 tests), source quality, Studio checks (66 backend tests, 49 frontend tests), generated API drift, Python and TypeScript checks, formatting, lint and production build passed. New coverage includes no inference during collaboration creation, role isolation, out-of-order contributions, explicit paid approval and no-tool provider payload, stale or duplicate attempts, interruption markers with no replay, restart persistence, confirmed scoped deletion, review-only excerpt staging, approval reset and recorded trace inspection. No live model calls were made; remote OS matrix and real model/browser acceptance remain pending.
+
+## Studio Phase 15 update
+
+Local verification (Linux, Python 3.12.14, Node 24.22.3): starter checks (182 tests), source quality, Studio checks (68 backend tests, 51 frontend tests), generated API drift, Python and TypeScript checks, formatting, lint and production build passed. New regressions cover visual presets and edge editing, self/duplicate/missing/cyclic link rejection, multiple required predecessors, early-run blocking, interrupted-predecessor blocking, no automatic scheduling or peer injection, graph persistence after restart, loading Phase 14 records without handoff fields, and copying configuration without inference. No live model calls were made; remote OS matrix and real browser/model acceptance remain pending.

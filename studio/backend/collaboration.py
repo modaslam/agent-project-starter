@@ -30,9 +30,11 @@ from .models import (
     PlaygroundEvent,
     PlaygroundRun,
     RunRecord,
+    WorkflowEdge,
 )
 from .playground import Playground, prepare, text_turn
 from .service import agent_names
+from .workflow import validate_handoffs
 
 PATH = ".agent-state/studio-collaboration.sqlite3"
 PREFIX = "collaboration:"
@@ -48,6 +50,7 @@ class Session(BaseModel):
     created_at: str = Field(max_length=40)
     updated_at: str = Field(max_length=40)
     members: list[CollaborationMember] = Field(min_length=2, max_length=4)
+    handoffs: list[WorkflowEdge] | None = Field(default=None, max_length=6)
 
 
 class Collaborations:
@@ -76,6 +79,7 @@ class Collaborations:
         return PREFIX + ident
 
     def validate(self, session: Session) -> None:
+        validate_handoffs(session.handoffs, len(session.members))
         if not session.title.strip() or not session.objective.strip():
             raise ManagementError("Enter a title and shared objective")
         if any(ord(c) < 32 for c in session.title):
@@ -143,6 +147,7 @@ class Collaborations:
             objective=session.objective,
             members=session.members,
             revision=revision,
+            handoffs=session.handoffs,
         )
 
     def list(self) -> CollaborationIndex:
@@ -172,6 +177,7 @@ class Collaborations:
             created_at=timestamp,
             updated_at=timestamp,
             members=[CollaborationMember(**member.model_dump()) for member in request.assignments],
+            handoffs=request.handoffs,
         )
         self.validate(session)
         with self.store(create=True) as db:
@@ -205,6 +211,11 @@ class Collaborations:
             member = session.members[request.member]
             if member.record is not None:
                 raise ManagementError("This role already has an attempt; no automatic replay", 409)
+            for edge in session.handoffs or []:
+                if edge.target == request.member:
+                    predecessor = session.members[edge.source].record
+                    if predecessor is None or predecessor.run.status != "COMPLETED":
+                        raise ManagementError("Complete the required predecessor roles first", 409)
             prepared = prepare(self.root, member.agent, playground.revision_key)
             plan = prepared.plan
             if not hmac.compare_digest(plan.revision, request.plan_revision):

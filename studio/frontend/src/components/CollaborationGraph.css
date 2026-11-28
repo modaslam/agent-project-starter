@@ -1,0 +1,100 @@
+.collaboration-graph {
+  margin: 0;
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+}
+.collaboration-graph-scroll {
+  overflow-x: auto;
+}
+.collaboration-graph svg {
+  display: block;
+  min-width: max-content;
+  margin: 0 auto;
+}
+.graph-edge {
+  stroke: var(--accent);
+  stroke-width: 1.8;
+  fill: none;
+}
+.graph-arrow {
+  fill: var(--accent);
+}
+.graph-node {
+  fill: var(--surface);
+  stroke: var(--line);
+  stroke-width: 1.5;
+}
+.graph-node-ready {
+  stroke: var(--accent);
+  fill: #f1f5ff;
+}
+.graph-node-complete {
+  stroke: var(--green);
+  fill: #ecfdf5;
+}
+.graph-node-attempted {
+  stroke: var(--red);
+  fill: #fff1f2;
+}
+.graph-node-blocked {
+  stroke: var(--amber);
+  fill: #fffbeb;
+}
+.graph-role {
+  font-size: 13px;
+  font-weight: 600;
+  fill: var(--ink);
+}
+.graph-agent,
+.graph-status {
+  font-size: 11px;
+  fill: var(--muted);
+}
+.collaboration-graph figcaption {
+  padding: 10px 14px;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 12px;
+}
+.graph-edge-list,
+.graph-connections {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: 8px;
+}
+.graph-edge-list li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  overflow-wrap: anywhere;
+}
+.graph-connections li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 8px 12px;
+  overflow-wrap: anywhere;
+}
+.graph-presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.graph-controls {
+  display: grid;
+  grid-template-columns: 1fr 1fr auto;
+  gap: 10px;
+  align-items: end;
+}
+@media (max-width: 700px) {
+  .graph-controls {
+    grid-template-columns: 1fr;
+  }
+}

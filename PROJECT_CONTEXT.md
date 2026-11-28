@@ -176,7 +176,7 @@ As of this guide's update:
 | Surface | State |
 | --- | --- |
 | Offline tests | 182 core tests passed locally on Linux in Phase 10; automated live acceptance and remote OS jobs pending |
-| Optional Studio | Phase 14 adds human-directed specialist collaboration over the existing Phase 13 presentation and Phase 12.1 runtime. Playground remains single-turn. Remote Studio matrix and live-provider verification pending. |
+| Optional Studio | Phase 15 adds visual workflow configuration and dependency validation over the Phase 14 human-directed collaboration model. Playground remains single-turn. Remote Studio matrix and live-provider verification pending. |
 | Extracted archive | Successfully checked after packaging the preceding readiness changes; rechecked when this guide is packaged |
 | Remote CI | 12 jobs configured: Linux/macOS/Windows × Python 3.11/3.12/3.13/3.14; execution pending upload |
 | Codex native test | CLI 0.167.0-alpha.4 available; initialization failed due to read-only harness state location, before discovery |
@@ -266,18 +266,20 @@ Phase 13 introduces `response_format` (markdown by default, structured opt-in) i
 
 Phase 14 adds `studio/backend/collaboration.py` and the Collaboration page with durable local sessions, two to four named roles, responsibilities and independent revision-bound text contributions. Each role has at most one explicit attempt. Peer excerpts are manually selected, reviewed and transferred into editable drafts with source attribution; they are not automatically injected. Reuse the existing Playground preparation, provider adapters, zero-tool text helper, paid-request approval, response renderer and execution diagrams. Store terminal records (and pre-dispatch interrupted markers) independently in `.agent-state/studio-collaboration.sqlite3` using the existing SQLite adapter; no migration of existing databases. Independent roles can be completed in any order, but calls are serialized and there is no automatic scheduling or parallel inference. See [Studio collaboration](studio/README.md#phase-14--human-directed-multi-agent-collaboration).
 
+Phase 15 adds the visual collaboration workflow editor and inspector (`CollaborationGraph.tsx`, `workflowGraph.ts`) with independent, sequential, fan-in and fan-out presets and editable directed handoffs. The versioned API and existing session record carry optional `handoffs`; null/absent preserves legacy unrestricted handoffs. The server validates the bounded acyclic graph in `studio/backend/workflow.py` and rejects a contribution until its required predecessors have completed. No graph traversal triggers inference or transfers output. The UI shows readiness and restricts the handoff picker to configured completed predecessors; each excerpt and request remains explicitly reviewed. Reuse copies a session configuration into a new editable draft, never its runs. See [visual configuration](studio/README.md#phase-15--visual-workflow-configuration).
+
 ## Planned development roadmap
 
-Status: Phase 14 implemented and verified locally; Phases 15–16 planned. Phase 11.2 remains the conversational UI baseline. Implement subsequent milestones individually, preserving existing local data and verification gates.
+Status: Phase 15 implemented and verified locally; Phase 16 planned. Phase 11.2 remains the conversational UI baseline. Implement subsequent milestones individually, preserving existing local data and verification gates.
 
 | Phase | Goal | Planned scope |
 | --- | --- | --- |
 | 12.1 | Direct automated judging (implemented) | Explicitly evaluate supplied and saved responses using the existing judge abstraction; persist criterion-level results and explanations alongside manual reviews; require approval for live inference. |
 | 13 | Structured and interactive responses (implemented) | Optional provider-independent versioned JSON report, card, table, chart and form rendering; safe fallback; local draft staging; OpenUI evaluated and deferred. |
 | 14 | Multi-agent collaboration (implemented) | Human-directed specialist roles, ordered or independent text contributions, producer–reviewer handoffs, individual traces and per-request paid approval for benign tasks. Requests are serialized; parallel inference is deferred. |
-| 15 | Visual workflow configuration | Explore a visual representation and editor for predefined benign collaboration workflows, with validation and clear responsibility boundaries. |
+| 15 | Visual workflow configuration (implemented) | Visual editor and inspector for bounded benign collaboration workflows, four presets, validated dependencies, readiness and reusable configurations. Explicit contributions and reviewed handoffs only. |
 | 16 | Streaming and execution controls | Investigate incremental response display, cooperative cancellation, progress indicators and clear interrupted-request recovery. |
 
-Phase 15 is the next planned milestone. The later phases are design goals, not approved dependencies or implementation claims. Review each phase's requirements and trust boundaries before building it. See [ADR 0002](docs/decisions/0002-agent-studio.md).
+Phase 16 is the next planned milestone. The later phases are design goals, not approved dependencies or implementation claims. Review each phase's requirements and trust boundaries before building it. See [ADR 0002](docs/decisions/0002-agent-studio.md).
 
 Phase 12.1 adds an explicitly triggered single-case judge endpoint and an automated assessment section in Evaluations. The existing CLI judge validates structured scores, with null representing unverified criteria. Immutable review snapshots retain provider, model, rubric identity, threshold, scores and rationales; manual review records remain readable. Demo never scores quality. Live judging requires per-request approval, uses no tools, and evaluates only the selected case and supplied answer. Failed judge responses do not create reviews.

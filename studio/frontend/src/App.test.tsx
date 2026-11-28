@@ -240,6 +240,7 @@ describe('Studio workspace', () => {
       role_count: 2,
       attempted_count: 0,
       completed_count: 0,
+      handoffs: [{ source: 0, target: 1 }],
       members: [
         { role: 'Author', agent: 'diagnostics', responsibility: 'Draft', record: null },
         { role: 'Reviewer', agent: 'test-agent', responsibility: 'Review', record: null },
@@ -260,6 +261,7 @@ describe('Studio workspace', () => {
       request_timeout_seconds: 30,
     });
     show('/collaboration');
+    expect(await screen.findByRole('img', { name: 'Workflow dependency diagram' })).toBeTruthy();
     fireEvent.change(await screen.findByLabelText('Title'), {
       target: { value: 'Editorial team' },
     });
@@ -272,6 +274,7 @@ describe('Studio workspace', () => {
         expect.objectContaining({
           title: 'Editorial team',
           objective: 'Improve article',
+          handoffs: [{ source: 0, target: 1 }],
           assignments: expect.arrayContaining([
             expect.objectContaining({ role: 'Author' }),
             expect.objectContaining({ role: 'Reviewer' }),
@@ -280,6 +283,18 @@ describe('Studio workspace', () => {
       ),
     );
     expect(await screen.findByRole('heading', { name: 'Editorial team' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /Reviewer.*test-agent/ }));
+    expect(await screen.findByText(/Blocked — complete these required roles first/)).toBeTruthy();
+    expect(
+      (screen.getByRole('button', { name: 'Run this role' }) as HTMLButtonElement).disabled,
+    ).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: 'Reuse workflow configuration' }));
+    expect(((await screen.findByLabelText('Title')) as HTMLInputElement).value).toBe(
+      'Editorial team (copy)',
+    );
+    expect(
+      screen.getByRole('button', { name: 'Remove handoff from Author to Reviewer' }),
+    ).toBeTruthy();
     expect(contributeCollaboration).not.toHaveBeenCalled();
   });
   it('stages a reviewed peer excerpt and requires fresh approval for the selected role', async () => {
@@ -293,6 +308,7 @@ describe('Studio workspace', () => {
       role_count: 2,
       attempted_count: 1,
       completed_count: 1,
+      handoffs: [{ source: 0, target: 1 }],
       members: [
         {
           role: 'Author',

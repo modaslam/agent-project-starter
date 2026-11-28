@@ -28,6 +28,7 @@ export type CollaborationCreate = components['schemas']['CollaborationCreate'];
 export type CollaborationDetail = components['schemas']['CollaborationDetail'];
 export type CollaborationRun = components['schemas']['CollaborationRun'];
 export type CollaborationDelete = components['schemas']['CollaborationDelete'];
+export type WorkflowEdge = components['schemas']['WorkflowEdge'];
 export type RunSummary = components['schemas']['RunSummary'];
 export type ArchiveBundle = components['schemas']['ArchiveBundle'];
 export type HistorySettings = components['schemas']['HistorySettings'];

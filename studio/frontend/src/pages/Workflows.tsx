@@ -319,9 +319,14 @@ export function WorkflowsPage() {
       <div className="page-heading">
         <div>
           <h1>Workflows</h1>
-          <p>Explore agent configuration and recorded execution events visually.</p>
+          <p>
+            Explore agent configuration and recorded execution events visually, or design a
+            collaboration.
+          </p>
         </div>
-        <Badge tone="blue">Inspection only</Badge>
+        <Link className="button primary" to="/collaboration">
+          <GitBranch size={16} /> Design collaboration
+        </Link>
       </div>
       <fieldset className="workflow-switch" aria-label="Diagram view">
         <button

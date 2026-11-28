@@ -320,6 +320,21 @@
             "title": "Assignments",
             "type": "array"
           },
+          "handoffs": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/WorkflowEdge"
+                },
+                "maxItems": 6,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Handoffs"
+          },
           "objective": {
             "maxLength": 4000,
             "minLength": 1,
@@ -375,6 +390,21 @@
           "created_at": {
             "title": "Created At",
             "type": "string"
+          },
+          "handoffs": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/WorkflowEdge"
+                },
+                "maxItems": 6,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Handoffs"
           },
           "id": {
             "title": "Id",
@@ -2821,6 +2851,29 @@
           "type"
         ],
         "title": "ValidationError",
+        "type": "object"
+      },
+      "WorkflowEdge": {
+        "additionalProperties": false,
+        "properties": {
+          "source": {
+            "maximum": 3.0,
+            "minimum": 0.0,
+            "title": "Source",
+            "type": "integer"
+          },
+          "target": {
+            "maximum": 3.0,
+            "minimum": 0.0,
+            "title": "Target",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "source",
+          "target"
+        ],
+        "title": "WorkflowEdge",
         "type": "object"
       },
       "Workspace": {

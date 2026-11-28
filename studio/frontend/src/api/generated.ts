@@ -788,6 +788,8 @@ export interface components {
         CollaborationCreate: {
             /** Assignments */
             assignments: components["schemas"]["CollaborationAssignment"][];
+            /** Handoffs */
+            handoffs?: components["schemas"]["WorkflowEdge"][] | null;
             /** Objective */
             objective: string;
             /** Title */
@@ -808,6 +810,8 @@ export interface components {
             completed_count: number;
             /** Created At */
             created_at: string;
+            /** Handoffs */
+            handoffs?: components["schemas"]["WorkflowEdge"][] | null;
             /** Id */
             id: string;
             /** Members */
@@ -1662,6 +1666,13 @@ export interface components {
             msg: string;
             /** Error Type */
             type: string;
+        };
+        /** WorkflowEdge */
+        WorkflowEdge: {
+            /** Source */
+            source: number;
+            /** Target */
+            target: number;
         };
         /** Workspace */
         Workspace: {

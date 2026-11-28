@@ -2,6 +2,16 @@
 
 Studio is a local developer UI for the repository's existing Python agent runtime. It is intentionally part of this template so it can evolve alongside the CLI without duplicating configuration and orchestration logic. The core repository has no Studio dependency and works without Node or FastAPI at runtime.
 
+## Phase 15 — Visual workflow configuration
+
+Open **Workflows → Design collaboration**, or create a session in **Collaboration**. Assign two to four roles and use the visual editor to configure dependencies. Presets provide a starting point: Independent (no handoffs), Sequential, Producer → reviewers (fan-out), and Contributors → reviewer (fan-in). Change the role names, agents and responsibilities, then add or remove directional handoffs using the labelled source and target controls. The graph updates immediately. Removing the last role also removes its incident handoffs.
+
+Each directed handoff requires its predecessor to have a recorded completed contribution before the downstream role can run. The graph rejects duplicate edges, missing roles, self-links and cycles on both client and server. A saved session shows role status (Ready, Blocked, Complete or Attempted) and the configured graph. Independent roles may be completed in any order; a failed or interrupted predecessor blocks dependent roles, and creating a new session is the explicit recovery path.
+
+The dependency configuration is stored with the collaboration session. It is fixed once saved, but **Reuse workflow configuration** creates a fresh editable draft with the same role assignments, shared objective and connections (no prior responses or approvals). A new session is created only on confirmation. If an agent is unavailable, replace it before saving. Older Phase 14 sessions remain readable with unrestricted reviewed handoffs; copying one starts with independent roles and lets you add desired connections.
+
+Graph links represent required ordering and eligibility in the reviewed handoff picker, not automatic data transfer. A user must still select a completed predecessor, review an excerpt, add it to the prompt, and explicitly approve and send the contribution. The server never injects peer context or starts other roles. Existing limits, no-tool execution, revision checks, usage, traces and interrupted markers remain unchanged. No new dependencies or database migration are required.
+
 ## Phase 14 — Human-directed multi-agent collaboration
 
 Open **Collaboration** in the Interact sidebar. Create a local session with a title, shared objective and two to four named specialist roles. Assign each role a registered agent and explicit responsibility; for example, an author, reviewer and editor. The same agent may fulfill distinct roles. Creating a session does not send any model request.

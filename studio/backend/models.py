@@ -367,11 +367,18 @@ class CollaborationAssignment(BaseModel):
     responsibility: str = Field(min_length=1, max_length=2000)
 
 
+class WorkflowEdge(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    source: int = Field(ge=0, le=3)
+    target: int = Field(ge=0, le=3)
+
+
 class CollaborationCreate(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
     title: str = Field(min_length=1, max_length=120)
     objective: str = Field(min_length=1, max_length=4000)
     assignments: list[CollaborationAssignment] = Field(min_length=2, max_length=4)
+    handoffs: list[WorkflowEdge] | None = Field(default=None, max_length=6)
 
 
 class CollaborationMember(CollaborationAssignment):
@@ -392,6 +399,7 @@ class CollaborationDetail(CollaborationSummary):
     objective: str
     members: list[CollaborationMember]
     revision: str
+    handoffs: list[WorkflowEdge] | None = Field(default=None, max_length=6)
 
 
 class CollaborationIndex(BaseModel):

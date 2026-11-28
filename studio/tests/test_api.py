@@ -824,6 +824,92 @@ class StudioApiTests(unittest.IsolatedAsyncioTestCase):
         )
         self.assertEqual(requests[1]["tools"], [])
 
+    async def test_visual_workflow_validates_dependencies_and_never_schedules_roles(self):
+        headers = await self.headers()
+        endpoint = "/api/v1/collaborations"
+        body = {
+            "title": "Review workflow",
+            "objective": "Improve a report",
+            "assignments": [
+                {"agent": "text-assistant", "role": "Author", "responsibility": "Draft"},
+                {"agent": "text-assistant", "role": "Reviewer", "responsibility": "Review"},
+                {"agent": "text-assistant", "role": "Editor", "responsibility": "Edit"},
+            ],
+        }
+        for edges in (
+            [{"source": 0, "target": 0}],
+            [{"source": 0, "target": 3}],
+            [{"source": 0, "target": 1}, {"source": 0, "target": 1}],
+            [{"source": 0, "target": 1}, {"source": 1, "target": 2}, {"source": 2, "target": 0}],
+        ):
+            rejected = await self.client.post(
+                endpoint, headers=headers, json={**body, "handoffs": edges}
+            )
+            self.assertEqual(rejected.status_code, 422, rejected.text)
+        edges = [{"source": 0, "target": 2}, {"source": 1, "target": 2}]
+        with patch(
+            "studio.backend.collaboration.text_turn",
+            return_value=("COMPLETED", "Reviewed content", {}),
+        ) as execute:
+            created = await self.client.post(
+                endpoint, headers=headers, json={**body, "handoffs": edges}
+            )
+            self.assertEqual(created.status_code, 201, created.text)
+            execute.assert_not_called()
+            session = created.json()
+            self.assertEqual(session["handoffs"], edges)
+            path = endpoint + "/" + session["id"]
+            plan = (
+                await self.client.get("/api/v1/agents/text-assistant/playground", headers=headers)
+            ).json()
+            request = {
+                "revision": session["revision"],
+                "plan_revision": plan["revision"],
+                "member": 2,
+                "prompt": "Edit report",
+                "approve_paid": False,
+            }
+            self.assertEqual(
+                (
+                    await self.client.post(path + "/contribute", headers=headers, json=request)
+                ).status_code,
+                409,
+            )
+            execute.assert_not_called()
+            for index in (1, 0):
+                response = await self.client.post(
+                    path + "/contribute", headers=headers, json={**request, "member": index}
+                )
+                self.assertEqual(response.status_code, 200, response.text)
+                session = response.json()
+                request["revision"] = session["revision"]
+                self.assertIsNone(session["members"][2]["record"])
+                if index == 1:
+                    self.assertEqual(
+                        (
+                            await self.client.post(
+                                path + "/contribute", headers=headers, json=request
+                            )
+                        ).status_code,
+                        409,
+                    )
+                    self.assertEqual(execute.call_count, 1)
+            self.assertEqual(execute.call_count, 2)
+            final = await self.client.post(path + "/contribute", headers=headers, json=request)
+            self.assertEqual(final.status_code, 200, final.text)
+            self.assertEqual(execute.call_count, 3)
+            self.assertEqual(
+                execute.call_args.args[1], [{"role": "user", "content": "Edit report"}]
+            )
+            self.assertEqual(final.json()["completed_count"], 3)
+        async with AsyncClient(
+            transport=ASGITransport(app=create_app(self.root, serve_frontend=False)),
+            base_url="http://127.0.0.1",
+        ) as restarted:
+            token = (await restarted.get("/api/v1/session")).json()["token"]
+            auth = {"Origin": "http://127.0.0.1", "X-Studio-Token": token}
+            self.assertEqual((await restarted.get(path, headers=auth)).json()["handoffs"], edges)
+
     async def test_collaboration_manual_contributions_and_persistence(self):
         headers = await self.headers()
         endpoint = "/api/v1/collaborations"
