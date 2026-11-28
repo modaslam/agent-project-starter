@@ -17,10 +17,13 @@
     "format": "biome format --write .",
     "format:check": "biome format .",
     "test": "vitest run",
-    "api:generate": "openapi-typescript openapi.json -o src/api/generated.ts"
+    "api:generate": "openapi-typescript openapi.json -o src/api/generated.ts",
+    "openui:generate": "node scripts/openui-prompt.mjs",
+    "openui:check": "node scripts/openui-prompt.mjs --check"
   },
   "dependencies": {
     "@openuidev/react-lang": "1.2.0",
+    "@openuidev/react-ui": "0.20.1",
     "@tanstack/react-query": "5.108.4",
     "lucide-react": "1.82.0",
     "openapi-fetch": "0.17.0",

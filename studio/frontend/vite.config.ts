@@ -7,6 +7,9 @@ export default defineConfig({
     host: '127.0.0.1',
     port: 5173,
     strictPort: true,
+    headers: {
+      'Content-Security-Policy': "img-src 'self' data:; font-src 'self' data:; object-src 'none'",
+    },
     proxy: {
       '/api': {
         target: 'http://127.0.0.1:8765',

@@ -1346,7 +1346,7 @@ class StudioApiTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(runs[0], prior["runs"][0])
         self.assertEqual(runs[0]["run"]["response_format"], "markdown")
         self.assertEqual(runs[1]["run"]["response_format"], "openui")
-        self.assertTrue(runs[1]["run"]["response"].startswith("root = Report("))
+        self.assertTrue(runs[1]["run"]["response"].startswith("root = Card("))
         self.assertEqual(runs[1]["run"]["status"], "COMPLETED")
         async with AsyncClient(
             transport=ASGITransport(app=create_app(self.root, serve_frontend=False)),

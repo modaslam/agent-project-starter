@@ -176,7 +176,7 @@ As of this guide's update:
 | Surface | State |
 | --- | --- |
 | Offline tests | 182 core tests passed locally on Linux in Phase 10; automated live acceptance and remote OS jobs pending |
-| Optional Studio | Phase 17 adds progressive OpenUI generative responses, local native interactions and composable layouts over the Phase 16 streaming model. Remote Studio matrix and live-provider verification pending. |
+| Optional Studio | Phase 17.1 uses the official OpenUI chat component library, native streaming parser and generated prompt over the Phase 16 streaming model. Remote Studio matrix and live-provider verification pending. |
 | Extracted archive | Successfully checked after packaging the preceding readiness changes; rechecked when this guide is packaged |
 | Remote CI | 12 jobs configured: Linux/macOS/Windows × Python 3.11/3.12/3.13/3.14; execution pending upload |
 | Codex native test | CLI 0.167.0-alpha.4 available; initialization failed due to read-only harness state location, before discovery |
@@ -270,11 +270,11 @@ Phase 15 adds the visual collaboration workflow editor and inspector (`Collabora
 
 Phase 16 adds a bounded text-only SSE adapter (`studio/backend/streaming.py`) for OpenAI/Claude and scripted demo progression, with optional stream fields that default off for existing API clients and on in the three browser interaction surfaces. Playground publishes partial progress through its existing run state; `live.py` exposes transient owner-scoped conversation/collaboration progress through independent read/cancel endpoints. Browser polling renders incremental Markdown and inert structured previews until terminal validation. Cancellation cooperatively stops consumption, discards partial data, records terminal status and does not promise remote termination/refund. New streaming Playground requests reserve an interrupted history marker before inference; Conversations and Collaboration retain their existing markers. No replay, automatic retries, migration, new dependencies or tool calls. See [streaming controls](studio/README.md#phase-16--streaming-responses-and-execution-controls).
 
-Phase 17 introduces `openui` as a third response format using the pinned OpenUI Lang React renderer and a custom Zod component library (`OpenUIResponse.tsx`). The bounded declarative program supports progressive display of validated named component statements and nested layouts, grids, groups, tabs, metrics, charts, tables, lists, callouts, progress bars and local draft-only forms/checklists. `openuiProgram.ts` canonicalizes the allowlisted tree before rendering, and no external actions, queries, mutations, tool providers or Gateway are enabled. The renderer is lazy-loaded, observability is disabled, and installation telemetry is denied. Existing provider adapters, streaming limits, original response persistence and approval controls are reused. See [OpenUI generative responses](studio/README.md#phase-17--openui-generative-responses).
+Phase 17 introduces `openui` as a third response format. Phase 17.1 replaces its original custom Zod components and literal parser with the pinned official `openuiChatLibrary` from `@openuidev/react-ui` and the OpenUI Lang React renderer's native parser (`OpenUIResponse.tsx`). The generated `studio/backend/openui_prompt.txt` is synchronized with `library.prompt()` through an offline generator and drift check. Native components, expressions and bindings render progressively; conversational actions stage editable drafts only when settled. No external tool provider, Query/Mutation, Cloud bundle or URL action dispatch is enabled. The renderer remains lazy-loaded, observability is disabled, and installation telemetry is denied. Existing provider adapters, streaming limits, original response persistence and approval controls are reused. See [OpenUI generative responses](studio/README.md#phase-17--openui-generative-responses).
 
 ## Planned development roadmap
 
-Status: Phase 17 implemented and verified locally. Phase 18–24 are proposed follow-up milestones requiring separate design and verification.
+Status: Phase 17.1 implements the official native OpenUI component library and prompt generation. Phase 18–24 are proposed follow-up milestones requiring separate design and verification.
 
 | Phase | Goal | Planned scope |
 | --- | --- | --- |
@@ -284,6 +284,7 @@ Status: Phase 17 implemented and verified locally. Phase 18–24 are proposed fo
 | 15 | Visual workflow configuration (implemented) | Visual editor and inspector for bounded benign collaboration workflows, four presets, validated dependencies, readiness and reusable configurations. Explicit contributions and reviewed handoffs only. |
 | 16 | Streaming and execution controls (implemented) | Provider SSE text streaming, incremental Markdown, inert structured previews, execution progress, cooperative cancellation and interrupted-request recovery. |
 | 17 | OpenUI integration (implemented) | Native OpenUI renderer, progressive component composition, grids, tabs, expandable groups, rich local interactions and safe fallback. |
+| 17.1 | Native OpenUI integration (implemented) | Official chat library and styles, native parser, generated prompt with drift check, local-only draft actions and no custom DSL restrictions. |
 | 18 | Agent organizations (proposed) | Persistent specialist teams, reusable roles and team configurations for benign tasks. |
 | 19 | Workflow improvements (proposed) | Visual configuration, drag-and-drop layout, reusable templates and execution inspection without autonomous dispatch. |
 | 20 | Advanced knowledge management (proposed) | Document uploads, reviewed chunk inspection, retrieval configuration and knowledge collections. |

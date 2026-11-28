@@ -31,6 +31,7 @@ def main() -> int:
         ([sys.executable, "-m", "pyright", "--project", "studio/pyrightconfig.json"], ROOT),
         ([npm, "run", "lint"], FRONTEND),
         ([npm, "run", "format:check"], FRONTEND),
+        ([npm, "run", "openui:check"], FRONTEND),
         ([npm, "run", "test"], FRONTEND),
         ([npm, "run", "build"], FRONTEND),
     ]

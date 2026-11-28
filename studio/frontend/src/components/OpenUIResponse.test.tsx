@@ -1,123 +1,109 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AgentResponse } from './AgentResponse';
 import { PartialResponse } from './LiveResponse';
-import { validateOpenUI } from './openuiProgram';
 
-afterEach(cleanup);
-const header = 'root = Report("Overview","Synthetic", [c1,c2,c3,c4,c5])\n';
-const metric = 'c1 = Metric("Count","42","Example")\n';
-const table = 'c2 = Table("Table",["Name"],[["Alice"]])\n';
-const chart = 'c3 = Chart("Chart",["A","B"],[4,-2])\n';
-const section = 'c4 = Section("Notes","Example notes")\n';
-const form = 'c5 = FollowUp("Follow-up",["Preference","Notes"],[["Summary","Details"],[]])';
-const program = header + metric + table + chart + section + form;
+beforeEach(() => {
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    },
+  );
+});
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+const header = 'root = Card([CardHeader("Overview"), summary, table, form])\n';
+const summary = 'summary = TextContent("Example **notes**")\n';
+const table = 'table = Table([Col("Name", ["Alice"]), Col("Count", [42], "number")])\n';
+const form =
+  'form = Form("review", Buttons([Button("Prepare follow-up", @ToAssistant("Review results"))]), [FormControl("Notes", Input("notes", "Add notes"))])';
+const program = header + summary + table + form;
 
-describe('OpenUI presentation', () => {
-  it('progressively renders validated completed statements and then enables local draft forms', async () => {
+describe('Native OpenUI presentation', () => {
+  it('renders native inline components and forward references progressively', async () => {
+    const { rerender } = render(<PartialResponse response={header + summary} format="openui" />);
+    expect(await screen.findByText('notes', {}, { timeout: 10000 })).toBeTruthy();
+    rerender(<PartialResponse response={header + summary + table} format="openui" />);
+    expect(await screen.findByText('Alice')).toBeTruthy();
+  }, 15000);
+
+  it('stages local form values only after terminal settlement', async () => {
     const onDraft = vi.fn();
     const { rerender } = render(
+      <AgentResponse response={program} format="openui" streaming onDraft={onDraft} />,
+    );
+    const field = await screen.findByPlaceholderText('Add notes');
+    expect((field as HTMLInputElement).disabled).toBe(true);
+    rerender(<AgentResponse response={program} format="openui" onDraft={onDraft} />);
+    fireEvent.change(field, { target: { value: 'Local note' } });
+    expect(onDraft).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Prepare follow-up' }));
+    expect(onDraft).toHaveBeenCalledTimes(1);
+    expect(onDraft.mock.calls[0]?.[0]).toContain('Local note');
+    expect(onDraft.mock.calls[0]?.[0]).toContain('Review results');
+  });
+
+  it('keeps history forms read-only', async () => {
+    render(<AgentResponse response={program} format="openui" />);
+    expect(((await screen.findByPlaceholderText('Add notes')) as HTMLInputElement).disabled).toBe(
+      true,
+    );
+  });
+
+  it('does not dispatch URL actions', async () => {
+    const onDraft = vi.fn();
+    const open = vi.spyOn(window, 'open').mockImplementation(() => null);
+    render(
       <AgentResponse
-        response={`${header}${metric}c2 = Table(`}
+        response={'root = Card([Buttons([Button("Open", @OpenUrl("https://example.invalid"))])])'}
         format="openui"
-        streaming
         onDraft={onDraft}
       />,
     );
-    expect(await screen.findByText('42')).toBeTruthy();
-    expect(screen.queryByRole('table')).toBeNull();
-    rerender(
-      <AgentResponse response={`${program}\n`} format="openui" streaming onDraft={onDraft} />,
-    );
-    expect(await screen.findByRole('table')).toBeTruthy();
-    expect(screen.getByText('Example notes')).toBeTruthy();
-    expect((screen.getByLabelText('Preference') as HTMLSelectElement).disabled).toBe(true);
-    expect(screen.queryByRole('button', { name: 'Add to prompt' })).toBeNull();
-    rerender(<AgentResponse response={program} format="openui" onDraft={onDraft} />);
-    fireEvent.change(await screen.findByLabelText('Preference'), { target: { value: 'Summary' } });
-    fireEvent.change(screen.getByLabelText('Notes'), { target: { value: 'Local note' } });
+    fireEvent.click(await screen.findByRole('button', { name: 'Open' }));
     expect(onDraft).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole('button', { name: 'Add to prompt' }));
-    expect(onDraft).toHaveBeenCalledTimes(1);
-    expect(onDraft.mock.calls[0]?.[0]).toContain('Local note');
+    expect(open).not.toHaveBeenCalled();
+    open.mockRestore();
   });
-  it('rejects dynamic expressions, unknown components, incomplete terminal output and invalid bounds', () => {
-    expect(validateOpenUI(program)).not.toBeNull();
-    expect(validateOpenUI(header + metric, true)).not.toBeNull();
-    expect(validateOpenUI(header + metric)).toBeNull();
-    const bad = [
-      'root = Report("A","B",[c1])\nc1 = Query("remote")',
-      'root = Report("A","B",[c1])\nc1 = Metric("A",@Run(x),"B")',
-      'root = Report("A","B",[c1])\nc1 = Metric("A",$value,"B")',
-      'root = Report("A","B",[c1,c1])\nc1 = Metric("A","1","B")',
-      'root = Report("A","B",[c1])\nc1 = Chart("A",["X"],[1e99])',
-      'root = Report("A","B",[c1])\nc1 = Table("A",["X"],[["1","2"]])',
-      'root = Report("A","B",[c1])\nc1 = Metric("A","1","B")\nc2 = Section("A","B")',
-    ];
-    for (const raw of bad) expect(validateOpenUI(raw)).toBeNull();
-  });
-  it('shows invalid terminal output as inert text and never invokes an action', async () => {
-    const onDraft = vi.fn();
-    render(
+
+  it('falls back to inert text for query or cloud bundles', async () => {
+    const { rerender } = render(
       <AgentResponse
-        response={'root = Query("https://example.invalid")'}
+        response={'root = Card([TextContent("Example")])\nq = Query("remote")'}
         format="openui"
-        onDraft={onDraft}
       />,
     );
     expect(await screen.findByText(/OpenUI response unavailable/)).toBeTruthy();
-    expect(screen.queryByRole('button')).toBeNull();
-    expect(onDraft).not.toHaveBeenCalled();
+    rerender(
+      <AgentResponse
+        response={']]>openui:scripts\nroot = Card([TextContent("Example")])'}
+        format="openui"
+      />,
+    );
+    expect(await screen.findByText(/OpenUI response unavailable/)).toBeTruthy();
   });
-  it('uses progressive OpenUI from the live response component', async () => {
-    render(<PartialResponse response={header + metric} format="openui" />);
-    expect(await screen.findByText('42')).toBeTruthy();
-  });
-  it('uses safe Markdown when the model chooses a text-only answer', async () => {
+
+  it('uses Markdown for plain answers', async () => {
     render(<AgentResponse response="**Plain answer**" format="openui" />);
     expect((await screen.findByText('Plain answer')).tagName).toBe('STRONG');
   });
-  it('renders native layouts, switchable tabs, progress and a draft-only checklist', async () => {
-    const onDraft = vi.fn();
-    const nested = [
-      'root = Report("Dashboard","Example",[c1,c2,c3])',
-      'c1 = Grid("Metrics",[c4,c5])',
-      'c4 = Progress("Complete",65,"Example progress")',
-      'c5 = Callout("Notice","Illustrative","info")',
-      'c2 = Tabs("Data",["First view","Second view"],[c6,c7])',
-      'c6 = Section("First","Initial content")',
-      'c7 = List("Second",["Second content"])',
-      'c3 = Checklist("Review",["Check assumptions","Check figures"])',
-    ].join('\n');
-    render(<AgentResponse response={nested} format="openui" onDraft={onDraft} />);
-    expect(await screen.findByText('65%')).toBeTruthy();
-    expect(screen.getByText('Initial content')).toBeTruthy();
-    expect(screen.queryByText('Second content')).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Second view' }));
-    expect(await screen.findByText('Second content')).toBeTruthy();
-    fireEvent.click(screen.getByLabelText('Check assumptions'));
-    expect(onDraft).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole('button', { name: 'Add checklist to prompt' }));
-    expect(onDraft.mock.calls[0]?.[0]).toContain('"checked": true');
-    expect(
-      validateOpenUI('root = Report("A","B",[c1])\nc1 = Grid("A",[c2])\nc2 = Group("B",[c1])'),
-    ).toBeNull();
-    expect(
-      validateOpenUI(
-        'root = Report("A","B",[c1,c2])\nc1 = Grid("A",[c2])\nc2 = Metric("B","1","C")',
-      ),
-    ).toBeNull();
-  });
-  it('treats code-like text in literal arguments as text', async () => {
+
+  it('allows local native tabs even on a read-only response', async () => {
     render(
       <AgentResponse
         response={
-          'root = Report("A","B",[c1])\nc1 = Section("Text","@Run(example) <script>literal</script>")'
+          'root = Card([Tabs([TabItem("a","First",[TextContent("Initial view")]),TabItem("b","Second",[TextContent("Other view")])])])'
         }
         format="openui"
       />,
     );
-    expect(await screen.findByText('@Run(example) <script>literal</script>')).toBeTruthy();
-    expect(document.querySelector('script')).toBeNull();
+    expect(await screen.findByText('Initial view')).toBeTruthy();
+    fireEvent.mouseDown(screen.getByRole('tab', { name: 'Second' }), { button: 0, ctrlKey: false });
+    expect(await screen.findByText('Other view')).toBeTruthy();
   });
 });

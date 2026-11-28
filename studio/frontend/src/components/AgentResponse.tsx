@@ -160,7 +160,7 @@ export function ResponseComponent({
 
 const OpenUIResponse = lazy(async () => {
   // The pinned renderer auto-mounts developer tools in development; Studio
-  // deliberately uses only the renderer and its closed component library.
+  // deliberately uses only the renderer and the official chat component library.
   Reflect.set(globalThis, Symbol.for('openui.devtools.autoMount'), true);
   return import('./OpenUIResponse').then((module) => ({ default: module.OpenUIResponse }));
 });
