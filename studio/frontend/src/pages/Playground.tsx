@@ -273,8 +273,8 @@ export function PlaygroundPage() {
       </div>
       <div className="form-message form-warning">
         Runs use the agent's effective provider and model. Completed, failed and cancelled runs are
-        saved locally with prompts and responses for 90 days. No tools, automatic retries or
-        conversational memory. Avoid submitting private data you cannot store locally.{' '}
+        saved locally with prompts and responses according to history settings. No tools, automatic
+        retries or conversational memory. Avoid submitting private data you cannot store locally.{' '}
         <Link to="/history">Open run history</Link>.
       </div>
       <FormMessage error={error} />

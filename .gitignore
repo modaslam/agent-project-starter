@@ -16,6 +16,7 @@ venv/
 .pytest_cache/
 
 .agent-state/
+studio-run-archive*.json
 runtime/config.local.json
 
 .ruff_cache/

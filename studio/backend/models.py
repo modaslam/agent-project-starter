@@ -200,23 +200,25 @@ class PlaygroundCancel(BaseModel):
 
 
 class PlaygroundEvent(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
     stage: Literal["accepted", "model_started", "model_finished", "cancel_requested", "finished"]
-    elapsed_ms: float
+    elapsed_ms: float = Field(ge=0, allow_inf_nan=False)
 
 
 class PlaygroundRun(BaseModel):
-    run_id: str
-    agent: str
+    model_config = ConfigDict(extra="forbid", strict=True)
+    run_id: str = Field(pattern=r"^[a-f0-9]{32}$")
+    agent: str = Field(min_length=1, max_length=64)
     provider: Literal["demo", "openai", "claude"]
-    model: str | None
+    model: str | None = Field(max_length=128)
     status: Literal["RUNNING", "CANCELLING", "CANCELLED", "COMPLETED", "FAILED"]
-    outcome: str | None = None
-    response: str | None = None
-    input_tokens: int | None = None
-    output_tokens: int | None = None
-    elapsed_ms: float = 0
+    outcome: str | None = Field(default=None, max_length=128)
+    response: str | None = Field(default=None, max_length=131072)
+    input_tokens: int | None = Field(default=None, ge=0)
+    output_tokens: int | None = Field(default=None, ge=0)
+    elapsed_ms: float = Field(default=0, ge=0, allow_inf_nan=False)
     history_saved: bool = False
-    events: list[PlaygroundEvent]
+    events: list[PlaygroundEvent] = Field(max_length=16)
 
 
 class PlaygroundState(BaseModel):
@@ -224,8 +226,8 @@ class PlaygroundState(BaseModel):
 
 
 class RunRecord(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-    saved_at: str
+    model_config = ConfigDict(extra="forbid", strict=True)
+    saved_at: str = Field(max_length=40)
     prompt: str = Field(max_length=16384)
     run: PlaygroundRun
 
@@ -246,6 +248,27 @@ class RunHistory(BaseModel):
     runs: list[RunSummary]
     retention_days: int
     capacity: int
+    archived_runs: list[RunSummary]
+    auto_archive: bool
+    archive_capacity: int
+
+
+class HistorySettings(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    retention_days: int = Field(default=90, ge=1, le=3650)
+    capacity: int = Field(default=200, ge=1, le=1000)
+    auto_archive: bool = False
+
+
+class ArchiveSelection(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    run_ids: list[str] = Field(min_length=1, max_length=2000)
+
+
+class ArchiveBundle(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    version: Literal[1]
+    records: list[RunRecord] = Field(min_length=1, max_length=2000)
 
 
 class CreationOptions(BaseModel):

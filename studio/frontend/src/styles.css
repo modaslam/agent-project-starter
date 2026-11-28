@@ -960,6 +960,27 @@ svg {
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 170px), 1fr));
   gap: 12px;
 }
+.history-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  margin: 8px 0;
+}
+.history-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.history-row > button {
+  flex: 1;
+  min-width: 0;
+}
+.history-check input[type="checkbox"],
+.history-row > input[type="checkbox"] {
+  width: auto;
+  flex-shrink: 0;
+}
 .evaluation-criterion {
   display: grid;
   gap: 10px;

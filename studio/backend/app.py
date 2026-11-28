@@ -21,6 +21,8 @@ from .models import (
     AgentCreate,
     AgentCreated,
     AgentEditor,
+    ArchiveBundle,
+    ArchiveSelection,
     ConfigEdit,
     CreationOptions,
     CredentialEdit,
@@ -29,6 +31,7 @@ from .models import (
     EvaluationReview,
     EvaluationSuite,
     Health,
+    HistorySettings,
     InstructionsEdit,
     KnowledgeCollection,
     KnowledgeEdit,
@@ -117,7 +120,8 @@ def create_app(root: Path = ROOT, *, serve_frontend: bool = True) -> FastAPI:
                 content_length = int(request.headers.get("content-length", "-1"))
             except ValueError:
                 content_length = -1
-            if not 0 <= content_length <= 262144 or request.headers.get("transfer-encoding"):
+            limit = 1048576 if request.url.path == "/api/v1/playground/history/import" else 262144
+            if not 0 <= content_length <= limit or request.headers.get("transfer-encoding"):
                 return JSONResponse({"detail": "Request body size is unsupported"}, status_code=413)
             if (
                 request.headers.get("content-type", "").split(";", 1)[0].strip().lower()
@@ -333,7 +337,8 @@ def create_app(root: Path = ROOT, *, serve_frontend: bool = True) -> FastAPI:
     def run_history(request: Request) -> RunHistory:
         require_token(request)
         try:
-            return playground.history.list()
+            with playground.lock:
+                return playground.history.list()
         except ManagementError:
             raise
         except (OSError, ValueError, sqlite3.Error, RuntimeError):
@@ -345,7 +350,8 @@ def create_app(root: Path = ROOT, *, serve_frontend: bool = True) -> FastAPI:
     def run_record(run_id: str, request: Request) -> RunRecord:
         require_token(request)
         try:
-            return playground.history.detail(run_id)
+            with playground.lock:
+                return playground.history.detail(run_id)
         except ManagementError:
             raise
         except (OSError, ValueError, sqlite3.Error, RuntimeError):
@@ -365,6 +371,83 @@ def create_app(root: Path = ROOT, *, serve_frontend: bool = True) -> FastAPI:
             raise
         except (OSError, ValueError, sqlite3.Error, RuntimeError):
             raise HTTPException(status_code=409, detail="Unable to delete stored run") from None
+
+    @app.put(
+        "/api/v1/playground/history/settings",
+        response_model=RunHistory,
+        operation_id="updateHistorySettings",
+    )
+    def history_settings(settings: HistorySettings, request: Request) -> RunHistory:
+        require_token(request, mutation=True)
+        try:
+            with playground.lock:
+                if playground.current and playground.current.status in ("RUNNING", "CANCELLING"):
+                    raise ManagementError(
+                        "Wait for the active run before changing history settings", 409
+                    )
+                playground.history.update_settings(settings)
+                return playground.history.list()
+        except ManagementError:
+            raise
+        except (OSError, ValueError, sqlite3.Error, RuntimeError):
+            raise HTTPException(
+                status_code=409, detail="Unable to change history settings"
+            ) from None
+
+    @app.post(
+        "/api/v1/playground/history/archive",
+        response_model=RunHistory,
+        operation_id="archiveRuns",
+    )
+    def archive_runs(selection: ArchiveSelection, request: Request) -> RunHistory:
+        require_token(request, mutation=True)
+        try:
+            with playground.lock:
+                playground.history.archive(selection.run_ids)
+                return playground.history.list()
+        except ManagementError:
+            raise
+        except (OSError, ValueError, sqlite3.Error, RuntimeError):
+            raise HTTPException(status_code=409, detail="Unable to archive selected runs") from None
+
+    @app.post(
+        "/api/v1/playground/history/export",
+        response_model=ArchiveBundle,
+        operation_id="exportArchive",
+    )
+    def export_archive(selection: ArchiveSelection, request: Request) -> ArchiveBundle:
+        require_token(request, mutation=True)
+        try:
+            with playground.lock:
+                return playground.history.export(selection.run_ids)
+        except ManagementError:
+            raise
+        except (OSError, ValueError, sqlite3.Error, RuntimeError):
+            raise HTTPException(status_code=409, detail="Unable to export selected runs") from None
+
+    @app.post(
+        "/api/v1/playground/history/import",
+        response_model=RunHistory,
+        operation_id="importArchive",
+    )
+    def import_archive(bundle: ArchiveBundle, request: Request) -> RunHistory:
+        require_token(request, mutation=True)
+        try:
+            with playground.lock:
+                if (
+                    playground.current
+                    and playground.current.status in ("RUNNING", "CANCELLING")
+                    and any(
+                        record.run.run_id == playground.current.run_id for record in bundle.records
+                    )
+                ):
+                    raise ManagementError("Archive contains an active run ID", 409)
+                playground.history.import_bundle(bundle)
+                return playground.history.list()
+        except ManagementError:
+            raise
+        except (OSError, ValueError, sqlite3.Error, RuntimeError):
+            raise HTTPException(status_code=409, detail="Unable to import archive") from None
 
     @app.post(
         "/api/v1/playground/run",

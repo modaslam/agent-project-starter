@@ -177,6 +177,10 @@ class StudioApiTests(unittest.IsolatedAsyncioTestCase):
                 "/api/v1/playground/history",
                 "/api/v1/playground/history/{run_id}",
                 "/api/v1/playground/history/delete",
+                "/api/v1/playground/history/settings",
+                "/api/v1/playground/history/archive",
+                "/api/v1/playground/history/export",
+                "/api/v1/playground/history/import",
                 "/api/v1/agents/options",
                 "/api/v1/agents",
                 "/api/v1/agents/{name}/editor",
@@ -198,6 +202,10 @@ class StudioApiTests(unittest.IsolatedAsyncioTestCase):
                 ("/api/v1/playground/run", "post"),
                 ("/api/v1/playground/cancel", "post"),
                 ("/api/v1/playground/history/delete", "post"),
+                ("/api/v1/playground/history/settings", "put"),
+                ("/api/v1/playground/history/archive", "post"),
+                ("/api/v1/playground/history/export", "post"),
+                ("/api/v1/playground/history/import", "post"),
                 ("/api/v1/agents/{name}/knowledge", "put"),
                 ("/api/v1/agents/{name}/knowledge/remove", "post"),
                 ("/api/v1/agents/{name}/knowledge/search", "post"),
@@ -464,6 +472,66 @@ class StudioApiTests(unittest.IsolatedAsyncioTestCase):
             self.assertIsNone(
                 (await restarted.get("/api/v1/playground/run", headers=auth)).json()["run"]
             )
+
+    async def test_archive_api_roundtrip_and_request_guards(self):
+        headers = await self.headers()
+        endpoint = "/api/v1/playground/history"
+        settings = {"retention_days": 30, "capacity": 4, "auto_archive": True}
+        self.assertEqual(
+            (await self.client.put(endpoint + "/settings", json=settings)).status_code, 403
+        )
+        updated = await self.client.put(endpoint + "/settings", headers=headers, json=settings)
+        self.assertEqual(updated.status_code, 200)
+        self.assertEqual(updated.json()["retention_days"], 30)
+        plan = (
+            await self.client.get("/api/v1/agents/text-assistant/playground", headers=headers)
+        ).json()
+        request = {
+            "agent": "text-assistant",
+            "revision": plan["revision"],
+            "prompt": "Archive fixture",
+            "approve_paid": False,
+        }
+        self.assertEqual(
+            (
+                await self.client.post("/api/v1/playground/run", headers=headers, json=request)
+            ).status_code,
+            202,
+        )
+        result = await self.wait_playground(headers)
+        selection = {"run_ids": [result["run_id"]]}
+        self.assertEqual(
+            (await self.client.post(endpoint + "/archive", json=selection)).status_code, 403
+        )
+        moved = await self.client.post(endpoint + "/archive", headers=headers, json=selection)
+        self.assertEqual(moved.status_code, 200)
+        self.assertEqual(moved.json()["runs"], [])
+        self.assertEqual(moved.json()["archived_runs"][0]["run_id"], result["run_id"])
+        exported = await self.client.post(endpoint + "/export", headers=headers, json=selection)
+        self.assertEqual(exported.status_code, 200)
+        bundle = exported.json()
+        self.assertEqual(bundle["records"][0]["run"], result)
+        imported = await self.client.post(endpoint + "/import", headers=headers, json=bundle)
+        self.assertEqual(len(imported.json()["archived_runs"]), 1)
+        bundle["records"][0]["prompt"] = "Conflict"
+        self.assertEqual(
+            (
+                await self.client.post(endpoint + "/import", headers=headers, json=bundle)
+            ).status_code,
+            409,
+        )
+        bundle["records"][0]["run"]["status"] = "RUNNING"
+        self.assertEqual(
+            (
+                await self.client.post(endpoint + "/import", headers=headers, json=bundle)
+            ).status_code,
+            422,
+        )
+        self.assertIsNone(
+            (await self.client.get("/api/v1/playground/run", headers=headers)).json()["run"]
+        )
+        detail = await self.client.get(endpoint + "/" + result["run_id"], headers=headers)
+        self.assertEqual(detail.json()["prompt"], request["prompt"])
 
     async def test_history_write_failure_is_visible_without_retrying_run(self):
         headers = await self.headers()

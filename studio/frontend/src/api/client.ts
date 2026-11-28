@@ -16,6 +16,8 @@ export type PlaygroundStart = components['schemas']['PlaygroundStart'];
 export type RunHistory = components['schemas']['RunHistory'];
 export type RunRecord = components['schemas']['RunRecord'];
 export type RunSummary = components['schemas']['RunSummary'];
+export type ArchiveBundle = components['schemas']['ArchiveBundle'];
+export type HistorySettings = components['schemas']['HistorySettings'];
 export type EvaluationCase = components['schemas']['EvaluationCase'];
 export type EvaluationSuite = components['schemas']['EvaluationSuite'];
 export type EvaluationCreate = components['schemas']['EvaluationCreate'];
@@ -72,6 +74,42 @@ export async function deleteRunRecord(run_id: string): Promise<RunHistory> {
     headers: await sessionHeaders(),
   });
   if (!result.data) throw apiError(result.error, 'Could not delete stored run.');
+  return result.data;
+}
+
+export async function archiveRuns(run_ids: string[]): Promise<RunHistory> {
+  const result = await api.POST('/api/v1/playground/history/archive', {
+    body: { run_ids },
+    headers: await sessionHeaders(),
+  });
+  if (!result.data) throw apiError(result.error, 'Could not archive runs.');
+  return result.data;
+}
+
+export async function updateHistorySettings(body: HistorySettings): Promise<RunHistory> {
+  const result = await api.PUT('/api/v1/playground/history/settings', {
+    body,
+    headers: await sessionHeaders(),
+  });
+  if (!result.data) throw apiError(result.error, 'Could not update history settings.');
+  return result.data;
+}
+
+export async function exportArchive(run_ids: string[]): Promise<ArchiveBundle> {
+  const result = await api.POST('/api/v1/playground/history/export', {
+    body: { run_ids },
+    headers: await sessionHeaders(),
+  });
+  if (!result.data) throw apiError(result.error, 'Could not export archive.');
+  return result.data;
+}
+
+export async function importArchive(body: ArchiveBundle): Promise<RunHistory> {
+  const result = await api.POST('/api/v1/playground/history/import', {
+    body,
+    headers: await sessionHeaders(),
+  });
+  if (!result.data) throw apiError(result.error, 'Could not import archive.');
   return result.data;
 }
 

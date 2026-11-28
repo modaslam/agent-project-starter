@@ -234,6 +234,50 @@
         "title": "AgentSummary",
         "type": "object"
       },
+      "ArchiveBundle": {
+        "additionalProperties": false,
+        "properties": {
+          "records": {
+            "items": {
+              "$ref": "#/components/schemas/RunRecord"
+            },
+            "maxItems": 2000,
+            "minItems": 1,
+            "title": "Records",
+            "type": "array"
+          },
+          "version": {
+            "const": 1,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "records"
+        ],
+        "title": "ArchiveBundle",
+        "type": "object"
+      },
+      "ArchiveSelection": {
+        "additionalProperties": false,
+        "properties": {
+          "run_ids": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 2000,
+            "minItems": 1,
+            "title": "Run Ids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "run_ids"
+        ],
+        "title": "ArchiveSelection",
+        "type": "object"
+      },
       "ConfigEdit": {
         "additionalProperties": false,
         "properties": {
@@ -767,6 +811,32 @@
         "title": "Health",
         "type": "object"
       },
+      "HistorySettings": {
+        "additionalProperties": false,
+        "properties": {
+          "auto_archive": {
+            "default": false,
+            "title": "Auto Archive",
+            "type": "boolean"
+          },
+          "capacity": {
+            "default": 200,
+            "maximum": 1000.0,
+            "minimum": 1.0,
+            "title": "Capacity",
+            "type": "integer"
+          },
+          "retention_days": {
+            "default": 90,
+            "maximum": 3650.0,
+            "minimum": 1.0,
+            "title": "Retention Days",
+            "type": "integer"
+          }
+        },
+        "title": "HistorySettings",
+        "type": "object"
+      },
       "InstructionsEdit": {
         "additionalProperties": false,
         "properties": {
@@ -1001,8 +1071,10 @@
         "type": "object"
       },
       "PlaygroundEvent": {
+        "additionalProperties": false,
         "properties": {
           "elapsed_ms": {
+            "minimum": 0.0,
             "title": "Elapsed Ms",
             "type": "number"
           },
@@ -1091,13 +1163,17 @@
         "type": "object"
       },
       "PlaygroundRun": {
+        "additionalProperties": false,
         "properties": {
           "agent": {
+            "maxLength": 64,
+            "minLength": 1,
             "title": "Agent",
             "type": "string"
           },
           "elapsed_ms": {
             "default": 0,
+            "minimum": 0.0,
             "title": "Elapsed Ms",
             "type": "number"
           },
@@ -1105,6 +1181,7 @@
             "items": {
               "$ref": "#/components/schemas/PlaygroundEvent"
             },
+            "maxItems": 16,
             "title": "Events",
             "type": "array"
           },
@@ -1116,6 +1193,7 @@
           "input_tokens": {
             "anyOf": [
               {
+                "minimum": 0.0,
                 "type": "integer"
               },
               {
@@ -1127,6 +1205,7 @@
           "model": {
             "anyOf": [
               {
+                "maxLength": 128,
                 "type": "string"
               },
               {
@@ -1138,6 +1217,7 @@
           "outcome": {
             "anyOf": [
               {
+                "maxLength": 128,
                 "type": "string"
               },
               {
@@ -1149,6 +1229,7 @@
           "output_tokens": {
             "anyOf": [
               {
+                "minimum": 0.0,
                 "type": "integer"
               },
               {
@@ -1169,6 +1250,7 @@
           "response": {
             "anyOf": [
               {
+                "maxLength": 131072,
                 "type": "string"
               },
               {
@@ -1178,6 +1260,7 @@
             "title": "Response"
           },
           "run_id": {
+            "pattern": "^[a-f0-9]{32}$",
             "title": "Run Id",
             "type": "string"
           },
@@ -1411,6 +1494,21 @@
       },
       "RunHistory": {
         "properties": {
+          "archive_capacity": {
+            "title": "Archive Capacity",
+            "type": "integer"
+          },
+          "archived_runs": {
+            "items": {
+              "$ref": "#/components/schemas/RunSummary"
+            },
+            "title": "Archived Runs",
+            "type": "array"
+          },
+          "auto_archive": {
+            "title": "Auto Archive",
+            "type": "boolean"
+          },
           "capacity": {
             "title": "Capacity",
             "type": "integer"
@@ -1430,7 +1528,10 @@
         "required": [
           "runs",
           "retention_days",
-          "capacity"
+          "capacity",
+          "archived_runs",
+          "auto_archive",
+          "archive_capacity"
         ],
         "title": "RunHistory",
         "type": "object"
@@ -1447,6 +1548,7 @@
             "$ref": "#/components/schemas/PlaygroundRun"
           },
           "saved_at": {
+            "maxLength": 40,
             "title": "Saved At",
             "type": "string"
           }
@@ -2296,6 +2398,44 @@
         "summary": "Run History"
       }
     },
+    "/api/v1/playground/history/archive": {
+      "post": {
+        "operationId": "archiveRuns",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ArchiveSelection"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunHistory"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Archive Runs"
+      }
+    },
     "/api/v1/playground/history/delete": {
       "post": {
         "operationId": "deleteRunRecord",
@@ -2332,6 +2472,120 @@
           }
         },
         "summary": "Delete Run Record"
+      }
+    },
+    "/api/v1/playground/history/export": {
+      "post": {
+        "operationId": "exportArchive",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ArchiveSelection"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ArchiveBundle"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Export Archive"
+      }
+    },
+    "/api/v1/playground/history/import": {
+      "post": {
+        "operationId": "importArchive",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ArchiveBundle"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunHistory"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Import Archive"
+      }
+    },
+    "/api/v1/playground/history/settings": {
+      "put": {
+        "operationId": "updateHistorySettings",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HistorySettings"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunHistory"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "History Settings"
       }
     },
     "/api/v1/playground/history/{run_id}": {

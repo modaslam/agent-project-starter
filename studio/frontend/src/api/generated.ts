@@ -278,6 +278,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/playground/history/archive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Archive Runs */
+        post: operations["archiveRuns"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/playground/history/delete": {
         parameters: {
             query?: never;
@@ -289,6 +306,57 @@ export interface paths {
         put?: never;
         /** Delete Run Record */
         post: operations["deleteRunRecord"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/playground/history/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Export Archive */
+        post: operations["exportArchive"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/playground/history/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Import Archive */
+        post: operations["importArchive"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/playground/history/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** History Settings */
+        put: operations["updateHistorySettings"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -465,6 +533,21 @@ export interface components {
             tool_count?: number | null;
             /** Version */
             version?: string | null;
+        };
+        /** ArchiveBundle */
+        ArchiveBundle: {
+            /** Records */
+            records: components["schemas"]["RunRecord"][];
+            /**
+             * Version
+             * @constant
+             */
+            version: 1;
+        };
+        /** ArchiveSelection */
+        ArchiveSelection: {
+            /** Run Ids */
+            run_ids: string[];
         };
         /** ConfigEdit */
         ConfigEdit: {
@@ -655,6 +738,24 @@ export interface components {
              * @constant
              */
             status: "OK";
+        };
+        /** HistorySettings */
+        HistorySettings: {
+            /**
+             * Auto Archive
+             * @default false
+             */
+            auto_archive: boolean;
+            /**
+             * Capacity
+             * @default 200
+             */
+            capacity: number;
+            /**
+             * Retention Days
+             * @default 90
+             */
+            retention_days: number;
         };
         /** InstructionsEdit */
         InstructionsEdit: {
@@ -888,6 +989,12 @@ export interface components {
         };
         /** RunHistory */
         RunHistory: {
+            /** Archive Capacity */
+            archive_capacity: number;
+            /** Archived Runs */
+            archived_runs: components["schemas"]["RunSummary"][];
+            /** Auto Archive */
+            auto_archive: boolean;
             /** Capacity */
             capacity: number;
             /** Retention Days */
@@ -1512,6 +1619,39 @@ export interface operations {
             };
         };
     };
+    archiveRuns: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ArchiveSelection"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunHistory"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     deleteRunRecord: {
         parameters: {
             query?: never;
@@ -1522,6 +1662,105 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["PlaygroundCancel"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunHistory"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    exportArchive: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ArchiveSelection"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ArchiveBundle"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    importArchive: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ArchiveBundle"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunHistory"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    updateHistorySettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HistorySettings"];
             };
         };
         responses: {

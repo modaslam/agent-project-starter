@@ -301,7 +301,7 @@ function ExecutionView({ runId }: { runId: string }) {
       )}
       <p className="form-description">
         Events are polled only while the latest run is active. Terminal runs are available in local
-        history for 90 days unless deleted.
+        history according to your retention settings, or in the archive until explicitly deleted.
       </p>
     </>
   );
