@@ -110,6 +110,7 @@ def inspect(
             f".agent-state/{name}/ (runtime state, logs and metrics)",
             "Run history and archived runs",
             "Evaluation reviews",
+            "Conversation notebooks",
             "Provider credentials and external data",
         ],
         can_duplicate=can_duplicate and not active_run,

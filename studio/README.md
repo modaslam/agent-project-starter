@@ -2,7 +2,7 @@
 
 Studio is a local developer UI for the repository's existing Python agent runtime. It is intentionally part of this template so it can evolve alongside the CLI without duplicating configuration and orchestration logic. The core repository has no Studio dependency and works without Node or FastAPI at runtime.
 
-## Phase 10 capabilities
+## Phase 11 capabilities
 
 - Local vector indexing and corpus-context semantic/hybrid retrieval over private per-agent notes. Manage and rebuild derived SQLite indexes, preview ranked excerpts in Knowledge and Playground, and explicitly add reviewed excerpts to the editable prompt. No external embedding model or network request is required.
 
@@ -129,7 +129,15 @@ History defaults to 200 records for 90 days, with automatic archival disabled. T
 
 Archives, settings and active history are plaintext in the same gitignored SQLite database; exports are explicit downloads and may contain private text. Keep export files outside the repository or in a gitignored location. Archived data is not encrypted or securely erased by deletion. Records imported from another workspace are user-supplied historical evidence, not verified execution receipts.
 
-Evaluation reviews and notes keep their existing local stores. Run history is not conversational memory; Studio does not automatically reuse historical prompts or responses. Planned follow-ups: persistent conversational sessions, optional pretrained local embeddings, and separate judge report review.
+Evaluation reviews and notes keep their existing local stores. Run history is not conversational memory; Studio does not automatically reuse historical prompts or responses.
+
+## Conversation notebooks (Phase 11)
+
+Open Conversations, choose an agent and enter a title. Add saved runs from active or archived history belonging to the same agent. Alternatively, open a run in History and select Save to new conversation. Threads contain independent copies of terminal run transcripts. Duplicate run IDs within a thread are rejected. Rename, archive or restore a thread; archived threads are read-only until restored. Delete requires the exact thread title and preserves original history.
+
+Notebooks persist in the gitignored plaintext database `.agent-state/studio-conversations.sqlite3`, independently of history retention and agent lifecycle. Limits are 64 threads, 32 runs and 1 MiB per thread. No provider calls, prompt injection, replay or multi-turn execution occur. Playground remains single-turn; notebooks are manually curated transcripts. Deletion is not secure erasure.
+
+The sidebar groups Workspace, Interact, Analyze and System. Conversations appears before Playground in Interact. Each saved run displays reported token counts, elapsed time and an expandable execution diagram from its own saved events, even if its original history entry is gone. This is recorded execution telemetry, not the model's private reasoning.
 
 ## Stack and boundaries
 

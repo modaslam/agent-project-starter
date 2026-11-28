@@ -176,7 +176,7 @@ As of this guide's update:
 | Surface | State |
 | --- | --- |
 | Offline tests | 182 core tests passed locally on Linux in Phase 10; automated live acceptance and remote OS jobs pending |
-| Optional Studio | Phase 10 local vector retrieval: 55 backend and 33 UI tests passed locally; remote Studio matrix and live-provider verification pending. Dropdown CSS cascade tested; rendered desktop/mobile smoke pending. |
+| Optional Studio | Phase 11 conversation notebooks in `.agent-state/studio-conversations.sqlite3`; manual thread management and independent saved transcripts. Playground remains single-turn. Remote Studio matrix and live-provider verification pending. |
 | Extracted archive | Successfully checked after packaging the preceding readiness changes; rechecked when this guide is packaged |
 | Remote CI | 12 jobs configured: Linux/macOS/Windows × Python 3.11/3.12/3.13/3.14; execution pending upload |
 | Codex native test | CLI 0.167.0-alpha.4 available; initialization failed due to read-only harness state location, before discovery |

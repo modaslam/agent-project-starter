@@ -1,0 +1,204 @@
+"""Persistent, manually curated local conversation notebooks; no inference execution."""
+
+import re
+import secrets
+from contextlib import contextmanager
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Iterator
+
+from pydantic import BaseModel, ConfigDict, Field
+
+from runtime.definitions import project_file, validate_name
+from runtime.environment import environment
+from runtime.storage import SQLiteStore
+
+from .history import NO_EXPIRY, History
+from .management import ManagementError, reject_credentials
+from .models import (
+    ConversationChange,
+    ConversationCreate,
+    ConversationIndex,
+    ConversationSummary,
+    ConversationThread,
+    RunRecord,
+)
+from .service import agent_names
+
+PATH = ".agent-state/studio-conversations.sqlite3"
+PREFIX = "conversation:"
+CAPACITY = 64
+RUN_CAPACITY = 32
+MAX_BYTES = 1048576
+
+
+def now() -> str:
+    return datetime.now(timezone.utc).isoformat()
+
+
+class Notebook(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    id: str = Field(pattern=r"^[a-f0-9]{32}$")
+    agent: str = Field(min_length=1, max_length=64)
+    title: str = Field(min_length=1, max_length=120)
+    created_at: str = Field(max_length=40)
+    updated_at: str = Field(max_length=40)
+    archived: bool = False
+    runs: list[RunRecord] = Field(max_length=RUN_CAPACITY)
+
+
+class Conversations:
+    def __init__(self, root: Path, history: History):
+        self.root = root
+        self.history = history
+
+    @contextmanager
+    def store(self, create: bool = False) -> Iterator[SQLiteStore | None]:
+        path = project_file(self.root, PATH)
+        if not path.exists() and not create:
+            yield None
+            return
+        if path.exists() and not path.is_file():
+            raise ManagementError("Invalid local conversation database", 409)
+        db = SQLiteStore(path)
+        try:
+            yield db
+        finally:
+            db.close()
+
+    def key(self, ident: str) -> str:
+        if not re.fullmatch(r"[a-f0-9]{32}", ident):
+            raise ManagementError("Conversation not found", 404)
+        return PREFIX + ident
+
+    def title(self, value: str) -> str:
+        title = value.strip()
+        if not title or any(ord(c) < 32 for c in title):
+            raise ManagementError("Enter a nonempty conversation title")
+        reject_credentials(title, environment(self.root))
+        return title
+
+    def validate(self, notebook: Notebook) -> None:
+        validate_name(notebook.agent)
+        self.title(notebook.title)
+        for timestamp in (notebook.created_at, notebook.updated_at):
+            if datetime.fromisoformat(timestamp).tzinfo is None:
+                raise ManagementError("Invalid conversation timestamp", 409)
+        env = environment(self.root)
+        reject_credentials(notebook.model_dump_json(), env)
+        ids = set()
+        for record in notebook.runs:
+            self.history.validate(record, env)
+            if record.run.agent != notebook.agent or record.run.run_id in ids:
+                raise ManagementError("Invalid conversation run association", 409)
+            ids.add(record.run.run_id)
+        if len(notebook.model_dump_json().encode()) > MAX_BYTES:
+            raise ManagementError("Conversation exceeds its local size limit", 409)
+
+    def load(self, db: SQLiteStore | None, ident: str) -> tuple[str, Notebook]:
+        row = db.get(self.key(ident)) if db else None
+        if not row:
+            raise ManagementError("Conversation not found", 404)
+        revision, raw = row
+        notebook = Notebook.model_validate(raw)
+        if notebook.id != ident:
+            raise ManagementError("Invalid conversation ID", 409)
+        self.validate(notebook)
+        return revision, notebook
+
+    def summary(self, notebook: Notebook) -> ConversationSummary:
+        return ConversationSummary(
+            id=notebook.id,
+            agent=notebook.agent,
+            title=notebook.title,
+            created_at=notebook.created_at,
+            updated_at=notebook.updated_at,
+            archived=notebook.archived,
+            run_count=len(notebook.runs),
+        )
+
+    def detail(self, revision: str, notebook: Notebook) -> ConversationThread:
+        return ConversationThread(
+            **self.summary(notebook).model_dump(), revision=revision, runs=notebook.runs
+        )
+
+    def list(self) -> ConversationIndex:
+        with self.store() as db:
+            keys = db.keys(PREFIX) if db else []
+            if len(keys) > CAPACITY:
+                raise ManagementError("Conversation database exceeds local capacity", 409)
+            summaries = [self.summary(self.load(db, key[len(PREFIX) :])[1]) for key in keys]
+        summaries.sort(
+            key=lambda item: (datetime.fromisoformat(item.updated_at), item.id), reverse=True
+        )
+        return ConversationIndex(threads=summaries, capacity=CAPACITY, run_capacity=RUN_CAPACITY)
+
+    def get(self, ident: str) -> ConversationThread:
+        with self.store() as db:
+            return self.detail(*self.load(db, ident))
+
+    def source_record(self, agent: str, run_id: str) -> RunRecord:
+        record = self.history.detail(run_id)
+        if record.run.agent != agent:
+            raise ManagementError("Select a saved run belonging to the conversation agent", 409)
+        return record
+
+    def create(self, request: ConversationCreate) -> ConversationThread:
+        validate_name(request.agent)
+        runs = [self.source_record(request.agent, request.run_id)] if request.run_id else []
+        if not runs and request.agent not in agent_names(self.root):
+            raise ManagementError(
+                "Agent not found; select a saved run to create a historical conversation", 404
+            )
+        timestamp = now()
+        notebook = Notebook(
+            id=secrets.token_hex(16),
+            agent=request.agent,
+            title=self.title(request.title),
+            created_at=timestamp,
+            updated_at=timestamp,
+            runs=runs,
+        )
+        self.validate(notebook)
+        with self.store(create=True) as db:
+            assert db is not None
+            if len(db.keys(PREFIX)) >= CAPACITY:
+                raise ManagementError("Conversation capacity reached; delete a notebook first", 409)
+            revision = db.put(self.key(notebook.id), notebook.model_dump(mode="json"), 0, NO_EXPIRY)
+        return self.detail(revision, notebook)
+
+    def change(self, ident: str, request: ConversationChange) -> ConversationThread | None:
+        with self.store() as db:
+            revision, notebook = self.load(db, ident)
+            assert db is not None
+            if revision != request.revision:
+                raise ManagementError("Conversation changed; refresh before editing", 409)
+            if request.action == "delete":
+                if request.confirmation != notebook.title:
+                    raise ManagementError("Enter the exact conversation title to confirm deletion")
+                db.delete(self.key(ident), revision)
+                return None
+            if request.action == "restore":
+                if not notebook.archived:
+                    raise ManagementError("Conversation is already active", 409)
+                notebook.archived = False
+            elif notebook.archived:
+                raise ManagementError("Restore the conversation before editing", 409)
+            elif request.action == "archive":
+                notebook.archived = True
+            elif request.action == "rename":
+                notebook.title = self.title(request.title or "")
+            elif request.action == "append":
+                if not request.run_id:
+                    raise ManagementError("Select a saved run")
+                if any(record.run.run_id == request.run_id for record in notebook.runs):
+                    raise ManagementError("Run already exists in this conversation", 409)
+                if len(notebook.runs) >= RUN_CAPACITY:
+                    raise ManagementError(
+                        "Conversation run capacity reached; create another notebook", 409
+                    )
+                notebook.runs.append(self.source_record(notebook.agent, request.run_id))
+            notebook.updated_at = now()
+            self.validate(notebook)
+            updated = db.put(self.key(ident), notebook.model_dump(mode="json"), revision, NO_EXPIRY)
+            return self.detail(updated, notebook)

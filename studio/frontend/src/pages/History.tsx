@@ -112,6 +112,12 @@ function RunDetails({
         <Link className="button secondary" to={`/workflows?run=${encodeURIComponent(id)}`}>
           <GitBranch size={16} /> View flowchart
         </Link>
+        <Link
+          className="button secondary"
+          to={`/conversations?agent=${encodeURIComponent(record.run.agent)}&run=${encodeURIComponent(id)}`}
+        >
+          Save to new conversation
+        </Link>
         {!archived && (
           <button
             className="button secondary"

@@ -1,6 +1,8 @@
 # ADR 0002: Optional, local Agent Studio
 
-Status: extended in Phase 10 (2026-11-28).
+Status: extended in Phase 11 (2026-11-28).
+
+Phase 11 uses a separate gitignored SQLite database for manually curated agent-scoped conversation notebooks. Explicit copies of saved terminal runs survive source history expiration and deletion. Revision checks protect modifications, and archived notebooks can be restored. No inference or automatic transcript reuse is introduced.
 
 Keep the UI in the starter under studio/, with distinct optional Python and Node dependency locks and a dedicated verification command. The runtime and CLI must not import Studio. Start with a single trusted local workspace; avoid a hosted or multi-tenant assumption. FastAPI handles typed contracts and derives OpenAPI. React/TypeScript/Vite provide a separate application with route boundaries, server-state caching, shared UI tokens, and a generated client. No additional database is required; future session and metric views should use existing runtime abstractions.
 

@@ -279,6 +279,47 @@ class RunRecord(BaseModel):
     run: PlaygroundRun
 
 
+class ConversationSummary(BaseModel):
+    id: str
+    agent: str
+    title: str
+    created_at: str
+    updated_at: str
+    archived: bool
+    run_count: int
+
+
+class ConversationThread(ConversationSummary):
+    revision: str
+    runs: list[RunRecord]
+
+
+class ConversationIndex(BaseModel):
+    threads: list[ConversationSummary]
+    capacity: int
+    run_capacity: int
+
+
+class ConversationCreate(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    agent: str = Field(min_length=1, max_length=64)
+    title: str = Field(min_length=1, max_length=120)
+    run_id: str | None = Field(default=None, pattern=r"^[a-f0-9]{32}$")
+
+
+class ConversationChange(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    action: Literal["append", "rename", "archive", "restore", "delete"]
+    revision: str = Field(pattern=r"^[a-f0-9]{32}$")
+    run_id: str | None = Field(default=None, pattern=r"^[a-f0-9]{32}$")
+    title: str | None = Field(default=None, max_length=120)
+    confirmation: str | None = Field(default=None, max_length=120)
+
+
+class ConversationChanged(BaseModel):
+    thread: ConversationThread | None
+
+
 class RunSummary(BaseModel):
     run_id: str
     saved_at: str

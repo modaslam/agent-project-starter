@@ -148,7 +148,16 @@ svg {
 .sidebar nav {
   display: flex;
   flex-direction: column;
-  gap: 5px;
+  gap: 16px;
+  overflow-y: auto;
+  min-height: 0;
+}
+.sidebar-group {
+  display: grid;
+  gap: 3px;
+}
+.sidebar-group .sidebar-section-label {
+  padding-bottom: 5px;
 }
 .nav-link {
   display: flex;
@@ -176,6 +185,11 @@ svg {
   margin-top: auto;
   border-top: 1px solid #33415a;
   padding: 17px 7px 0;
+  flex-shrink: 0;
+}
+.conversation-message {
+  display: grid;
+  gap: 6px;
 }
 .sidebar-mode {
   display: flex;
@@ -1160,6 +1174,9 @@ select:not([multiple]):not([size]) {
   background-color: #f7f9fc;
   background-image: radial-gradient(#cdd8e8 1px, transparent 1px);
   background-size: 16px 16px;
+}
+.conversation-turn .workflow-layout {
+  grid-template-columns: minmax(0, 1fr);
 }
 .workflow-canvas-label {
   display: flex;

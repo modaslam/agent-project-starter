@@ -21,6 +21,10 @@ import {
   getPlaygroundPlan,
   getPlaygroundRun,
   getRunHistory,
+  getConversations,
+  getConversation,
+  createConversation,
+  changeConversation,
   getRunRecord,
   deleteRunRecord,
   archiveRuns,
@@ -62,6 +66,10 @@ vi.mock('./api/client', () => ({
   getPlaygroundPlan: vi.fn(),
   getPlaygroundRun: vi.fn(),
   getRunHistory: vi.fn(),
+  getConversations: vi.fn(),
+  getConversation: vi.fn(),
+  createConversation: vi.fn(),
+  changeConversation: vi.fn(),
   getRunRecord: vi.fn(),
   deleteRunRecord: vi.fn(),
   archiveRuns: vi.fn(),
@@ -206,6 +214,127 @@ afterEach(() => {
 });
 
 describe('Studio workspace', () => {
+  it('groups interactions before analysis and renders copied run flowcharts without fetching history detail', async () => {
+    const thread = {
+      id: 'a'.repeat(32),
+      agent: 'diagnostics',
+      title: 'Example notebook',
+      created_at: '2026-11-28T12:00:00Z',
+      updated_at: '2026-11-28T12:00:00Z',
+      archived: false,
+      run_count: 1,
+      revision: 'b'.repeat(32),
+      runs: [
+        {
+          saved_at: '2026-11-28T12:00:00Z',
+          prompt: 'Saved question',
+          run: {
+            run_id: 'c'.repeat(32),
+            agent: 'diagnostics',
+            provider: 'demo' as const,
+            model: null,
+            status: 'COMPLETED' as const,
+            history_saved: true,
+            response: 'Saved response',
+            elapsed_ms: 100,
+            input_tokens: 12,
+            output_tokens: 8,
+            events: [{ stage: 'finished' as const, elapsed_ms: 100 }],
+          },
+        },
+      ],
+    };
+    vi.mocked(getConversations).mockResolvedValue({
+      threads: [thread],
+      capacity: 64,
+      run_capacity: 32,
+    });
+    vi.mocked(getConversation).mockResolvedValue(thread);
+    vi.mocked(getRunHistory).mockResolvedValue({
+      runs: [],
+      archived_runs: [],
+      capacity: 200,
+      retention_days: 90,
+      auto_archive: false,
+      archive_capacity: 2000,
+    });
+    show('/conversations');
+    const nav = screen.getByRole('navigation', { name: 'Main navigation' });
+    expect(Array.from(nav.querySelectorAll('a')).map((link) => link.textContent)).toEqual([
+      'Overview',
+      'Agents',
+      'Providers',
+      'Conversations',
+      'Playground',
+      'Knowledge',
+      'Workflows',
+      'Evaluations',
+      'History',
+      'Readiness',
+    ]);
+    fireEvent.click(await screen.findByRole('button', { name: /Example notebook/ }));
+    expect(await screen.findByText('Saved response')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'View execution flowchart' }));
+    expect(
+      await screen.findByRole('region', { name: 'Recorded conversation run diagram' }),
+    ).toBeTruthy();
+    expect(screen.getByRole('button', { name: /Run finished/ })).toBeTruthy();
+    expect(getRunRecord).not.toHaveBeenCalled();
+    expect(startPlaygroundRun).not.toHaveBeenCalled();
+  });
+  it('creates a named notebook and requires exact title to delete it without inference', async () => {
+    const thread = {
+      id: 'a'.repeat(32),
+      agent: 'diagnostics',
+      title: 'Research notes',
+      created_at: '2026-11-28T12:00:00Z',
+      updated_at: '2026-11-28T12:00:00Z',
+      archived: false,
+      run_count: 0,
+      revision: 'b'.repeat(32),
+      runs: [],
+    };
+    vi.mocked(getConversations).mockResolvedValue({ threads: [], capacity: 64, run_capacity: 32 });
+    vi.mocked(createConversation).mockResolvedValue(thread);
+    vi.mocked(getConversation).mockResolvedValue(thread);
+    vi.mocked(getRunHistory).mockResolvedValue({
+      runs: [],
+      archived_runs: [],
+      capacity: 200,
+      retention_days: 90,
+      auto_archive: false,
+      archive_capacity: 2000,
+    });
+    vi.mocked(changeConversation).mockResolvedValue(null);
+    show('/conversations');
+    await screen.findByRole('option', { name: 'diagnostics' });
+    fireEvent.change(await screen.findByLabelText('Conversation agent'), {
+      target: { value: 'diagnostics' },
+    });
+    fireEvent.change(screen.getByLabelText('Conversation title'), {
+      target: { value: 'Research notes' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Create conversation' }));
+    await waitFor(() => expect(getConversation).toHaveBeenCalled());
+    await waitFor(() => expect(getRunHistory).toHaveBeenCalled());
+    fireEvent.click(await screen.findByRole('button', { name: 'Delete conversation' }));
+    const button = (await screen.findByRole('button', {
+      name: 'Confirm deletion',
+    })) as HTMLButtonElement;
+    expect(button.disabled).toBe(true);
+    fireEvent.change(screen.getByLabelText('Type exact conversation title'), {
+      target: { value: 'Research notes' },
+    });
+    fireEvent.click(button);
+    await waitFor(() =>
+      expect(changeConversation).toHaveBeenCalledWith(thread.id, {
+        action: 'delete',
+        revision: thread.revision,
+        confirmation: thread.title,
+      }),
+    );
+    expect(startPlaygroundRun).not.toHaveBeenCalled();
+  });
   it('applies one centered chevron and trailing padding to single-select controls', () => {
     render(
       <>

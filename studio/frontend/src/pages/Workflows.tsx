@@ -90,7 +90,7 @@ function configurationNodes(agent: Agent): DiagramNode[] {
   ];
 }
 
-function runNodes(run: PlaygroundRun): DiagramNode[] {
+export function runNodes(run: PlaygroundRun): DiagramNode[] {
   return run.events.map((event, index) => {
     const finished = event.stage === 'finished';
     const title =

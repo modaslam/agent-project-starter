@@ -96,3 +96,7 @@ Local Linux Python 3.12 / Node 24 verification: 182 core regression tests, 50 St
 ## Studio Phase 10 update
 
 Local Linux Python 3.12 / Node 24 verification: 182 core regression tests, 55 Studio backend tests, and 33 UI tests passed. Core quality, schema/client drift, type checks, lint, formatting and production build passed. New regressions cover persistent deterministic vector snapshots, related excerpts with zero literal matching terms, hybrid ranking, agent isolation, stale revision rejection, index clear/rebuild, authenticated requests, and explicit Playground evidence transfer with paid consent reset. The dropdown CSS cascade test verifies centered 16px chevrons, 12px right inset, 38px trailing padding for form/filter/readiness selects and unchanged multi-select appearance. No provider calls were made. Rendered desktop/mobile smoke could not run because the Chromium executable was missing; remote matrix verification remains pending. Retrieval quality is corpus-dependent; no pretrained neural embedding benchmark was run.
+
+## Studio Phase 11 update
+
+182 core, 57 Studio backend and 34 frontend tests passed locally. Quality checks, schema/client drift, type checks, lint, formatting and production build passed. Notebook regression tests cover persistence, independence from source history deletion, archive and restore, agent isolation, duplicate run rejection, stale revisions and exact-title deletion. No live provider calls were made. Browser and remote matrix checks remain pending.

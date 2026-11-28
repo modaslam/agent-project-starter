@@ -15,6 +15,7 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 from runtime.definitions import ROOT, toolset_names
 
 from . import evaluation, knowledge, lifecycle, vectors
+from .conversations import Conversations
 from .credentials import Provider, inventory, update
 from .discovery import Catalog
 from .management import ManagementError, create_agent, save_config, save_instructions, snapshot
@@ -25,6 +26,11 @@ from .models import (
     ArchiveBundle,
     ArchiveSelection,
     ConfigEdit,
+    ConversationChange,
+    ConversationChanged,
+    ConversationCreate,
+    ConversationIndex,
+    ConversationThread,
     CreationOptions,
     CredentialEdit,
     EvaluationCreate,
@@ -74,6 +80,7 @@ def create_app(root: Path = ROOT, *, serve_frontend: bool = True) -> FastAPI:
     edits = threading.RLock()
     playground = Playground(root)
     catalog = Catalog(root)
+    conversations = Conversations(root, playground.history)
 
     @app.exception_handler(RequestValidationError)
     async def invalid_input(request: Request, exc: RequestValidationError):
@@ -409,6 +416,75 @@ def create_app(root: Path = ROOT, *, serve_frontend: bool = True) -> FastAPI:
             raise
         except (OSError, ValueError, sqlite3.Error, RuntimeError):
             raise HTTPException(status_code=409, detail="Unable to read run history") from None
+
+    @app.get(
+        "/api/v1/conversations", response_model=ConversationIndex, operation_id="getConversations"
+    )
+    def get_conversations(request: Request) -> ConversationIndex:
+        require_token(request)
+        try:
+            with edits:
+                return conversations.list()
+        except ManagementError:
+            raise
+        except (OSError, ValueError, RuntimeError, sqlite3.Error):
+            raise HTTPException(
+                status_code=409, detail="Unable to read local conversations"
+            ) from None
+
+    @app.post(
+        "/api/v1/conversations",
+        response_model=ConversationThread,
+        status_code=201,
+        operation_id="createConversation",
+    )
+    def create_conversation(body: ConversationCreate, request: Request) -> ConversationThread:
+        require_token(request, mutation=True)
+        try:
+            with edits, playground.lock:
+                return conversations.create(body)
+        except ManagementError:
+            raise
+        except (OSError, ValueError, RuntimeError, sqlite3.Error):
+            raise HTTPException(
+                status_code=409, detail="Unable to create local conversation"
+            ) from None
+
+    @app.get(
+        "/api/v1/conversations/{ident}",
+        response_model=ConversationThread,
+        operation_id="getConversation",
+    )
+    def get_conversation(ident: str, request: Request) -> ConversationThread:
+        require_token(request)
+        try:
+            with edits:
+                return conversations.get(ident)
+        except ManagementError:
+            raise
+        except (OSError, ValueError, RuntimeError, sqlite3.Error):
+            raise HTTPException(
+                status_code=409, detail="Unable to read local conversation"
+            ) from None
+
+    @app.post(
+        "/api/v1/conversations/{ident}/change",
+        response_model=ConversationChanged,
+        operation_id="changeConversation",
+    )
+    def change_conversation(
+        ident: str, body: ConversationChange, request: Request
+    ) -> ConversationChanged:
+        require_token(request, mutation=True)
+        try:
+            with edits, playground.lock:
+                return ConversationChanged(thread=conversations.change(ident, body))
+        except ManagementError:
+            raise
+        except (OSError, ValueError, RuntimeError, sqlite3.Error):
+            raise HTTPException(
+                status_code=409, detail="Unable to change local conversation"
+            ) from None
 
     @app.get(
         "/api/v1/playground/history/{run_id}", response_model=RunRecord, operation_id="getRunRecord"

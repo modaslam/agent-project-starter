@@ -19,6 +19,9 @@ export type PlaygroundState = components['schemas']['PlaygroundState'];
 export type PlaygroundStart = components['schemas']['PlaygroundStart'];
 export type RunHistory = components['schemas']['RunHistory'];
 export type RunRecord = components['schemas']['RunRecord'];
+export type ConversationThread = components['schemas']['ConversationThread'];
+export type ConversationCreate = components['schemas']['ConversationCreate'];
+export type ConversationChange = components['schemas']['ConversationChange'];
 export type RunSummary = components['schemas']['RunSummary'];
 export type ArchiveBundle = components['schemas']['ArchiveBundle'];
 export type HistorySettings = components['schemas']['HistorySettings'];
@@ -37,6 +40,41 @@ export type RetrievalHit = components['schemas']['RetrievalHit'];
 export type RetrievalMode = components['schemas']['KnowledgeRetrieval']['mode'];
 
 const api = createClient<paths>({ baseUrl: '' });
+
+export async function getConversations(signal?: AbortSignal) {
+  const result = await api.GET('/api/v1/conversations', {
+    headers: await sessionHeaders(signal),
+    signal,
+  });
+  if (!result.data) throw apiError(result.error, 'Could not load conversations.');
+  return result.data;
+}
+
+export async function getConversation(ident: string, signal?: AbortSignal) {
+  const result = await api.GET('/api/v1/conversations/{ident}', {
+    params: { path: { ident } },
+    headers: await sessionHeaders(signal),
+    signal,
+  });
+  if (!result.data) throw apiError(result.error, 'Could not load conversation.');
+  return result.data;
+}
+
+export async function createConversation(body: ConversationCreate) {
+  const result = await api.POST('/api/v1/conversations', { body, headers: await sessionHeaders() });
+  if (!result.data) throw apiError(result.error, 'Could not create conversation.');
+  return result.data;
+}
+
+export async function changeConversation(ident: string, body: ConversationChange) {
+  const result = await api.POST('/api/v1/conversations/{ident}/change', {
+    params: { path: { ident } },
+    body,
+    headers: await sessionHeaders(),
+  });
+  if (!result.data) throw apiError(result.error, 'Could not change conversation.');
+  return result.data.thread;
+}
 
 function apiError(error: unknown, fallback: string): Error {
   if (

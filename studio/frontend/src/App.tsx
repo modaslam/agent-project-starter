@@ -6,6 +6,7 @@ import {
   ClipboardCheck,
   Gauge,
   History,
+  MessageSquare,
   GitBranch,
   KeyRound,
   LayoutDashboard,
@@ -21,22 +22,40 @@ import { Overview } from './pages/Overview';
 import { KnowledgePage } from './pages/Knowledge';
 import { EvaluationsPage } from './pages/Evaluations';
 import { HistoryPage } from './pages/History';
+import { ConversationsPage } from './pages/Conversations';
 import { PlaygroundPage } from './pages/Playground';
 import { ProvidersPage } from './pages/Providers';
 import { ReadinessPage } from './pages/Readiness';
 import { WorkflowsPage } from './pages/Workflows';
 
-const links = [
-  { to: '/', label: 'Overview', icon: LayoutDashboard },
-  { to: '/agents', label: 'Agents', icon: Bot },
-  { to: '/providers', label: 'Providers', icon: KeyRound },
-  { to: '/playground', label: 'Playground', icon: Play },
-  { to: '/knowledge', label: 'Knowledge', icon: BookOpen },
-  { to: '/workflows', label: 'Workflows', icon: GitBranch },
-  { to: '/evaluations', label: 'Evaluations', icon: ClipboardCheck },
-  { to: '/history', label: 'History', icon: History },
-  { to: '/readiness', label: 'Readiness', icon: ShieldCheck },
+const groups = [
+  {
+    label: 'Workspace',
+    links: [
+      { to: '/', label: 'Overview', icon: LayoutDashboard },
+      { to: '/agents', label: 'Agents', icon: Bot },
+      { to: '/providers', label: 'Providers', icon: KeyRound },
+    ],
+  },
+  {
+    label: 'Interact',
+    links: [
+      { to: '/conversations', label: 'Conversations', icon: MessageSquare },
+      { to: '/playground', label: 'Playground', icon: Play },
+      { to: '/knowledge', label: 'Knowledge', icon: BookOpen },
+    ],
+  },
+  {
+    label: 'Analyze',
+    links: [
+      { to: '/workflows', label: 'Workflows', icon: GitBranch },
+      { to: '/evaluations', label: 'Evaluations', icon: ClipboardCheck },
+      { to: '/history', label: 'History', icon: History },
+    ],
+  },
+  { label: 'System', links: [{ to: '/readiness', label: 'Readiness', icon: ShieldCheck }] },
 ];
+const links = groups.flatMap((group) => group.links);
 
 export function App() {
   const location = useLocation();
@@ -65,20 +84,24 @@ export function App() {
             <small>Developer workspace</small>
           </span>
         </Link>
-        <div className="sidebar-section-label">WORKSPACE</div>
         <nav aria-label="Main navigation">
-          {links.map(({ to, label, icon: Icon }) => (
-            <NavLink
-              to={to}
-              end={to === '/'}
-              key={to}
-              aria-label={label}
-              className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`}
-            >
-              <Icon size={19} />
-              <span>{label}</span>
-              {location.pathname === to && <ChevronRight className="nav-chevron" size={15} />}
-            </NavLink>
+          {groups.map((group) => (
+            <section className="sidebar-group" key={group.label} aria-label={group.label}>
+              <div className="sidebar-section-label">{group.label.toUpperCase()}</div>
+              {group.links.map(({ to, label, icon: Icon }) => (
+                <NavLink
+                  to={to}
+                  end={to === '/'}
+                  key={to}
+                  aria-label={label}
+                  className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`}
+                >
+                  <Icon size={19} />
+                  <span>{label}</span>
+                  {location.pathname === to && <ChevronRight className="nav-chevron" size={15} />}
+                </NavLink>
+              ))}
+            </section>
           ))}
         </nav>
         <div className="sidebar-bottom">
@@ -125,6 +148,7 @@ export function App() {
             <Route path="/workflows" element={<WorkflowsPage />} />
             <Route path="/evaluations" element={<EvaluationsPage />} />
             <Route path="/history" element={<HistoryPage />} />
+            <Route path="/conversations" element={<ConversationsPage />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
         </main>
