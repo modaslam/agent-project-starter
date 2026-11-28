@@ -6,6 +6,8 @@ export type Workspace = components['schemas']['Workspace'];
 export type Readiness = components['schemas']['Readiness'];
 export type AgentCreate = components['schemas']['AgentCreate'];
 export type AgentEditor = components['schemas']['AgentEditor'];
+export type LifecyclePreview = components['schemas']['LifecyclePreview'];
+export type LifecycleChange = components['schemas']['LifecycleChange'];
 export type EditableSettings = components['schemas']['EditableSettings'];
 export type ProviderStatus = components['schemas']['ProviderStatus'];
 export type Providers = components['schemas']['Providers'];
@@ -285,6 +287,29 @@ export async function getAgentEditor(name: string, signal?: AbortSignal): Promis
     signal,
   });
   if (!result.data) throw apiError(result.error, 'Could not load agent settings.');
+  return result.data;
+}
+
+export async function getAgentLifecycle(
+  name: string,
+  signal?: AbortSignal,
+): Promise<LifecyclePreview> {
+  const result = await api.GET('/api/v1/agents/{name}/lifecycle', {
+    params: { path: { name } },
+    headers: await sessionHeaders(signal),
+    signal,
+  });
+  if (!result.data) throw apiError(result.error, 'Could not inspect agent lifecycle.');
+  return result.data;
+}
+
+export async function changeAgentLifecycle(name: string, body: LifecycleChange) {
+  const result = await api.POST('/api/v1/agents/{name}/lifecycle', {
+    params: { path: { name } },
+    body,
+    headers: await sessionHeaders(),
+  });
+  if (!result.data) throw apiError(result.error, 'Could not change agent lifecycle.');
   return result.data;
 }
 

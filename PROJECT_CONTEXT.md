@@ -175,8 +175,8 @@ As of this guide's update:
 
 | Surface | State |
 | --- | --- |
-| Offline tests | 182 core tests passed locally on Linux in Phase 8.1; automated live acceptance and remote OS jobs pending |
-| Optional Studio | Phase 8.1 history archival: 38 backend and 24 UI tests passed locally; remote Studio matrix and live-provider verification pending. Phase 2 desktop/mobile browser creation, editing and readiness smoke previously passed. |
+| Offline tests | 182 core tests passed locally on Linux in Phase 8.2; automated live acceptance and remote OS jobs pending |
+| Optional Studio | Phase 8.2 agent lifecycle: 41 backend and 27 UI tests passed locally; remote Studio matrix and live-provider verification pending. Phase 2 desktop/mobile browser creation, editing and readiness smoke previously passed. |
 | Extracted archive | Successfully checked after packaging the preceding readiness changes; rechecked when this guide is packaged |
 | Remote CI | 12 jobs configured: Linux/macOS/Windows × Python 3.11/3.12/3.13/3.14; execution pending upload |
 | Codex native test | CLI 0.167.0-alpha.4 available; initialization failed due to read-only harness state location, before discovery |
@@ -251,3 +251,5 @@ Phase 7 adds `studio/backend/evaluation.py` and the Evaluations page: read-only 
 Phase 8 adds `studio/backend/history.py` and History UI using the existing SQLiteStore in `.agent-state/studio-runs.sqlite3`. Terminal Playground results and prompts survive restarts, with 90-day retention, 200-record capacity, confirmed deletion, filtered metrics and historical execution diagrams. No active-run recovery or automatic memory retrieval. Existing evaluation and knowledge storage is unchanged.
 
 Phase 8.1 extends the same database with atomic single/batch archive moves, persisted retention/capacity settings, opt-in archival at expiry or capacity pressure, and a separate Archives view with filtered metrics, response inspection and existing historical flowcharts. Versioned JSON bundles support bounded import/export, validation and ID-based deduplication; archives do not expire and have a 2,000-record cap. The policy runs on history/latest reads, settings changes and run preflight/save; there is no background archival worker. Default retention and capacity remain 90 days and 200 records. All persistent data remains local and gitignored. See [Studio history](studio/README.md#run-history-and-monitoring).
+
+Phase 8.2 adds `studio/backend/lifecycle.py` and the Agent library Manage dialog: revision-bound archive/restore of canonical four-file generated scaffolds, exact-name confirmed deletion, and duplication through the initializer with fresh scope and runtime paths. Archived scaffolds live under `.agent-state/studio-archived-agents/`; incomplete deletion cleanup remains under `.agent-state/studio-deleted-agents/`. The tracked knowledge profile, notes, runtime data, run history, evaluations and provider credentials are preserved. Built-ins, custom/extra files, symlinks and active Studio runs are protected; independently launched CLI runs are outside Studio's visibility. See [agent lifecycle](studio/README.md#agent-lifecycle-phase-82).

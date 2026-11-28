@@ -64,7 +64,13 @@ export function ErrorPanel({ onRetry, message }: { onRetry: () => void; message:
   );
 }
 
-export function AgentTable({ agents }: { agents: Agent[] }) {
+export function AgentTable({
+  agents,
+  onManage,
+}: {
+  agents: Agent[];
+  onManage?: (name: string) => void;
+}) {
   if (!agents.length) return <div className="state-panel">No agents found.</div>;
   return (
     <section className="table-scroll" aria-label="Agent table">
@@ -122,6 +128,15 @@ export function AgentTable({ agents }: { agents: Agent[] }) {
                   >
                     Check <ArrowUpRight size={14} aria-hidden="true" />
                   </Link>
+                  {agent.source === 'project' && onManage && (
+                    <button
+                      type="button"
+                      className="text-link"
+                      onClick={() => onManage(agent.name)}
+                    >
+                      Manage
+                    </button>
+                  )}
                 </div>
               </td>
             </tr>

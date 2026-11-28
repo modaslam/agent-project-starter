@@ -9,13 +9,13 @@ from pathlib import Path
 from typing import Any
 
 from runtime.config import settings
-from runtime.definitions import get_definition, project_file, toolset_names
+from runtime.definitions import get_definition, project_file, toolset_names, validate_name
 from runtime.environment import environment
 from runtime.initializer import SetupError, apply_initialization, plan_initialization
 from runtime.sessions import identifier, namespace
 
 from .models import AgentCreate, AgentEditor, ConfigEdit, EditableSettings, InstructionsEdit
-from .service import agent_names, safe_label
+from .service import ARCHIVED_AGENTS, agent_names, safe_label
 
 
 class ManagementError(ValueError):
@@ -76,6 +76,8 @@ def create_agent(root: Path, request: AgentCreate) -> str:
     validate_model(request.model, env)
     if not request.purpose.strip() or request.toolset not in toolset_names():
         raise ManagementError("Enter a purpose and choose a registered toolset")
+    if project_file(root, f"{ARCHIVED_AGENTS}/{validate_name(request.name)}").exists():
+        raise ManagementError("Agent is archived; restore it or choose a different name", 409)
     try:
         plan = plan_initialization(
             request.name,

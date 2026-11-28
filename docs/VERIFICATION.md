@@ -84,3 +84,7 @@ Local Linux Python 3.12 / Node 24 verification: 182 core regression tests, 29 St
 ## Studio Phase 8.1 update
 
 Local Linux Python 3.12 / Node 24 verification: 182 core regression tests, 38 Studio HTTP/API and history service tests, and 24 UI tests passed. Core quality, generated schema/client drift, static type checks, lint, formatting and production build passed. New regressions cover atomic manual archival, restart persistence, retention/capacity archival, legacy expired rows, archive capacity protection, settings changes, validated import/export and deduplication, credential rejection, archive browsing and historical flowcharts, and authenticated requests. No live provider calls were made. Manual desktop/mobile browser checks and remote matrix verification remain pending.
+
+## Studio Phase 8.2 update
+
+Local Linux Python 3.12 / Node 24 verification: 182 core regression tests, 41 Studio backend tests, and 27 UI tests passed. Core quality, schema/client drift, static type checks, lint, formatting and production build passed. Lifecycle regressions cover authenticated preview and mutation, exact-name deletion, stale revisions, archive/restore byte preservation, archive persistence across app restart, duplicate scope and paths, built-in/custom-file protection, active/cancelling run protection, preserved profile/notes/runtime/history/evaluation/credential files, and reviewed deletion/restoration/duplication UI. No live provider calls were made. Manual desktop/mobile browser checks and remote matrix remain pending.

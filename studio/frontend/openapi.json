@@ -1055,6 +1055,105 @@
         "title": "KnowledgeSearch",
         "type": "object"
       },
+      "LifecycleChange": {
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "enum": [
+              "archive",
+              "restore",
+              "delete",
+              "duplicate"
+            ],
+            "title": "Action",
+            "type": "string"
+          },
+          "confirmation": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confirmation"
+          },
+          "new_name": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "New Name"
+          },
+          "revision": {
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Revision",
+            "type": "string"
+          }
+        },
+        "required": [
+          "action",
+          "revision"
+        ],
+        "title": "LifecycleChange",
+        "type": "object"
+      },
+      "LifecyclePreview": {
+        "properties": {
+          "active_run": {
+            "title": "Active Run",
+            "type": "boolean"
+          },
+          "archived": {
+            "title": "Archived",
+            "type": "boolean"
+          },
+          "can_duplicate": {
+            "title": "Can Duplicate",
+            "type": "boolean"
+          },
+          "files": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Files",
+            "type": "array"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "preserved": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Preserved",
+            "type": "array"
+          },
+          "revision": {
+            "title": "Revision",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "archived",
+          "active_run",
+          "revision",
+          "files",
+          "preserved",
+          "can_duplicate"
+        ],
+        "title": "LifecyclePreview",
+        "type": "object"
+      },
       "PlaygroundCancel": {
         "additionalProperties": false,
         "properties": {
@@ -1713,6 +1812,13 @@
             "title": "Api Version",
             "type": "string"
           },
+          "archived_agents": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Archived Agents",
+            "type": "array"
+          },
           "environment_status": {
             "enum": [
               "ready",
@@ -1735,6 +1841,7 @@
         "required": [
           "name",
           "agents",
+          "archived_agents",
           "environment_status"
         ],
         "title": "Workspace",
@@ -2123,6 +2230,92 @@
           }
         },
         "summary": "Search Knowledge"
+      }
+    },
+    "/api/v1/agents/{name}/lifecycle": {
+      "get": {
+        "operationId": "getAgentLifecycle",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "title": "Name",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LifecyclePreview"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Lifecycle Preview"
+      },
+      "post": {
+        "operationId": "changeAgentLifecycle",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "title": "Name",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LifecycleChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentCreated"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Lifecycle Change"
       }
     },
     "/api/v1/agents/{name}/playground": {

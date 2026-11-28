@@ -26,6 +26,23 @@ class UnknownAgent(ValueError):
     pass
 
 
+ARCHIVED_AGENTS = ".agent-state/studio-archived-agents"
+
+
+def archived_names(root: Path) -> list[str]:
+    folder = project_file(root, ARCHIVED_AGENTS)
+    names: list[str] = []
+    if folder.is_dir():
+        for candidate in sorted(folder.iterdir()):
+            try:
+                name = validate_name(candidate.name)
+                if candidate.is_dir() and not candidate.is_symlink():
+                    names.append(name)
+            except ValueError:
+                continue
+    return names
+
+
 def agent_names(root: Path) -> dict[str, Literal["builtin", "project"]]:
     names: dict[str, Literal["builtin", "project"]] = {
         name: "builtin" for name in builtin_definition_names()
@@ -115,6 +132,7 @@ def workspace(root: Path) -> Workspace:
         name=root.name or "workspace",
         environment_status="ready" if env is not None else "invalid",
         agents=[summary(root, name, source, env)[0] for name, source in agent_names(root).items()],
+        archived_agents=archived_names(root),
     )
 
 

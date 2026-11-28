@@ -430,6 +430,12 @@ svg {
 .text-link:hover {
   text-decoration: underline;
 }
+button.text-link {
+  border: 0;
+  background: none;
+  padding: 0;
+  cursor: pointer;
+}
 .table-scroll {
   overflow-x: auto;
   position: relative;
@@ -975,6 +981,30 @@ svg {
 .history-row > button {
   flex: 1;
   min-width: 0;
+}
+.lifecycle-dialog {
+  width: min(600px, calc(100% - 32px));
+  max-height: calc(100dvh - 48px);
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 0;
+  color: inherit;
+  box-shadow: 0 16px 48px rgba(20, 30, 50, 0.2);
+}
+.lifecycle-dialog::backdrop {
+  background: rgba(20, 30, 50, 0.42);
+}
+.lifecycle-files {
+  margin: 0;
+  padding-left: 20px;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.button.danger {
+  background: #b42318;
+  border-color: #b42318;
+  color: white;
 }
 .history-check input[type="checkbox"],
 .history-row > input[type="checkbox"] {

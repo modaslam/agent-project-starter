@@ -14,7 +14,7 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from runtime.definitions import ROOT, toolset_names
 
-from . import evaluation, knowledge
+from . import evaluation, knowledge, lifecycle
 from .credentials import Provider, inventory, update
 from .management import ManagementError, create_agent, save_config, save_instructions, snapshot
 from .models import (
@@ -38,6 +38,8 @@ from .models import (
     KnowledgeRemove,
     KnowledgeResults,
     KnowledgeSearch,
+    LifecycleChange,
+    LifecyclePreview,
     PlaygroundCancel,
     PlaygroundPlan,
     PlaygroundRun,
@@ -145,7 +147,8 @@ def create_app(root: Path = ROOT, *, serve_frontend: bool = True) -> FastAPI:
     @app.get("/api/v1/workspace", response_model=Workspace, operation_id="getWorkspace")
     def get_workspace() -> Workspace:
         try:
-            return workspace(root)
+            with edits:
+                return workspace(root)
         except (OSError, ValueError, RuntimeError):
             raise HTTPException(status_code=503, detail="Workspace inventory unavailable") from None
 
@@ -154,7 +157,8 @@ def create_app(root: Path = ROOT, *, serve_frontend: bool = True) -> FastAPI:
     )
     def get_readiness(name: str, include_dev: bool = False) -> Readiness:
         try:
-            return readiness(root, name, include_dev=include_dev)
+            with edits:
+                return readiness(root, name, include_dev=include_dev)
         except UnknownAgent:
             raise HTTPException(status_code=404, detail="Agent not found") from None
         except (OSError, ValueError, RuntimeError):
@@ -522,6 +526,51 @@ def create_app(root: Path = ROOT, *, serve_frontend: bool = True) -> FastAPI:
         except (OSError, ValueError, RuntimeError):
             raise HTTPException(
                 status_code=422, detail="Unable to create agent; check inputs and local permissions"
+            ) from None
+
+    def has_active_run(name: str) -> bool:
+        current = playground.current
+        return bool(
+            current and current.agent == name and current.status in ("RUNNING", "CANCELLING")
+        )
+
+    @app.get(
+        "/api/v1/agents/{name}/lifecycle",
+        response_model=LifecyclePreview,
+        operation_id="getAgentLifecycle",
+    )
+    def lifecycle_preview(name: str, request: Request) -> LifecyclePreview:
+        require_token(request)
+        try:
+            with edits, playground.lock:
+                return lifecycle.inspect(root, name, has_active_run(name))[0]
+        except ManagementError:
+            raise
+        except (OSError, ValueError, TypeError, RuntimeError):
+            raise HTTPException(
+                status_code=409, detail="Agent files cannot be safely managed in Studio"
+            ) from None
+
+    @app.post(
+        "/api/v1/agents/{name}/lifecycle",
+        response_model=AgentCreated,
+        operation_id="changeAgentLifecycle",
+    )
+    def lifecycle_change(
+        name: str, request: LifecycleChange, http_request: Request
+    ) -> AgentCreated:
+        require_token(http_request, mutation=True)
+        try:
+            with edits, playground.lock:
+                return AgentCreated(
+                    name=lifecycle.change(root, name, request, has_active_run(name))
+                )
+        except ManagementError:
+            raise
+        except (OSError, ValueError, TypeError, RuntimeError):
+            raise HTTPException(
+                status_code=409,
+                detail="Agent lifecycle operation rejected; review local files and target name",
             ) from None
 
     @app.get(

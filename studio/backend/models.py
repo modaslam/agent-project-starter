@@ -22,6 +22,7 @@ class Workspace(BaseModel):
     api_version: Literal["v1"] = "v1"
     mode: Literal["local-workspace"] = "local-workspace"
     agents: list[AgentSummary]
+    archived_agents: list[str]
     environment_status: Literal["ready", "invalid"]
 
 
@@ -286,6 +287,24 @@ class AgentCreate(BaseModel):
 
 class AgentCreated(BaseModel):
     name: str
+
+
+class LifecyclePreview(BaseModel):
+    name: str
+    archived: bool
+    active_run: bool
+    revision: str
+    files: list[str]
+    preserved: list[str]
+    can_duplicate: bool
+
+
+class LifecycleChange(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    action: Literal["archive", "restore", "delete", "duplicate"]
+    revision: str = Field(pattern=r"^[a-f0-9]{64}$")
+    confirmation: str | None = Field(default=None, max_length=64)
+    new_name: str | None = Field(default=None, max_length=64)
 
 
 class EditableSettings(BaseModel):

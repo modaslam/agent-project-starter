@@ -23,6 +23,8 @@ import {
   archiveRuns,
   updateHistorySettings,
   importArchive,
+  getAgentLifecycle,
+  changeAgentLifecycle,
   getWorkspace,
   getKnowledge,
   saveKnowledge,
@@ -55,6 +57,8 @@ vi.mock('./api/client', () => ({
   updateHistorySettings: vi.fn(),
   exportArchive: vi.fn(),
   importArchive: vi.fn(),
+  getAgentLifecycle: vi.fn(),
+  changeAgentLifecycle: vi.fn(),
   startPlaygroundRun: vi.fn(),
   cancelPlaygroundRun: vi.fn(),
   saveCredential: vi.fn(),
@@ -89,6 +93,7 @@ const workspace: Workspace = {
   api_version: 'v1',
   mode: 'local-workspace',
   agents: [diagnostics, example],
+  archived_agents: [],
   environment_status: 'ready',
 };
 
@@ -172,6 +177,103 @@ afterEach(() => {
 });
 
 describe('Studio workspace', () => {
+  it('requires the exact agent name before submitting lifecycle deletion', async () => {
+    const preview = {
+      name: example.name,
+      archived: false,
+      active_run: false,
+      can_duplicate: true,
+      revision: 'a'.repeat(64),
+      files: ['runtime/agents/test-agent/definition.json', 'runtime/agents/test-agent/config.json'],
+      preserved: ['Run history', 'Provider credentials'],
+    };
+    vi.mocked(getAgentLifecycle).mockResolvedValue(preview);
+    vi.mocked(changeAgentLifecycle).mockImplementation(async () => {
+      vi.mocked(getWorkspace).mockResolvedValue({ ...workspace, agents: [diagnostics] });
+      return { name: example.name };
+    });
+    show('/agents');
+    fireEvent.click(await screen.findByRole('button', { name: 'Manage' }));
+    expect(await screen.findByRole('dialog', { name: 'Manage test-agent' })).toBeTruthy();
+    expect(await screen.findByText('runtime/agents/test-agent/definition.json')).toBeTruthy();
+    fireEvent.change(screen.getByLabelText('Action'), { target: { value: 'delete' } });
+    const confirm = screen.getByRole('button', { name: 'Confirm deletion' }) as HTMLButtonElement;
+    expect(confirm.disabled).toBe(true);
+    fireEvent.change(screen.getByLabelText('Type the exact agent name to confirm deletion'), {
+      target: { value: 'TEST-AGENT' },
+    });
+    expect(confirm.disabled).toBe(true);
+    fireEvent.change(screen.getByLabelText('Type the exact agent name to confirm deletion'), {
+      target: { value: 'test-agent' },
+    });
+    expect(confirm.disabled).toBe(false);
+    fireEvent.click(confirm);
+    expect(await screen.findByText('test-agent deleted.')).toBeTruthy();
+    expect(changeAgentLifecycle).toHaveBeenCalledWith('test-agent', {
+      action: 'delete',
+      revision: preview.revision,
+      confirmation: 'test-agent',
+    });
+  });
+
+  it('restores an archived agent without exposing built-in lifecycle actions', async () => {
+    const archived = { ...workspace, agents: [diagnostics], archived_agents: ['test-agent'] };
+    vi.mocked(getWorkspace).mockResolvedValue(archived);
+    vi.mocked(getAgentLifecycle).mockResolvedValue({
+      name: 'test-agent',
+      archived: true,
+      active_run: false,
+      can_duplicate: true,
+      revision: 'b'.repeat(64),
+      files: ['.agent-state/studio-archived-agents/test-agent/config.json'],
+      preserved: [],
+    });
+    vi.mocked(changeAgentLifecycle).mockImplementation(async () => {
+      vi.mocked(getWorkspace).mockResolvedValue(workspace);
+      return { name: 'test-agent' };
+    });
+    show('/agents');
+    expect(await screen.findByRole('heading', { name: 'Archived agents (1)' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /^Manage$/ })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Manage test-agent' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Restore agent' }));
+    expect(await screen.findByText('test-agent restored.')).toBeTruthy();
+    expect(changeAgentLifecycle).toHaveBeenCalledWith('test-agent', {
+      action: 'restore',
+      revision: 'b'.repeat(64),
+    });
+  });
+
+  it('duplicates a project agent only after entering a distinct valid target name', async () => {
+    const preview = {
+      name: 'test-agent',
+      archived: false,
+      active_run: false,
+      can_duplicate: true,
+      revision: 'c'.repeat(64),
+      files: ['runtime/agents/test-agent/config.json'],
+      preserved: ['Runtime data'],
+    };
+    vi.mocked(getAgentLifecycle).mockResolvedValue(preview);
+    vi.mocked(changeAgentLifecycle).mockResolvedValue({ name: 'test-copy' });
+    show('/agents');
+    fireEvent.click(await screen.findByRole('button', { name: 'Manage' }));
+    fireEvent.change(await screen.findByLabelText('Action'), { target: { value: 'duplicate' } });
+    const submit = screen.getByRole('button', { name: 'Duplicate agent' }) as HTMLButtonElement;
+    expect(submit.disabled).toBe(true);
+    fireEvent.change(screen.getByLabelText('New agent name'), { target: { value: 'test-agent' } });
+    expect(submit.disabled).toBe(true);
+    fireEvent.change(screen.getByLabelText('New agent name'), { target: { value: 'test-copy' } });
+    expect(submit.disabled).toBe(false);
+    fireEvent.click(submit);
+    expect(await screen.findByText('Created test-copy from test-agent.')).toBeTruthy();
+    expect(changeAgentLifecycle).toHaveBeenCalledWith('test-agent', {
+      action: 'duplicate',
+      revision: preview.revision,
+      new_name: 'test-copy',
+    });
+  });
+
   it('shows saved history, retrieves a historical flowchart, and never starts a run', async () => {
     const id = 'a'.repeat(32);
     const run = {

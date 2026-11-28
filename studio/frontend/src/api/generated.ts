@@ -141,6 +141,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/agents/{name}/lifecycle": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Lifecycle Preview */
+        get: operations["getAgentLifecycle"];
+        put?: never;
+        /** Lifecycle Change */
+        post: operations["changeAgentLifecycle"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/agents/{name}/playground": {
         parameters: {
             query?: never;
@@ -827,6 +845,37 @@ export interface components {
             /** Query */
             query: string;
         };
+        /** LifecycleChange */
+        LifecycleChange: {
+            /**
+             * Action
+             * @enum {string}
+             */
+            action: "archive" | "restore" | "delete" | "duplicate";
+            /** Confirmation */
+            confirmation?: string | null;
+            /** New Name */
+            new_name?: string | null;
+            /** Revision */
+            revision: string;
+        };
+        /** LifecyclePreview */
+        LifecyclePreview: {
+            /** Active Run */
+            active_run: boolean;
+            /** Archived */
+            archived: boolean;
+            /** Can Duplicate */
+            can_duplicate: boolean;
+            /** Files */
+            files: string[];
+            /** Name */
+            name: string;
+            /** Preserved */
+            preserved: string[];
+            /** Revision */
+            revision: string;
+        };
         /** PlaygroundCancel */
         PlaygroundCancel: {
             /** Run Id */
@@ -1065,6 +1114,8 @@ export interface components {
              * @constant
              */
             api_version: "v1";
+            /** Archived Agents */
+            archived_agents: string[];
             /**
              * Environment Status
              * @enum {string}
@@ -1365,6 +1416,72 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["KnowledgeResults"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    getAgentLifecycle: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LifecyclePreview"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    changeAgentLifecycle: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LifecycleChange"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentCreated"];
                 };
             };
             /** @description Validation Error */
