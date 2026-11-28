@@ -12,9 +12,14 @@ export function Agents() {
   const [source, setSource] = useState('all');
   const [manage, setManage] = useState<{ name: string; archived: boolean }>();
   const [success, setSuccess] = useState<string>();
-  if (query.isError) return <ErrorPanel message="Agent catalog unavailable" onRetry={() => void query.refetch()} />;
+  if (query.isError)
+    return <ErrorPanel message="Agent catalog unavailable" onRetry={() => void query.refetch()} />;
   if (!query.data) return <Loading />;
-  const agents = query.data.agents.filter((agent) => (source === 'all' || source === agent.source) && agent.name.toLowerCase().includes(search.toLowerCase().trim()));
+  const agents = query.data.agents.filter(
+    (agent) =>
+      (source === 'all' || source === agent.source) &&
+      agent.name.toLowerCase().includes(search.toLowerCase().trim()),
+  );
   return (
     <>
       <div className="page-heading">
@@ -24,7 +29,12 @@ export function Agents() {
           <p>Inspect the definitions and effective configurations in your workspace.</p>
         </div>
         <div className="heading-actions">
-          <button type="button" className="button secondary" disabled={query.isFetching} onClick={() => void query.refetch()}>
+          <button
+            type="button"
+            className="button secondary"
+            disabled={query.isFetching}
+            onClick={() => void query.refetch()}
+          >
             <RefreshCw className={query.isFetching ? 'spin' : ''} size={16} /> Refresh
           </button>
           <Link className="button primary" to="/agents/new">
@@ -46,7 +56,11 @@ export function Agents() {
           <label className="search-field">
             <Search size={17} />
             <span className="sr-only">Search agents</span>
-            <input placeholder="Search agents…" value={search} onChange={(event) => setSearch(event.target.value)} />
+            <input
+              placeholder="Search agents…"
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+            />
           </label>
           <label className="filter-field">
             <Filter size={16} />
@@ -93,7 +107,10 @@ export function Agents() {
           <p className="form-description">No archived agents.</p>
         )}
       </section>
-      <div className="quiet-note">Manage project agents here. Built-in agents are protected templates; create a project agent to customize it.</div>
+      <div className="quiet-note">
+        Manage project agents here. Built-in agents are protected templates; create a project agent
+        to customize it.
+      </div>
       {manage && (
         <AgentLifecycle
           key={manage.name}

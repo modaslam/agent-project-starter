@@ -190,6 +190,22 @@ svg {
 .conversation-message {
   display: grid;
   gap: 6px;
+  min-width: 0;
+}
+.conversation-message-user {
+  justify-self: end;
+  width: min(85%, 100%);
+}
+.conversation-message-user .playground-response {
+  background: #eaf0ff;
+  border: 1px solid #d8e3ff;
+}
+.conversation-message-agent {
+  justify-self: stretch;
+}
+.conversation-message-agent .playground-response {
+  background: var(--surface);
+  border: 1px solid var(--line);
 }
 .sidebar-mode {
   display: flex;

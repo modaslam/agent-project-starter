@@ -133,13 +133,17 @@ History defaults to 200 records for 90 days, with automatic archival disabled. T
 
 Archives, settings and active history are plaintext in the same gitignored SQLite database; exports are explicit downloads and may contain private text. Keep export files outside the repository or in a gitignored location. Archived data is not encrypted or securely erased by deletion. Records imported from another workspace are user-supplied historical evidence, not verified execution receipts.
 
-Evaluation reviews and notes keep their existing local stores. Run history is not conversational memory; Studio does not automatically reuse historical prompts or responses.
+Evaluation reviews and notes keep their existing local stores. Playground history is not conversational memory; only turns explicitly stored in a conversation can be reused when sending a new message there.
 
-## Conversation notebooks (Phase 11)
+## Multi-turn conversations (Phase 11.1)
 
 Open Conversations, choose an agent and enter a title. Add saved runs from active or archived history belonging to the same agent. Alternatively, open a run in History and select Save to new conversation. Threads contain independent copies of terminal run transcripts. Duplicate run IDs within a thread are rejected. Rename, archive or restore a thread; archived threads are read-only until restored. Delete requires the exact thread title and preserves original history.
 
-Notebooks persist in the gitignored plaintext database `.agent-state/studio-conversations.sqlite3`, independently of history retention and agent lifecycle. Limits are 64 threads, 32 runs and 1 MiB per thread. No provider calls, prompt injection, replay or multi-turn execution occur. Playground remains single-turn; notebooks are manually curated transcripts. Deletion is not secure erasure.
+Compose a message and select **Send message**. The selected agent's current instructions, completed user/assistant message pairs (including any explicitly added saved runs), and the new message are passed to the existing text-only provider adapter in role order. Failed, cancelled and interrupted turns remain visible but are excluded from context. Each live request needs fresh approval of the provider, model and completed conversation context; the demo is scripted and does not infer. No tools, automatic retries, hidden reasoning, provider session IDs or automatic knowledge retrieval are used. Playground remains isolated and single-turn.
+
+Conversations persist in the unchanged gitignored plaintext database `.agent-state/studio-conversations.sqlite3`, independently of history retention and agent lifecycle. Existing notebooks are readable without migration. Reopen a thread after restarting Studio and send a follow-up. Limits are 64 threads, 32 turns and 1 MiB per thread; requests exceeding the current context budget or available storage are rejected before inference. Start a new conversation when a limit is reached. Direct chat turns are saved in the conversation, not duplicated into Playground History. Deletion is not secure erasure.
+
+Sending a turn is a bounded synchronous operation, serialized with the existing workspace edit and Playground run locks. The server saves an interrupted-turn marker before inference and replaces it with the terminal result on completion. If the process stops or storage fails after dispatch, the marker remains; refresh the conversation before choosing whether to send another message. No interrupted request is automatically replayed. Chat does not yet stream or support cancellation; Playground retains its existing cancellation behavior.
 
 The sidebar groups Workspace, Interact, Analyze and System. Conversations appears before Playground in Interact. Each saved run displays reported token counts, elapsed time and an expandable execution diagram from its own saved events, even if its original history entry is gone. This is recorded execution telemetry, not the model's private reasoning.
 

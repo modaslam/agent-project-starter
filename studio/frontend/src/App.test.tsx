@@ -25,6 +25,7 @@ import {
   getConversation,
   createConversation,
   changeConversation,
+  sendConversationMessage,
   getRunRecord,
   deleteRunRecord,
   archiveRuns,
@@ -70,6 +71,7 @@ vi.mock('./api/client', () => ({
   getConversation: vi.fn(),
   createConversation: vi.fn(),
   changeConversation: vi.fn(),
+  sendConversationMessage: vi.fn(),
   getRunRecord: vi.fn(),
   deleteRunRecord: vi.fn(),
   archiveRuns: vi.fn(),
@@ -331,6 +333,68 @@ describe('Studio workspace', () => {
         action: 'delete',
         revision: thread.revision,
         confirmation: thread.title,
+      }),
+    );
+    expect(startPlaygroundRun).not.toHaveBeenCalled();
+  });
+  it('requires fresh paid approval and sends a conversation message with both revisions', async () => {
+    const thread = {
+      id: 'a'.repeat(32),
+      agent: 'diagnostics',
+      title: 'Chat',
+      created_at: '2026-11-28T12:00:00Z',
+      updated_at: '2026-11-28T12:00:00Z',
+      archived: false,
+      run_count: 0,
+      revision: 'b'.repeat(32),
+      runs: [],
+    };
+    vi.mocked(getConversations).mockResolvedValue({
+      threads: [thread],
+      capacity: 64,
+      run_capacity: 32,
+    });
+    vi.mocked(getConversation).mockResolvedValue(thread);
+    vi.mocked(getRunHistory).mockResolvedValue({
+      runs: [],
+      archived_runs: [],
+      capacity: 200,
+      retention_days: 90,
+      auto_archive: false,
+      archive_capacity: 2000,
+    });
+    vi.mocked(getPlaygroundPlan).mockResolvedValue({
+      agent: 'diagnostics',
+      provider: 'openai',
+      model: 'test',
+      ready: true,
+      revision: 'd'.repeat(64),
+      max_output_tokens: 2048,
+      max_context_bytes: 65536,
+      deadline_seconds: 60,
+      request_timeout_seconds: 30,
+    });
+    vi.mocked(sendConversationMessage).mockResolvedValue({ ...thread, revision: 'c'.repeat(32) });
+    show('/conversations');
+    fireEvent.click(await screen.findByRole('button', { name: /Chat/ }));
+    const message = await screen.findByLabelText('Message');
+    fireEvent.change(message, { target: { value: 'Hello' } });
+    const button = screen.getByRole('button', { name: 'Send message' }) as HTMLButtonElement;
+    expect(button.disabled).toBe(true);
+    const consent = await screen.findByRole('checkbox', {
+      name: /I approve one potentially billable request/,
+    });
+    fireEvent.click(consent);
+    fireEvent.change(message, { target: { value: 'Edited' } });
+    expect(button.disabled).toBe(true);
+    fireEvent.click(consent);
+    fireEvent.click(button);
+    await waitFor(() =>
+      expect(sendConversationMessage).toHaveBeenCalledWith(thread.id, {
+        revision: thread.revision,
+        plan_revision: 'd'.repeat(64),
+        prompt: 'Edited',
+        approve_paid: true,
       }),
     );
     expect(startPlaygroundRun).not.toHaveBeenCalled();

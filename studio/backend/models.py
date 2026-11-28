@@ -320,6 +320,14 @@ class ConversationChanged(BaseModel):
     thread: ConversationThread | None
 
 
+class ConversationSend(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    revision: str = Field(pattern=r"^[a-f0-9]{32}$")
+    plan_revision: str = Field(pattern=r"^[a-f0-9]{64}$")
+    prompt: str = Field(min_length=1, max_length=16384)
+    approve_paid: bool
+
+
 class RunSummary(BaseModel):
     run_id: str
     saved_at: str

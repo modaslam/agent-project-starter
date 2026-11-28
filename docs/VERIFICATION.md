@@ -100,3 +100,7 @@ Local Linux Python 3.12 / Node 24 verification: 182 core regression tests, 55 St
 ## Studio Phase 11 update
 
 182 core, 57 Studio backend and 34 frontend tests passed locally. Quality checks, schema/client drift, type checks, lint, formatting and production build passed. Notebook regression tests cover persistence, independence from source history deletion, archive and restore, agent isolation, duplicate run rejection, stale revisions and exact-title deletion. No live provider calls were made. Browser and remote matrix checks remain pending.
+
+## Studio Phase 11.1 update
+
+Local Linux Python 3.12 / Node 24 verification: 182 core regression tests, 59 Studio backend tests and 39 frontend tests passed. Core quality, generated contract drift, backend/frontend type checks, lint, formatting and production build passed. New tests verify role-separated OpenAI request context after an app restart using an offline transport, paid approval, stale thread revisions, durable interrupted-turn markers and exclusion from subsequent context, and fresh UI approval after editing a message. No live model calls were made. Browser, live-provider and remote matrix verification remain pending.

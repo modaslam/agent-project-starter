@@ -1,7 +1,10 @@
-"""Persistent, manually curated local conversation notebooks; no inference execution."""
+"""Persistent local conversations with explicitly requested text-only turns."""
 
+import hmac
+import json
 import re
 import secrets
+import time
 from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
@@ -19,10 +22,14 @@ from .models import (
     ConversationChange,
     ConversationCreate,
     ConversationIndex,
+    ConversationSend,
     ConversationSummary,
     ConversationThread,
+    PlaygroundEvent,
+    PlaygroundRun,
     RunRecord,
 )
+from .playground import Playground, prepare, text_turn
 from .service import agent_names
 
 PATH = ".agent-state/studio-conversations.sqlite3"
@@ -136,6 +143,98 @@ class Conversations:
     def get(self, ident: str) -> ConversationThread:
         with self.store() as db:
             return self.detail(*self.load(db, ident))
+
+    def send(
+        self, ident: str, request: ConversationSend, playground: Playground
+    ) -> ConversationThread:
+        """Caller holds the edit/run locks; reserve durable intent before inference."""
+        if playground.current and playground.current.status in ("RUNNING", "CANCELLING"):
+            raise ManagementError("A Playground run is already active", 409)
+        with self.store() as db:
+            revision, notebook = self.load(db, ident)
+            assert db is not None
+            if revision != request.revision or notebook.archived:
+                raise ManagementError("Restore or refresh the conversation before sending", 409)
+            if len(notebook.runs) >= RUN_CAPACITY:
+                raise ManagementError("Conversation turn capacity reached", 409)
+            prepared = prepare(self.root, notebook.agent, playground.revision_key)
+            plan = prepared.plan
+            if not hmac.compare_digest(plan.revision, request.plan_revision):
+                raise ManagementError("Agent settings changed; review the run plan again", 409)
+            if not plan.ready:
+                raise ManagementError("Configure the model and provider credentials first", 409)
+            if plan.provider != "demo" and not request.approve_paid:
+                raise ManagementError("Explicit paid-run approval is required", 403)
+            prompt = request.prompt
+            if not prompt.strip() or "\0" in prompt:
+                raise ManagementError("Enter a nonempty message")
+            messages: list[dict[str, str]] = []
+            for record in notebook.runs:
+                if record.run.status == "COMPLETED" and record.run.response:
+                    messages.extend(
+                        [
+                            {"role": "user", "content": record.prompt},
+                            {"role": "assistant", "content": record.run.response},
+                        ]
+                    )
+            messages.append({"role": "user", "content": prompt})
+            for message in messages:
+                if any(secret in message["content"] for secret in prepared.secrets):
+                    raise ManagementError("Conversation messages must not contain credentials")
+            payload = json.dumps([prepared.instructions, messages], ensure_ascii=True)
+            reject_credentials(payload, environment(self.root))
+            if len(payload.encode()) > plan.max_context_bytes:
+                raise ManagementError(
+                    "Conversation exceeds the context limit; start a new conversation"
+                )
+            started = time.monotonic()
+            run = PlaygroundRun(
+                run_id=secrets.token_hex(16),
+                agent=notebook.agent,
+                provider=plan.provider,
+                model=plan.model,
+                status="FAILED",
+                outcome="INTERRUPTED",
+                history_saved=True,
+                events=[PlaygroundEvent(stage="accepted", elapsed_ms=0)],
+            )
+            record = RunRecord(saved_at=now(), prompt=prompt, run=run)
+            notebook.runs.append(record)
+            notebook.updated_at = record.saved_at
+            self.validate(notebook)
+            # Reserve enough local storage for the bounded response before a paid request.
+            if len(notebook.model_dump_json().encode()) + 65536 * 6 + 2048 > MAX_BYTES:
+                raise ManagementError(
+                    "Conversation storage limit reached; start a new conversation", 409
+                )
+            revision = db.put(
+                self.key(ident), notebook.model_dump(mode="json"), revision, NO_EXPIRY
+            )
+            model_started = round((time.monotonic() - started) * 1000, 2)
+            outcome, response, usage = text_turn(prepared, messages)
+            elapsed = round((time.monotonic() - started) * 1000, 2)
+            record.run = run.model_copy(
+                update={
+                    "status": "COMPLETED" if outcome == "COMPLETED" else "FAILED",
+                    "outcome": outcome,
+                    "response": response,
+                    "elapsed_ms": elapsed,
+                    "events": [
+                        *run.events,
+                        PlaygroundEvent(stage="model_started", elapsed_ms=model_started),
+                        PlaygroundEvent(stage="model_finished", elapsed_ms=elapsed),
+                        PlaygroundEvent(stage="finished", elapsed_ms=elapsed),
+                    ],
+                    **usage,
+                }
+            )
+            record.saved_at = now()
+            notebook.updated_at = record.saved_at
+            self.validate(notebook)
+            revision = db.put(
+                self.key(ident), notebook.model_dump(mode="json"), revision, NO_EXPIRY
+            )
+            return self.detail(revision, notebook)
 
     def source_record(self, agent: str, run_id: str) -> RunRecord:
         record = self.history.detail(run_id)

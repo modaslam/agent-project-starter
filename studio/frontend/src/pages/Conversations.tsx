@@ -6,7 +6,9 @@ import {
   createConversation,
   getConversation,
   getConversations,
+  getPlaygroundPlan,
   getRunHistory,
+  sendConversationMessage,
   type ConversationChange,
   type ConversationThread,
 } from '../api/client';
@@ -27,13 +29,13 @@ function TranscriptRun({ record }: { record: RunRecord }) {
         <Badge>{run.status}</Badge>
       </div>
       <small>
-        {run.provider} · {run.model ?? 'Demo'}
+        {run.provider} · {run.model ?? 'Demo'} · {run.outcome ?? run.status}
       </small>
-      <div className="conversation-message">
+      <div className="conversation-message conversation-message-user">
         <strong>You</strong>
         <pre className="playground-response">{record.prompt}</pre>
       </div>
-      <div className="conversation-message">
+      <div className="conversation-message conversation-message-agent">
         <strong>{run.agent}</strong>
         <pre className="playground-response">{run.response ?? 'No response available.'}</pre>
       </div>
@@ -90,6 +92,45 @@ function Thread({ id, onDeleted }: { id: string; onDeleted: () => void }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
   const thread = query.data;
+  const [message, setMessage] = useState('');
+  const [approval, setApproval] = useState('');
+  const plan = useQuery({
+    queryKey: ['conversation-plan', thread?.agent],
+    queryFn: ({ signal }) => getPlaygroundPlan(thread?.agent ?? '', signal),
+    enabled: !!thread && !thread.archived,
+  });
+  const paid = plan.data?.provider !== 'demo';
+  const approvalKey = `${thread?.revision}:${plan.data?.revision}:${message}`;
+  async function send() {
+    if (
+      !thread ||
+      busy ||
+      !plan.data?.ready ||
+      !message.trim() ||
+      (paid && approval !== approvalKey)
+    )
+      return;
+    setBusy(true);
+    setError(undefined);
+    setApproval('');
+    try {
+      const result = await sendConversationMessage(id, {
+        revision: thread.revision,
+        plan_revision: plan.data.revision,
+        prompt: message,
+        approve_paid: paid && approval === approvalKey,
+      });
+      client.setQueryData(['conversation', id], result);
+      setMessage('');
+      await client.invalidateQueries({ queryKey: ['conversations'] });
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Message failed. Refresh before retrying.');
+      await query.refetch();
+      await plan.refetch();
+    } finally {
+      setBusy(false);
+    }
+  }
   async function change(action: ConversationChange['action']) {
     if (!thread || busy) return;
     setBusy(true);
@@ -132,7 +173,7 @@ function Thread({ id, onDeleted }: { id: string; onDeleted: () => void }) {
         <Badge>{thread.archived ? 'Archived' : 'Active'}</Badge>
       </div>
       <p className="form-description">
-        {thread.agent} · {thread.run_count} saved runs
+        {thread.agent} · {thread.run_count} turns
       </p>
       {!thread.archived && (
         <>
@@ -175,7 +216,70 @@ function Thread({ id, onDeleted }: { id: string; onDeleted: () => void }) {
       {thread.runs.map((record) => (
         <TranscriptRun key={record.run.run_id} record={record} />
       ))}
-      {!thread.runs.length && <p>No saved runs yet.</p>}
+      {!thread.runs.length && <p>Start the conversation with a message.</p>}
+      {!thread.archived && (
+        <form
+          className="playground-form"
+          onSubmit={(event) => {
+            event.preventDefault();
+            void send();
+          }}
+        >
+          <h3>Send a message</h3>
+          {plan.isError && (
+            <ErrorPanel message="Agent plan unavailable" onRetry={() => void plan.refetch()} />
+          )}
+          {plan.data && (
+            <p className="form-description">
+              {plan.data.provider} · {plan.data.model ?? 'Scripted demo'} · Max output{' '}
+              {plan.data.max_output_tokens} tokens · {plan.data.deadline_seconds}s deadline
+            </p>
+          )}
+          <Field
+            label="Message"
+            help="Completed earlier turns, including added saved runs, are included as context. Failed turns are not reused."
+          >
+            <textarea
+              rows={4}
+              maxLength={16384}
+              value={message}
+              disabled={busy}
+              onChange={(event) => {
+                setMessage(event.target.value);
+                setApproval('');
+              }}
+            />
+          </Field>
+          {plan.data && paid && (
+            <label className="playground-approval form-message form-warning">
+              <input
+                type="checkbox"
+                checked={approval === approvalKey}
+                disabled={busy || !plan.data.ready}
+                onChange={(event) => setApproval(event.target.checked ? approvalKey : '')}
+              />
+              <span>
+                I approve one potentially billable request to {plan.data.provider}, including agent
+                instructions and completed conversation turns.
+              </span>
+            </label>
+          )}
+          {plan.data?.provider === 'demo' && (
+            <p className="form-description">
+              Offline demo is scripted and does not perform inference.
+            </p>
+          )}
+          <button
+            type="submit"
+            className="button primary"
+            disabled={
+              busy || !plan.data?.ready || !message.trim() || (paid && approval !== approvalKey)
+            }
+          >
+            {busy ? 'Working…' : 'Send message'}
+          </button>
+        </form>
+      )}
       <div className="provider-actions">
         <button
           type="button"
@@ -260,13 +364,13 @@ export function ConversationsPage() {
       <div className="page-heading">
         <div>
           <h1>Conversations</h1>
-          <p>Organize saved run transcripts into private, named notebooks.</p>
+          <p>Chat with agents and resume persistent conversations.</p>
         </div>
         <Badge tone="green">Local only</Badge>
       </div>
       <div className="form-message form-warning">
-        Saved transcripts are independent copies. They do not expire with run history and are never
-        automatically sent to a model. Playground remains single-turn.
+        Conversations persist locally. Sending a message includes completed previous turns as
+        context. Playground remains single-turn. Live providers require approval for every message.
       </div>
       <div className="playground-grid">
         <section className="card playground-card">
@@ -308,7 +412,7 @@ export function ConversationsPage() {
           </button>
           <FormMessage error={error} />
           <div className="playground-heading">
-            <h2>Notebooks</h2>
+            <h2>Conversations</h2>
             <Badge>
               {list.data?.threads.length ?? 0} / {list.data?.capacity ?? 64}
             </Badge>

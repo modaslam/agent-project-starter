@@ -440,6 +440,39 @@
         "title": "ConversationIndex",
         "type": "object"
       },
+      "ConversationSend": {
+        "additionalProperties": false,
+        "properties": {
+          "approve_paid": {
+            "title": "Approve Paid",
+            "type": "boolean"
+          },
+          "plan_revision": {
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Plan Revision",
+            "type": "string"
+          },
+          "prompt": {
+            "maxLength": 16384,
+            "minLength": 1,
+            "title": "Prompt",
+            "type": "string"
+          },
+          "revision": {
+            "pattern": "^[a-f0-9]{32}$",
+            "title": "Revision",
+            "type": "string"
+          }
+        },
+        "required": [
+          "revision",
+          "plan_revision",
+          "prompt",
+          "approve_paid"
+        ],
+        "title": "ConversationSend",
+        "type": "object"
+      },
       "ConversationSummary": {
         "properties": {
           "agent": {
@@ -3185,6 +3218,55 @@
           }
         },
         "summary": "Change Conversation"
+      }
+    },
+    "/api/v1/conversations/{ident}/send": {
+      "post": {
+        "operationId": "sendConversationMessage",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "ident",
+            "required": true,
+            "schema": {
+              "title": "Ident",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConversationSend"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConversationThread"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Send Conversation Message"
       }
     },
     "/api/v1/evaluations/cases": {

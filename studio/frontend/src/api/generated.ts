@@ -280,6 +280,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/conversations/{ident}/send": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Send Conversation Message */
+        post: operations["sendConversationMessage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/evaluations/cases": {
         parameters: {
             query?: never;
@@ -715,6 +732,17 @@ export interface components {
             run_capacity: number;
             /** Threads */
             threads: components["schemas"]["ConversationSummary"][];
+        };
+        /** ConversationSend */
+        ConversationSend: {
+            /** Approve Paid */
+            approve_paid: boolean;
+            /** Plan Revision */
+            plan_revision: string;
+            /** Prompt */
+            prompt: string;
+            /** Revision */
+            revision: string;
         };
         /** ConversationSummary */
         ConversationSummary: {
@@ -2042,6 +2070,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ConversationChanged"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    sendConversationMessage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ident: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConversationSend"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConversationThread"];
                 };
             };
             /** @description Validation Error */

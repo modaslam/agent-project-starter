@@ -6,7 +6,13 @@ from unittest.mock import patch
 from studio.backend.conversations import Conversations
 from studio.backend.history import History
 from studio.backend.management import ManagementError
-from studio.backend.models import ConversationChange, ConversationCreate, PlaygroundRun
+from studio.backend.models import (
+    ConversationChange,
+    ConversationCreate,
+    ConversationSend,
+    PlaygroundRun,
+)
+from studio.backend.playground import Playground
 
 
 class ConversationTests(unittest.TestCase):
@@ -100,3 +106,43 @@ class ConversationTests(unittest.TestCase):
                 ConversationChange(action="append", revision=updated.revision, run_id="a" * 32),
             )
         self.assertEqual(self.notebooks.get(thread.id), updated)
+
+    def test_interrupted_turn_remains_visible_but_is_not_replayed(self):
+        from runtime.definitions import ROOT
+
+        instructions = self.root / "runtime/agents/text.md"
+        instructions.parent.mkdir(parents=True)
+        instructions.write_text(
+            (ROOT / "runtime/agents/text.md").read_text(encoding="utf-8"), encoding="utf-8"
+        )
+        playground = Playground(self.root)
+        thread = self.notebooks.create(ConversationCreate(agent="text-assistant", title="Chat"))
+        plan = playground.plan(thread.agent)
+        request = ConversationSend(
+            revision=thread.revision,
+            plan_revision=plan.revision,
+            prompt="Lost question",
+            approve_paid=False,
+        )
+        with patch("studio.backend.conversations.text_turn", side_effect=KeyboardInterrupt):
+            with self.assertRaises(KeyboardInterrupt):
+                self.notebooks.send(thread.id, request, playground)
+        restarted = Conversations(self.root, History(self.root))
+        latest = restarted.get(thread.id)
+        self.assertEqual(latest.runs[0].run.outcome, "INTERRUPTED")
+        self.assertEqual(latest.runs[0].prompt, "Lost question")
+        playground = Playground(self.root)
+        plan = playground.plan(thread.agent)
+        request = ConversationSend(
+            revision=latest.revision,
+            plan_revision=plan.revision,
+            prompt="New question",
+            approve_paid=False,
+        )
+        with patch(
+            "studio.backend.conversations.text_turn", return_value=("COMPLETED", "Answer", {})
+        ) as execute:
+            finished = restarted.send(thread.id, request, playground)
+        self.assertEqual(execute.call_args.args[1], [{"role": "user", "content": "New question"}])
+        self.assertEqual(finished.run_count, 2)
+        self.assertEqual(finished.runs[1].run.response, "Answer")

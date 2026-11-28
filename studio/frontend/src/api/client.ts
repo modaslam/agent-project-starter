@@ -22,6 +22,7 @@ export type RunRecord = components['schemas']['RunRecord'];
 export type ConversationThread = components['schemas']['ConversationThread'];
 export type ConversationCreate = components['schemas']['ConversationCreate'];
 export type ConversationChange = components['schemas']['ConversationChange'];
+export type ConversationSend = components['schemas']['ConversationSend'];
 export type RunSummary = components['schemas']['RunSummary'];
 export type ArchiveBundle = components['schemas']['ArchiveBundle'];
 export type HistorySettings = components['schemas']['HistorySettings'];
@@ -74,6 +75,17 @@ export async function changeConversation(ident: string, body: ConversationChange
   });
   if (!result.data) throw apiError(result.error, 'Could not change conversation.');
   return result.data.thread;
+}
+
+export async function sendConversationMessage(ident: string, body: ConversationSend) {
+  const result = await api.POST('/api/v1/conversations/{ident}/send', {
+    params: { path: { ident } },
+    body,
+    headers: await sessionHeaders(),
+  });
+  if (!result.data)
+    throw apiError(result.error, 'Could not send message. Refresh before retrying.');
+  return result.data;
 }
 
 function apiError(error: unknown, fallback: string): Error {

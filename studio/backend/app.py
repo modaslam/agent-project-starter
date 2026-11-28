@@ -30,6 +30,7 @@ from .models import (
     ConversationChanged,
     ConversationCreate,
     ConversationIndex,
+    ConversationSend,
     ConversationThread,
     CreationOptions,
     CredentialEdit,
@@ -465,6 +466,25 @@ def create_app(root: Path = ROOT, *, serve_frontend: bool = True) -> FastAPI:
         except (OSError, ValueError, RuntimeError, sqlite3.Error):
             raise HTTPException(
                 status_code=409, detail="Unable to read local conversation"
+            ) from None
+
+    @app.post(
+        "/api/v1/conversations/{ident}/send",
+        response_model=ConversationThread,
+        operation_id="sendConversationMessage",
+    )
+    def send_conversation_message(
+        ident: str, body: ConversationSend, request: Request
+    ) -> ConversationThread:
+        require_token(request, mutation=True)
+        try:
+            with edits, playground.lock:
+                return conversations.send(ident, body, playground)
+        except ManagementError:
+            raise
+        except (OSError, ValueError, RuntimeError, sqlite3.Error):
+            raise HTTPException(
+                status_code=409, detail="Unable to save conversation turn; refresh before retrying"
             ) from None
 
     @app.post(

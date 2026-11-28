@@ -93,6 +93,52 @@ def no_dispatch(name: str, arguments: object) -> dict:
     raise ValueError("Playground tool execution is disabled")
 
 
+def text_turn(prepared: Prepared, messages: list[dict[str, str]]) -> tuple[str, str | None, dict]:
+    """Execute one bounded text request, without any tool dispatch."""
+    plan = prepared.plan
+    response = None
+    usage = {}
+    outcome = "INTERNAL_ERROR"
+    try:
+        if plan.provider == "demo":
+            provider = TextDemoProvider("playground")
+        else:
+            factory = OpenAIProvider if plan.provider == "openai" else ClaudeProvider
+            provider = factory(
+                prepared.credential,
+                plan.model,
+                prepared.instructions,
+                messages[-1]["content"],
+                [],
+                max_output_tokens=plan.max_output_tokens,
+            )
+        provider.history = messages.copy()
+        result = run(
+            provider,
+            max_rounds=0,
+            max_calls=0,
+            execute=no_dispatch,
+            deadline_seconds=plan.deadline_seconds,
+            request_timeout=plan.request_timeout_seconds,
+            max_context_bytes=plan.max_context_bytes,
+        )
+        outcome = result["status"]
+        if outcome == "PROVIDER_ERROR":
+            code = result.get("error", {}).get("code")
+            if code in {item.value for item in ErrorCode}:
+                outcome = code
+        if outcome in ("COMPLETED", "INCOMPLETE"):
+            response = result["text"]
+            for secret in prepared.secrets:
+                response = response.replace(secret, "[redacted]")
+            response = response[:65536]
+        if result["usage"]:
+            usage = token_counts(result["usage"][0])
+    except Exception:
+        outcome = "INTERNAL_ERROR"
+    return outcome, response, usage
+
+
 class Playground:
     """At most one active request; persist terminal records without replay."""
 
@@ -212,7 +258,6 @@ class Playground:
             return self.state()
 
     def execute(self, prepared: Prepared, prompt: str) -> None:
-        plan = prepared.plan
         with self.lock:
             assert self.current is not None
             if self.current.status == "CANCELLING":
@@ -220,46 +265,7 @@ class Playground:
                 self.save_terminal(prompt)
                 return
             self.event("model_started")
-        response = None
-        usage = {}
-        outcome = "INTERNAL_ERROR"
-        try:
-            if plan.provider == "demo":
-                provider = TextDemoProvider("playground")
-            else:
-                factory = OpenAIProvider if plan.provider == "openai" else ClaudeProvider
-                provider = factory(
-                    prepared.credential,
-                    plan.model,
-                    prepared.instructions,
-                    prompt,
-                    [],
-                    max_output_tokens=plan.max_output_tokens,
-                )
-            result = run(
-                provider,
-                max_rounds=0,
-                max_calls=0,
-                execute=no_dispatch,
-                deadline_seconds=plan.deadline_seconds,
-                request_timeout=plan.request_timeout_seconds,
-                max_context_bytes=plan.max_context_bytes,
-            )
-            outcome = result["status"]
-            if outcome == "PROVIDER_ERROR":
-                code = result.get("error", {}).get("code")
-                if code in {item.value for item in ErrorCode}:
-                    outcome = code
-            if outcome in ("COMPLETED", "INCOMPLETE"):
-                response = result["text"]
-                for secret in prepared.secrets:
-                    response = response.replace(secret, "[redacted]")
-                response = response[:65536]
-            if result["usage"]:
-                usage = token_counts(result["usage"][0])
-        except Exception:
-            # Never surface provider payloads, local paths, or credentials.
-            outcome = "INTERNAL_ERROR"
+        outcome, response, usage = text_turn(prepared, [{"role": "user", "content": prompt}])
         with self.lock:
             assert self.current is not None
             self.event("model_finished")
