@@ -1,0 +1,68 @@
+.openui-layout {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+.openui-layout h4 {
+  margin: 0;
+}
+.openui-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr));
+  gap: 12px;
+  align-items: start;
+}
+.openui-group > summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.openui-group > .structured-response {
+  margin-top: 12px;
+}
+.openui-callout {
+  border-left: 4px solid var(--accent);
+  background: #eff6ff;
+}
+.openui-success {
+  border-left-color: var(--green);
+  background: #ecfdf5;
+}
+.openui-warning {
+  border-left-color: var(--amber);
+  background: #fffbeb;
+}
+.openui-progress {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+.openui-progress progress {
+  width: 100%;
+  accent-color: var(--accent);
+}
+.openui-checklist {
+  display: grid;
+  gap: 8px;
+}
+.openui-checklist label {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+}
+.openui-checklist input {
+  flex: 0 0 auto;
+}
+.openui-tab-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.openui-tab-buttons button[aria-pressed="true"] {
+  background: #eff4ff;
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.openui-tabs > .response-block {
+  border: 0;
+  padding: 0;
+}

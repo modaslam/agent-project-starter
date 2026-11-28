@@ -112,6 +112,7 @@ function ConfigForm({
             <select {...register('response_format')}>
               <option value="markdown">Markdown</option>
               <option value="structured">Interactive structured response</option>
+              <option value="openui">OpenUI (progressive generative UI)</option>
             </select>
           </Field>
         </FormSection>

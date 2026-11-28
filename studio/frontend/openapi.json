@@ -1061,7 +1061,8 @@
             "default": "markdown",
             "enum": [
               "markdown",
-              "structured"
+              "structured",
+              "openui"
             ],
             "title": "Response Format",
             "type": "string"
@@ -2306,7 +2307,8 @@
             "default": "markdown",
             "enum": [
               "markdown",
-              "structured"
+              "structured",
+              "openui"
             ],
             "title": "Response Format",
             "type": "string"
@@ -2431,7 +2433,8 @@
             "default": "markdown",
             "enum": [
               "markdown",
-              "structured"
+              "structured",
+              "openui"
             ],
             "title": "Response Format",
             "type": "string"

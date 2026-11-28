@@ -10,8 +10,9 @@ export function PartialResponse({
   format,
 }: {
   response: string;
-  format?: 'markdown' | 'structured';
+  format?: 'markdown' | 'structured' | 'openui';
 }) {
+  if (format === 'openui') return <AgentResponse response={response} format="openui" streaming />;
   return format === 'structured' ? (
     <div>
       <p className="form-description">Receiving structured response…</p>
@@ -31,7 +32,7 @@ export function LiveResponse({
   surface: 'conversation' | 'collaboration';
   owner: string;
   member?: number;
-  format?: 'markdown' | 'structured';
+  format?: 'markdown' | 'structured' | 'openui';
 }) {
   const client = useQueryClient();
   const key = ['live-progress', surface, owner, member] as const;

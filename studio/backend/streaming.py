@@ -11,7 +11,7 @@ from runtime.errors import ErrorCode, ProviderError, http_code
 from runtime.providers import NoRedirect
 from runtime.telemetry import token_counts
 
-from .presentation import demo_response
+from .presentation import demo_openui, demo_response
 
 if TYPE_CHECKING:
     from .playground import Prepared
@@ -120,9 +120,11 @@ def stream_text_turn(
             answer = (
                 demo_response()
                 if plan.response_format == "structured"
+                else demo_openui()
+                if plan.response_format == "openui"
                 else "Offline scaffold demo completed. No model or tool was called."
             )
-            chunk_size = 64 if plan.response_format == "structured" else 8
+            chunk_size = 64 if plan.response_format != "markdown" else 8
             for offset in range(0, len(answer), chunk_size):
                 add(answer[offset : offset + chunk_size])
                 time.sleep(0.08)

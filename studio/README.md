@@ -2,6 +2,16 @@
 
 Studio is a local developer UI for the repository's existing Python agent runtime. It is intentionally part of this template so it can evolve alongside the CLI without duplicating configuration and orchestration logic. The core repository has no Studio dependency and works without Node or FastAPI at runtime.
 
+## Phase 17 — OpenUI generative responses
+
+Open **Agents → Edit → Response presentation** and select **OpenUI (progressive generative UI)**. Save the configuration, then send a new message or run a prompt. OpenUI is a third selectable presentation format alongside Markdown and structured JSON; it uses the selected agent's existing provider and model (including an already configured GPT model). No OpenUI account, Gateway, extra credential or inference request is required. Existing conversations can continue normally; their saved runs retain the presentation format recorded at execution time.
+
+The Studio integrates the actual pinned `@openuidev/react-lang` renderer and Zod component library. The model can compose report sections, metrics, tables, signed charts, local forms, lists, callouts, progress bars, checklists, responsive grids, expandable groups and switchable tabs. Layouts can group multiple leaves for dashboards and other rich presentations. Completed, validated OpenUI Lang statements render progressively during an active stream, so a report can display components before generation finishes. Local draft forms/checklists are disabled until terminal settlement; tabs and groups only change local display. History and Collaboration render draft controls read-only as before.
+
+The model's language is a bounded declarative tree (up to 24 named nodes, 12 root children and 8 leaves per layout). The browser validates and canonicalizes complete statements before passing them to OpenUI: no arbitrary expressions, actions, queries, mutations, external URLs or tool providers are configured. Unknown or malformed program output falls back to inert original text, and text-only answers fall back to the existing safe Markdown renderer. Forms and checklists stage an editable draft only; the user reviews it and explicitly sends/runs it with normal paid-request approval. All existing execution limits, cancellation, histories and persistence semantics remain unchanged.
+
+The renderer is lazy-loaded only for OpenUI responses. Renderer observability is disabled, the pinned development inspector auto-mount is suppressed, and the OpenUI Lang Core installation telemetry script is explicitly denied by the npm install-script policy. CI and the documented install command also set `OPENUI_TELEMETRY_DISABLED=1` for compatibility. The package lock pins the new frontend dependency graph; no Python dependencies or database migrations are needed. See [OpenUI component guide](https://www.openui.com/docs/openui-lang/defining-components), [renderer guide](https://www.openui.com/docs/openui-lang/renderer) and [ADR 0002](../docs/decisions/0002-agent-studio.md).
+
 ## Phase 16 — Streaming responses and execution controls
 
 Playground, Conversations and Collaboration now request streaming by default in the browser. OpenAI Responses and Claude Messages use their official server-sent event streams; the offline Demo emits a short deterministic progression without inference. The browser polls bounded local snapshots roughly every 350 ms while waiting. Markdown appears incrementally. Structured JSON is displayed as inert text during generation and passed to the existing closed component validator only after the terminal response; interactive forms never run while partial. No OpenUI runtime or new package is required.
@@ -93,7 +103,7 @@ Use Python 3.11–3.14 and **Node.js 24.15+ within the 24.x series** (Studio onl
 
 ```sh
 python -m pip install --require-hashes -r requirements-dev.txt -r studio/requirements.txt
-npm ci --prefix studio/frontend
+OPENUI_TELEMETRY_DISABLED=1 npm ci --prefix studio/frontend
 npm run build --prefix studio/frontend
 python -m studio.backend
 ```

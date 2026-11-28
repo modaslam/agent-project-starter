@@ -1,4 +1,11 @@
-import { useId, useState } from 'react';
+import {
+  Component as ReactComponent,
+  lazy,
+  type ReactNode,
+  Suspense,
+  useId,
+  useState,
+} from 'react';
 import Markdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { type Component, parseStructuredResponse } from './structuredResponse';
@@ -82,7 +89,7 @@ function LocalForm({
   );
 }
 
-function ResponseComponent({
+export function ResponseComponent({
   component,
   onDraft,
 }: {
@@ -151,15 +158,56 @@ function ResponseComponent({
   );
 }
 
+const OpenUIResponse = lazy(async () => {
+  // The pinned renderer auto-mounts developer tools in development; Studio
+  // deliberately uses only the renderer and its closed component library.
+  Reflect.set(globalThis, Symbol.for('openui.devtools.autoMount'), true);
+  return import('./OpenUIResponse').then((module) => ({ default: module.OpenUIResponse }));
+});
+
+class OpenUIBoundary extends ReactComponent<
+  { response: string; children: ReactNode },
+  { failed: boolean }
+> {
+  state = { failed: false };
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+  componentDidUpdate(previous: { response: string }) {
+    if (previous.response !== this.props.response && this.state.failed)
+      this.setState({ failed: false });
+  }
+  render() {
+    return this.state.failed ? (
+      <div>
+        <p className="form-description">OpenUI renderer unavailable · showing original text</p>
+        <pre className="playground-response">{this.props.response}</pre>
+      </div>
+    ) : (
+      this.props.children
+    );
+  }
+}
+
 export function AgentResponse({
   response,
   format = 'markdown',
   onDraft,
+  streaming = false,
 }: {
   response: string;
-  format?: 'markdown' | 'structured';
+  format?: 'markdown' | 'structured' | 'openui';
   onDraft?: (draft: string) => void;
+  streaming?: boolean;
 }) {
+  if (format === 'openui')
+    return (
+      <OpenUIBoundary response={response}>
+        <Suspense fallback={<p className="form-description">Loading OpenUI renderer…</p>}>
+          <OpenUIResponse response={response} streaming={streaming} onDraft={onDraft} />
+        </Suspense>
+      </OpenUIBoundary>
+    );
   if (format === 'structured') {
     const report = parseStructuredResponse(response);
     if (!report)

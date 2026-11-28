@@ -21,7 +21,7 @@ from .history import History
 from .live import LiveExecution
 from .management import ManagementError, bounded, reject_credentials
 from .models import PlaygroundEvent, PlaygroundPlan, PlaygroundRun, PlaygroundStart, PlaygroundState
-from .presentation import STRUCTURED_INSTRUCTIONS, demo_response
+from .presentation import OPENUI_INSTRUCTIONS, STRUCTURED_INSTRUCTIONS, demo_openui, demo_response
 from .service import agent_names, config_for, safe_label
 from .streaming import stream_text_turn
 
@@ -55,9 +55,11 @@ def prepare(root: Path, name: str, revision_key: bytes) -> Prepared:
         )
     instructions = bounded(project_file(root, expected), 65536).decode("utf-8")
     reject_credentials(instructions, env)
-    response_format = cast(Literal["markdown", "structured"], config["response_format"])
+    response_format = cast(Literal["markdown", "structured", "openui"], config["response_format"])
     if response_format == "structured":
         instructions += "\n\n" + STRUCTURED_INSTRUCTIONS
+    elif response_format == "openui":
+        instructions += "\n\n" + OPENUI_INSTRUCTIONS
     provider = cast(Literal["demo", "openai", "claude"], config["provider"])
     model = safe_label(config["model"], env) if provider != "demo" else None
     if model and model.startswith(("sk-", "sk_")):
@@ -138,6 +140,8 @@ def text_turn(prepared: Prepared, messages: list[dict[str, str]]) -> tuple[str, 
             response = result["text"]
             if plan.provider == "demo" and plan.response_format == "structured":
                 response = demo_response()
+            elif plan.provider == "demo" and plan.response_format == "openui":
+                response = demo_openui()
             for secret in prepared.secrets:
                 response = response.replace(secret, "[redacted]")
             response = response[:65536]

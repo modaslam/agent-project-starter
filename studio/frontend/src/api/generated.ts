@@ -1075,7 +1075,7 @@ export interface components {
              * @default markdown
              * @enum {string}
              */
-            response_format: "markdown" | "structured";
+            response_format: "markdown" | "structured" | "openui";
             /**
              * Store
              * @enum {string}
@@ -1521,7 +1521,7 @@ export interface components {
              * @default markdown
              * @enum {string}
              */
-            response_format: "markdown" | "structured";
+            response_format: "markdown" | "structured" | "openui";
             /** Revision */
             revision: string;
         };
@@ -1561,7 +1561,7 @@ export interface components {
              * @default markdown
              * @enum {string}
              */
-            response_format: "markdown" | "structured";
+            response_format: "markdown" | "structured" | "openui";
             /** Run Id */
             run_id: string;
             /**

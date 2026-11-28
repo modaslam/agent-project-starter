@@ -176,7 +176,7 @@ As of this guide's update:
 | Surface | State |
 | --- | --- |
 | Offline tests | 182 core tests passed locally on Linux in Phase 10; automated live acceptance and remote OS jobs pending |
-| Optional Studio | Phase 16 adds streaming responses, cooperative cancellation and interrupted-request recovery to Playground, Conversations and Collaboration. Remote Studio matrix and live-provider verification pending. |
+| Optional Studio | Phase 17 adds progressive OpenUI generative responses, local native interactions and composable layouts over the Phase 16 streaming model. Remote Studio matrix and live-provider verification pending. |
 | Extracted archive | Successfully checked after packaging the preceding readiness changes; rechecked when this guide is packaged |
 | Remote CI | 12 jobs configured: Linux/macOS/Windows × Python 3.11/3.12/3.13/3.14; execution pending upload |
 | Codex native test | CLI 0.167.0-alpha.4 available; initialization failed due to read-only harness state location, before discovery |
@@ -270,9 +270,11 @@ Phase 15 adds the visual collaboration workflow editor and inspector (`Collabora
 
 Phase 16 adds a bounded text-only SSE adapter (`studio/backend/streaming.py`) for OpenAI/Claude and scripted demo progression, with optional stream fields that default off for existing API clients and on in the three browser interaction surfaces. Playground publishes partial progress through its existing run state; `live.py` exposes transient owner-scoped conversation/collaboration progress through independent read/cancel endpoints. Browser polling renders incremental Markdown and inert structured previews until terminal validation. Cancellation cooperatively stops consumption, discards partial data, records terminal status and does not promise remote termination/refund. New streaming Playground requests reserve an interrupted history marker before inference; Conversations and Collaboration retain their existing markers. No replay, automatic retries, migration, new dependencies or tool calls. See [streaming controls](studio/README.md#phase-16--streaming-responses-and-execution-controls).
 
+Phase 17 introduces `openui` as a third response format using the pinned OpenUI Lang React renderer and a custom Zod component library (`OpenUIResponse.tsx`). The bounded declarative program supports progressive display of validated named component statements and nested layouts, grids, groups, tabs, metrics, charts, tables, lists, callouts, progress bars and local draft-only forms/checklists. `openuiProgram.ts` canonicalizes the allowlisted tree before rendering, and no external actions, queries, mutations, tool providers or Gateway are enabled. The renderer is lazy-loaded, observability is disabled, and installation telemetry is denied. Existing provider adapters, streaming limits, original response persistence and approval controls are reused. See [OpenUI generative responses](studio/README.md#phase-17--openui-generative-responses).
+
 ## Planned development roadmap
 
-Status: Phase 16 implemented and verified locally. All milestones in this roadmap are implemented at their documented scope. Phase 11.2 remains the conversational UI baseline. Additional milestones require separate design and verification.
+Status: Phase 17 implemented and verified locally. Phase 18–24 are proposed follow-up milestones requiring separate design and verification.
 
 | Phase | Goal | Planned scope |
 | --- | --- | --- |
@@ -281,7 +283,15 @@ Status: Phase 16 implemented and verified locally. All milestones in this roadma
 | 14 | Multi-agent collaboration (implemented) | Human-directed specialist roles, ordered or independent text contributions, producer–reviewer handoffs, individual traces and per-request paid approval for benign tasks. Requests are serialized; parallel inference is deferred. |
 | 15 | Visual workflow configuration (implemented) | Visual editor and inspector for bounded benign collaboration workflows, four presets, validated dependencies, readiness and reusable configurations. Explicit contributions and reviewed handoffs only. |
 | 16 | Streaming and execution controls (implemented) | Provider SSE text streaming, incremental Markdown, inert structured previews, execution progress, cooperative cancellation and interrupted-request recovery. |
+| 17 | OpenUI integration (implemented) | Native OpenUI renderer, progressive component composition, grids, tabs, expandable groups, rich local interactions and safe fallback. |
+| 18 | Agent organizations (proposed) | Persistent specialist teams, reusable roles and team configurations for benign tasks. |
+| 19 | Workflow improvements (proposed) | Visual configuration, drag-and-drop layout, reusable templates and execution inspection without autonomous dispatch. |
+| 20 | Advanced knowledge management (proposed) | Document uploads, reviewed chunk inspection, retrieval configuration and knowledge collections. |
+| 21 | Model management (proposed) | Evaluate local model support and additional provider integrations. |
+| 22 | Cost and performance analytics (proposed) | Reported usage, cost estimates, latency and model comparisons. |
+| 23 | Agent versioning (proposed) | Configuration snapshots, instruction history, reviewed rollback and comparisons. |
+| 24 | Import and export (proposed) | Validated portable agents, team configurations, workflows and knowledge bundles. |
 
-The documented roadmap is complete through Phase 16. Live-provider/browser acceptance and remote CI verification remain pending; future milestones must be designed separately. See [ADR 0002](docs/decisions/0002-agent-studio.md).
+Phase 18 is the next proposed milestone. Live-provider/browser acceptance and remote CI verification remain pending. These future milestones do not authorize expansion of execution permissions. See [ADR 0002](docs/decisions/0002-agent-studio.md).
 
 Phase 12.1 adds an explicitly triggered single-case judge endpoint and an automated assessment section in Evaluations. The existing CLI judge validates structured scores, with null representing unverified criteria. Immutable review snapshots retain provider, model, rubric identity, threshold, scores and rationales; manual review records remain readable. Demo never scores quality. Live judging requires per-request approval, uses no tools, and evaluates only the selected case and supplied answer. Failed judge responses do not create reviews.

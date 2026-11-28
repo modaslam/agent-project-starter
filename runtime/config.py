@@ -174,7 +174,7 @@ def settings(
         "sqlite",
     ):
         raise ValueError("Unknown provider or storage backend")
-    if result["response_format"] not in ("markdown", "structured"):
+    if result["response_format"] not in ("markdown", "structured", "openui"):
         raise ValueError("Unknown response format")
     if result["action"] not in (
         "run",

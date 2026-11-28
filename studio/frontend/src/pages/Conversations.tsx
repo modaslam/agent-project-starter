@@ -334,6 +334,7 @@ function Thread({
               : ''}
             {thread.archived ? ' · Archived' : ''}
             {plan.data?.response_format === 'structured' ? ' · Interactive responses' : ''}
+            {plan.data?.response_format === 'openui' ? ' · OpenUI responses' : ''}
           </p>
         </div>
         {!thread.archived && (
