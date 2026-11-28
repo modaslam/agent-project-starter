@@ -13,6 +13,9 @@ import {
 } from '../api/client';
 import { Field, FormMessage, useUnsavedWarning } from '../components/forms';
 import { Badge, ErrorPanel, Loading } from '../components/ui';
+import { JudgeReportPanel } from '../components/JudgeReport';
+import { useSearchParams } from 'react-router';
+import { getRunRecord, type RunRecord } from '../api/client';
 
 function ScoreBadge({ status }: { status: EvaluationReview['status'] }) {
   return (
@@ -37,18 +40,20 @@ function ReviewForm({
   revision,
   onSaved,
   onEditing,
+  source,
 }: {
   selectedCase: EvaluationCase;
   revision: string;
   onSaved: (review: EvaluationReview) => void;
   onEditing: (editing: boolean) => void;
+  source?: RunRecord;
 }) {
   const [draft, setDraft] = useState<EvaluationCreate>(() => ({
     suite_revision: revision,
     case_id: selectedCase.id,
-    subject: '',
+    subject: source ? `${source.run.agent} / ${source.run.run_id}` : '',
     reviewer: '',
-    answer: '',
+    answer: source?.run.response?.slice(0, 12000) ?? '',
     scores: selectedCase.criteria.map((_, criterion_index) => ({
       criterion_index,
       status: 'not-run',
@@ -110,6 +115,16 @@ function ReviewForm({
         {selectedCase.critical && <Badge tone="amber">Critical case</Badge>}
       </div>
       <pre className="playground-response">{selectedCase.prompt}</pre>
+      {source && (
+        <div className="form-message form-warning">
+          Imported saved run {source.run.run_id}. Review the original prompt and redact the answer
+          before saving. Criterion scores remain unverified.
+          {(source.run.response?.length ?? 0) > 12000 && (
+            <p>Response exceeds the review limit; only the first 12,000 characters were copied.</p>
+          )}
+          <pre className="playground-response">{source.prompt}</pre>
+        </div>
+      )}
       <Field label="Subject" help="Identify the agent, model, version or run being reviewed.">
         <input
           required
@@ -251,6 +266,13 @@ function ReviewDetails({ id }: { id: string }) {
 
 export function EvaluationsPage() {
   const client = useQueryClient();
+  const [params] = useSearchParams();
+  const runId = params.get('run') ?? '';
+  const source = useQuery({
+    queryKey: ['run-record', runId],
+    queryFn: ({ signal }) => getRunRecord(runId, signal),
+    enabled: !!runId,
+  });
   const cases = useQuery({
     queryKey: ['evaluation-cases'],
     queryFn: ({ signal }) => getEvaluationCases(signal),
@@ -289,6 +311,7 @@ export function EvaluationsPage() {
         Scores are human-entered observations, not automatic model judgments or release approvals.
         Use redacted answers and evidence. Saved reviews are local plaintext and do not run agents.
       </div>
+      <JudgeReportPanel />
       {history.data && (
         <div className="workflow-stats">
           <div className="card">
@@ -325,6 +348,10 @@ export function EvaluationsPage() {
             />
           ) : !cases.data ? (
             <Loading>Loading cases…</Loading>
+          ) : runId && source.isError ? (
+            <ErrorPanel message="Saved run unavailable" onRetry={() => void source.refetch()} />
+          ) : runId && !source.data ? (
+            <Loading>Loading saved response…</Loading>
           ) : !current ? (
             <p>No cases configured.</p>
           ) : (
@@ -348,6 +375,7 @@ export function EvaluationsPage() {
                 revision={cases.data.revision}
                 onSaved={saved}
                 onEditing={setEditing}
+                source={source.data}
               />
             </>
           )}

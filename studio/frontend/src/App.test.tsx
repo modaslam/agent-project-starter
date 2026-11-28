@@ -740,6 +740,38 @@ describe('Studio workspace', () => {
     expect(importArchive).toHaveBeenCalledWith(bundle);
     expect(startPlaygroundRun).not.toHaveBeenCalled();
   });
+  it('prefills a review from recorded history without automatically scoring it', async () => {
+    const id = 'a'.repeat(32);
+    vi.mocked(getEvaluationCases).mockResolvedValue({
+      revision: 'b'.repeat(64),
+      cases: [{ id: 'math', prompt: 'What is 2 + 2?', criteria: ['Answer 4'], critical: true }],
+    });
+    vi.mocked(getEvaluationReviews).mockResolvedValue({ reviews: [] });
+    vi.mocked(getRunRecord).mockResolvedValue({
+      saved_at: '2026-11-28T12:00:00Z',
+      prompt: 'What is 2 + 2?',
+      run: {
+        run_id: id,
+        agent: 'diagnostics',
+        provider: 'demo',
+        model: null,
+        status: 'COMPLETED',
+        response: '4',
+        history_saved: true,
+        elapsed_ms: 100,
+        events: [],
+      },
+    });
+    show(`/evaluations?run=${id}`);
+    expect(
+      ((await screen.findByLabelText('Response under review')) as HTMLTextAreaElement).value,
+    ).toBe('4');
+    expect((screen.getByLabelText('Criterion 1 result') as HTMLSelectElement).value).toBe(
+      'not-run',
+    );
+    expect(createEvaluationReview).not.toHaveBeenCalled();
+    expect(startPlaygroundRun).not.toHaveBeenCalled();
+  });
   it('reviews a supplied answer manually, records evidence and shows the saved result', async () => {
     const evalCase = {
       id: 'math',

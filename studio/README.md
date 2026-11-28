@@ -2,7 +2,11 @@
 
 Studio is a local developer UI for the repository's existing Python agent runtime. It is intentionally part of this template so it can evolve alongside the CLI without duplicating configuration and orchestration logic. The core repository has no Studio dependency and works without Node or FastAPI at runtime.
 
-## Phase 11 capabilities
+## Phase 12 capabilities
+
+- Inspect existing automated judge CLI JSON reports in Evaluations, with bounded local parsing and decision consistency checks. Start a human review directly from History using the saved run's response; scores remain unverified until reviewed.
+
+To review a saved run, open History, select the run, and choose Evaluate saved run. Select the relevant case and check the original prompt and copied response before saving. A response beyond 12,000 characters is visibly truncated. To inspect automated results generated separately by the existing judge CLI, open Evaluations and select its version 1 JSON report (up to 2 MB). The viewer checks the supported report shape and recomputes displayed outcomes from criterion scores and threshold. It does not authenticate the report, verify evidence, persist the uploaded file or launch a judge. Human reviews remain separate.
 
 - Local vector indexing and corpus-context semantic/hybrid retrieval over private per-agent notes. Manage and rebuild derived SQLite indexes, preview ranked excerpts in Knowledge and Playground, and explicitly add reviewed excerpts to the editable prompt. No external embedding model or network request is required.
 
