@@ -4,6 +4,68 @@ from studio.tests.api_test_case import StudioApiTestCase
 
 
 class KnowledgeApiTests(StudioApiTestCase):
+    async def test_search_collection_filters_every_mode_and_preserves_unassigned_documents(self):
+        headers = await self.headers()
+        endpoint = "/api/v1/agents/my-test-agent/knowledge"
+        current = (await self.client.get(endpoint, headers=headers)).json()
+        for title, group in (("Warranty", "Support"), ("Renewal", "Sales"), ("Legacy", None)):
+            fields = {"collection_name": group} if group else {}
+            saved = await self.client.put(
+                endpoint,
+                headers=headers,
+                json={
+                    "revision": current["revision"],
+                    "title": title,
+                    "source": "Synthetic",
+                    "text": "Warranty exchange policy",
+                    **fields,
+                },
+            )
+            self.assertEqual(saved.status_code, 200)
+            current = saved.json()
+        original = current["documents"][0]
+        saved = await self.client.put(
+            endpoint,
+            headers=headers,
+            json={
+                "revision": current["revision"],
+                "id": original["id"],
+                "title": original["title"],
+                "source": original["source"],
+                "text": original["text"],
+            },
+        )
+        self.assertEqual(saved.status_code, 200)
+        self.assertEqual(saved.json()["documents"][0]["collection_name"], "Support")
+        index = await self.client.post(
+            endpoint + "/index",
+            headers=headers,
+            json={
+                "revision": saved.json()["revision"],
+                "action": "rebuild",
+            },
+        )
+        self.assertEqual(index.status_code, 200)
+        self.assertEqual(index.json()["collections"], ["Sales", "Support"])
+        for path, fields in (
+            ("search", {}),
+            ("retrieve", {"mode": "semantic"}),
+            ("retrieve", {"mode": "hybrid"}),
+        ):
+            with self.subTest(path=path, fields=fields):
+                body = {"query": "warranty", **fields}
+                all_hits = await self.client.post(f"{endpoint}/{path}", headers=headers, json=body)
+                self.assertEqual(
+                    {hit["title"] for hit in all_hits.json()["hits"]},
+                    {"Warranty", "Renewal", "Legacy"},
+                )
+                scoped = await self.client.post(
+                    f"{endpoint}/{path}",
+                    headers=headers,
+                    json={**body, "collection_name": "support"},
+                )
+                self.assertEqual([hit["title"] for hit in scoped.json()["hits"]], ["Warranty"])
+
     async def test_vector_index_api_requires_scope_and_current_revision(self):
         headers = await self.headers()
         endpoint = "/api/v1/agents/my-test-agent/knowledge"

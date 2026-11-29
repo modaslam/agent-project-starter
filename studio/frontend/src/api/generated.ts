@@ -1393,6 +1393,8 @@ export interface components {
         };
         /** KnowledgeDocument */
         KnowledgeDocument: {
+            /** Collection Name */
+            collection_name?: string | null;
             /** Id */
             id: string;
             /** Source */
@@ -1406,6 +1408,8 @@ export interface components {
         };
         /** KnowledgeEdit */
         KnowledgeEdit: {
+            /** Collection Name */
+            collection_name?: string | null;
             /** Id */
             id?: string | null;
             /** Revision */
@@ -1419,6 +1423,8 @@ export interface components {
         };
         /** KnowledgeHit */
         KnowledgeHit: {
+            /** Collection Name */
+            collection_name?: string | null;
             /** Excerpt */
             excerpt: string;
             /** Id */
@@ -1436,6 +1442,8 @@ export interface components {
             algorithm: string;
             /** Chunk Count */
             chunk_count: number;
+            /** Collections */
+            collections?: string[];
             /** Dimensions */
             dimensions: number;
             /** Document Count */
@@ -1483,6 +1491,8 @@ export interface components {
         };
         /** KnowledgeRetrieval */
         KnowledgeRetrieval: {
+            /** Collection Name */
+            collection_name?: string | null;
             /**
              * Mode
              * @enum {string}
@@ -1493,6 +1503,8 @@ export interface components {
         };
         /** KnowledgeSearch */
         KnowledgeSearch: {
+            /** Collection Name */
+            collection_name?: string | null;
             /** Query */
             query: string;
         };
@@ -1837,6 +1849,8 @@ export interface components {
         };
         /** RetrievalHit */
         RetrievalHit: {
+            /** Collection Name */
+            collection_name?: string | null;
             /** Excerpt */
             excerpt: string;
             /** Id */

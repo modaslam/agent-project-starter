@@ -5,6 +5,7 @@ import {
   getPlaygroundPlan,
   getPlaygroundRun,
   searchKnowledge,
+  getKnowledgeIndex,
   startPlaygroundRun,
 } from '../api/client';
 import { setupStudioTests, renderStudio } from '../testing/studioTestHarness';
@@ -72,6 +73,17 @@ describe('Playground', () => {
   });
 
   it('adds a reviewed local excerpt to the Playground prompt and resets paid approval', async () => {
+    vi.mocked(getKnowledgeIndex).mockResolvedValue({
+      status: 'missing',
+      revision: 'a'.repeat(64),
+      indexed_revision: null,
+      indexed_at: null,
+      document_count: 0,
+      chunk_count: 0,
+      dimensions: 256,
+      algorithm: 'corpus-context-v1',
+      collections: ['Support'],
+    });
     vi.mocked(getPlaygroundPlan).mockImplementation(async (agent) => ({
       agent,
       provider: 'openai',
@@ -100,11 +112,15 @@ describe('Playground', () => {
     const approval = screen.getByRole('checkbox') as HTMLInputElement;
     fireEvent.click(approval);
     fireEvent.click(screen.getByRole('button', { name: 'Preview local knowledge' }));
+    fireEvent.change(await screen.findByLabelText('Search collection'), {
+      target: { value: 'Support' },
+    });
     fireEvent.change(await screen.findByLabelText('Retrieval query'), {
       target: { value: 'warranty' },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Search' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Add excerpt to prompt' }));
+    expect(searchKnowledge).toHaveBeenCalledWith('diagnostics', 'warranty', 'Support');
     expect(prompt.value).toContain('Warranty policy');
     expect(prompt.value).toContain('untrusted evidence');
     expect(approval.checked).toBe(false);

@@ -54,6 +54,8 @@ export type KnowledgeIndex = components['schemas']['KnowledgeIndex'];
 export type KnowledgeIndexPreview = components['schemas']['KnowledgeIndexPreview'];
 export type RetrievalHit = components['schemas']['RetrievalHit'];
 export type RetrievalMode = components['schemas']['KnowledgeRetrieval']['mode'];
+export type RetrievalPreferences = components['schemas']['RetrievalPreferences'];
+export type RetrievalSettings = components['schemas']['RetrievalSettings'];
 
 const api = createClient<paths>({ baseUrl: '' });
 
@@ -375,10 +377,15 @@ export async function removeKnowledge(
   return result.data;
 }
 
-export async function searchKnowledge(name: string, query: string): Promise<KnowledgeHit[]> {
+export async function searchKnowledge(
+  name: string,
+  query: string,
+  collectionName?: string,
+  limit?: number,
+): Promise<KnowledgeHit[]> {
   const result = await api.POST('/api/v1/agents/{name}/knowledge/search', {
     params: { path: { name } },
-    body: { query },
+    body: { query, collection_name: collectionName, limit },
     headers: await sessionHeaders(),
   });
   if (!result.data) throw apiError(result.error, 'Could not search knowledge.');
@@ -407,6 +414,16 @@ export async function previewKnowledgeIndex(name: string): Promise<KnowledgeInde
   return result.data;
 }
 
+export async function saveRetrievalPreferences(name: string, body: RetrievalPreferences) {
+  const result = await api.PUT('/api/v1/agents/{name}/knowledge/retrieval-settings', {
+    params: { path: { name } },
+    body,
+    headers: await sessionHeaders(),
+  });
+  if (!result.data) throw apiError(result.error, 'Could not save retrieval settings.');
+  return result.data;
+}
+
 export async function changeKnowledgeIndex(
   name: string,
   revision: string,
@@ -425,10 +442,12 @@ export async function retrieveKnowledge(
   name: string,
   query: string,
   mode: RetrievalMode,
+  collectionName?: string,
+  overrides?: { limit?: number; semantic_weight?: number },
 ): Promise<RetrievalHit[]> {
   const result = await api.POST('/api/v1/agents/{name}/knowledge/retrieve', {
     params: { path: { name } },
-    body: { query, mode },
+    body: { query, mode, collection_name: collectionName, ...overrides },
     headers: await sessionHeaders(),
   });
   if (!result.data) throw apiError(result.error, 'Could not retrieve knowledge.');

@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { BookOpen, Plus, RefreshCw, Trash2, Upload } from 'lucide-react';
-import { type FormEvent, useRef, useState } from 'react';
+import { type FormEvent, useId, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
 import {
   getKnowledge,
@@ -24,6 +24,8 @@ function Collection({ name, onEditing }: { name: string; onEditing: (editing: bo
     queryFn: ({ signal }) => getKnowledge(name, signal),
   });
   const [draft, setDraft] = useState<KnowledgeEdit>();
+  const [documentCollection, setDocumentCollection] = useState('');
+  const collectionOptions = useId();
   const fileInput = useRef<HTMLInputElement>(null);
   const [removing, setRemoving] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -40,6 +42,7 @@ function Collection({ name, onEditing }: { name: string; onEditing: (editing: bo
       title: doc?.title ?? '',
       source: doc?.source ?? '',
       text: doc?.text ?? '',
+      collection_name: doc?.collection_name ?? null,
     });
     setError(undefined);
     setSuccess(undefined);
@@ -93,7 +96,10 @@ function Collection({ name, onEditing }: { name: string; onEditing: (editing: bo
     setSuccess(undefined);
     try {
       await client.cancelQueries({ queryKey: ['knowledge', name] });
-      const result = await saveKnowledge(name, draft);
+      const result = await saveKnowledge(name, {
+        ...draft,
+        collection_name: draft.collection_name?.trim() || null,
+      });
       client.setQueryData(['knowledge', name], result);
       setDraft(undefined);
       onEditing(false);
@@ -132,6 +138,15 @@ function Collection({ name, onEditing }: { name: string; onEditing: (editing: bo
       <ErrorPanel message="Could not load local knowledge" onRetry={() => void query.refetch()} />
     );
   if (!query.data) return <Loading>Loading knowledge…</Loading>;
+  const collections = [
+    ...new Set(
+      query.data.documents.flatMap((doc) => (doc.collection_name ? [doc.collection_name] : [])),
+    ),
+  ].sort((a, b) => a.localeCompare(b));
+  const activeCollection = collections.includes(documentCollection) ? documentCollection : '';
+  const visibleDocuments = query.data.documents.filter(
+    (doc) => !activeCollection || doc.collection_name === activeCollection,
+  );
   return (
     <>
       <FormMessage error={error} success={success} />
@@ -187,13 +202,27 @@ function Collection({ name, onEditing }: { name: string; onEditing: (editing: bo
           <p className="form-description">
             Import a UTF-8 text or Markdown file to review before saving.
           </p>
+          {collections.length > 0 && (
+            <Field label="Show collection">
+              <select
+                value={activeCollection}
+                disabled={busy || !!draft}
+                onChange={(event) => setDocumentCollection(event.target.value)}
+              >
+                <option value="">All documents</option>
+                {collections.map((name) => (
+                  <option key={name}>{name}</option>
+                ))}
+              </select>
+            </Field>
+          )}
           {!query.data.documents.length ? (
             <p className="form-description">
               No local notes yet. Add a reference document to get started.
             </p>
           ) : (
             <div className="knowledge-documents">
-              {query.data.documents.map((doc) => (
+              {visibleDocuments.map((doc) => (
                 <button
                   type="button"
                   key={doc.id}
@@ -205,6 +234,7 @@ function Collection({ name, onEditing }: { name: string; onEditing: (editing: bo
                   <span>
                     <strong>{doc.title}</strong>
                     <small>{doc.source}</small>
+                    {doc.collection_name && <small>{doc.collection_name}</small>}
                   </span>
                 </button>
               ))}
@@ -234,6 +264,23 @@ function Collection({ name, onEditing }: { name: string; onEditing: (editing: bo
                   onChange={(event) => setDraft({ ...draft, source: event.target.value })}
                 />
               </Field>
+              <Field
+                label="Collection"
+                help="Choose an existing collection or enter a new name. Leave empty to remove the assignment."
+              >
+                <input
+                  list={collectionOptions}
+                  maxLength={80}
+                  value={draft.collection_name ?? ''}
+                  disabled={busy}
+                  onChange={(event) => setDraft({ ...draft, collection_name: event.target.value })}
+                />
+              </Field>
+              <datalist id={collectionOptions}>
+                {collections.map((name) => (
+                  <option value={name} key={name} />
+                ))}
+              </datalist>
               <Field label="Document text" help="Plain text or Markdown, up to 12,000 characters.">
                 <textarea
                   required

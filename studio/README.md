@@ -178,6 +178,12 @@ The backend uses [OpenAI's list models endpoint](https://developers.openai.com/a
 
 ## Manage local knowledge
 
+### Organize documents into collections
+
+When saving or editing a document, use **Collection** to select an existing name or enter a new one. Collection names are scoped to the agent. Clearing the field removes the document's assignment. A name appears while at least one document uses it.
+
+Use **Show collection** to browse a group in Knowledge, or **Search collection** to limit keyword, semantic, and hybrid results in Knowledge or Playground. **All documents** includes unassigned notes. Vector indexing remains agent-wide, and collection edits require a fresh chunk preview and rebuild before using semantic or hybrid search.
+
 ### Import and review chunks
 
 Choose **Import file** to open a UTF-8 `.txt`, `.md`, or `.markdown` file in the document editor. Review the text, title, and source filename, then save it as a local note. Studio accepts up to 12,000 characters per document.

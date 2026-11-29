@@ -24,13 +24,17 @@ from .models import (
     KnowledgeIndexPreview,
     KnowledgeRetrieval,
     RetrievalHit,
+    RetrievalPreferences,
+    RetrievalPreferencesEdit,
     RetrievalResults,
+    RetrievalSettings,
 )
 
 DIMENSIONS = 256
 ALGORITHM = "corpus-context-v1"
 MAX_CHUNKS = knowledge.MAX_DOCUMENTS * 15
 KEY = "index"
+PREFERENCES_KEY = "retrieval-preferences"
 TTL = 253402300799.0
 STOP = frozenset(
     "a an and are as at be by for from has have how i in is it of on or that the this to was were what when where which who will with you your".split()
@@ -134,8 +138,31 @@ def snapshot(db: SQLiteStore | None) -> Snapshot | None:
     return Snapshot.model_validate(row[1]) if row else None
 
 
+def preferences(db: SQLiteStore | None) -> RetrievalPreferences:
+    row = db.get(PREFERENCES_KEY) if db else None
+    return RetrievalPreferences(
+        revision=row[0] if row else None,
+        settings=RetrievalSettings.model_validate(row[1]) if row else RetrievalSettings(),
+    )
+
+
+def get_preferences(root: Path, name: str) -> RetrievalPreferences:
+    with store(root, name) as db:
+        return preferences(db)
+
+
+def save_preferences(root: Path, name: str, edit: RetrievalPreferencesEdit) -> RetrievalPreferences:
+    with store(root, name, create=True) as db:
+        assert db is not None
+        if preferences(db).revision != edit.revision:
+            raise ManagementError("Retrieval settings changed; refresh before saving", 409)
+        revision = db.put(PREFERENCES_KEY, edit.settings.model_dump(mode="json"), edit.revision or 0, TTL)
+        return RetrievalPreferences(revision=revision, settings=edit.settings)
+
+
 def describe(
-    collection: KnowledgeCollection, index: Snapshot | None, invalid: bool = False
+    collection: KnowledgeCollection, index: Snapshot | None, settings: RetrievalPreferences,
+    invalid: bool = False
 ) -> KnowledgeIndex:
     return KnowledgeIndex(
         status="invalid"
@@ -152,16 +179,21 @@ def describe(
         chunk_count=len(index.chunks) if index else 0,
         dimensions=DIMENSIONS,
         algorithm=ALGORITHM,
+        collections=sorted(
+            knowledge.collection_names(collection.documents).values(), key=str.casefold
+        ),
+        retrieval_preferences=settings,
     )
 
 
 def status(root: Path, name: str) -> KnowledgeIndex:
     collection = knowledge.collection(root, name)
     with store(root, name) as db:
+        settings = preferences(db)
         try:
-            return describe(collection, snapshot(db))
+            return describe(collection, snapshot(db), settings)
         except ValueError:
-            return describe(collection, None, invalid=True)
+            return describe(collection, None, settings, invalid=True)
 
 
 def change(root: Path, name: str, request: KnowledgeIndexChange) -> KnowledgeIndex:
@@ -184,6 +216,7 @@ def change(root: Path, name: str, request: KnowledgeIndexChange) -> KnowledgeInd
             ],
         )
     with store(root, name, create=index is not None) as db:
+        settings = preferences(db)
         if db:
             row = db.get(KEY)
             if knowledge.collection(root, name).revision != collection.revision:
@@ -192,14 +225,15 @@ def change(root: Path, name: str, request: KnowledgeIndexChange) -> KnowledgeInd
                 db.put(KEY, index.model_dump(mode="json"), row[0] if row else 0, TTL)
             elif row:
                 db.delete(KEY, row[0])
-    return describe(collection, index)
+    return describe(collection, index, settings)
 
 
 def search(root: Path, name: str, request: KnowledgeRetrieval) -> RetrievalResults:
-    reject_credentials(request.query, environment(root))
+    reject_credentials("\n".join((request.query, request.collection_name or "")), environment(root))
     collection = knowledge.collection(root, name)
     with store(root, name) as db:
         index = snapshot(db)
+        settings = preferences(db).settings
     if not index or index.revision != collection.revision or index.algorithm != ALGORITHM:
         raise ManagementError("Build or rebuild the local vector index before searching", 409)
     chunks = windows(collection)
@@ -209,13 +243,21 @@ def search(root: Path, name: str, request: KnowledgeRetrieval) -> RetrievalResul
         raise ManagementError("Vector index does not match its source documents; rebuild it", 409)
     corpus = [words(text) for _, _, text in chunks]
     idf = weights(corpus)
-    wanted = words(request.query) & idf.keys()
+    docs = {
+        doc.id: doc
+        for doc in collection.documents
+        if knowledge.matches_collection(doc, request.collection_name)
+    }
+    scoped_terms = [
+        terms for (ident, _, _), terms in zip(chunks, corpus, strict=True) if ident in docs
+    ]
+    wanted = words(request.query).intersection(set().union(*scoped_terms))
     if not wanted:
         return RetrievalResults(hits=[])
     # Distributional query expansion: related terms are learned from the local
     # chunks containing query words. No external vocabulary or model is used.
     context: Counter[str] = Counter()
-    for terms in corpus:
+    for terms in scoped_terms:
         overlap = len(wanted & terms)
         if overlap:
             context.update({term: overlap for term in terms - wanted})
@@ -225,10 +267,10 @@ def search(root: Path, name: str, request: KnowledgeRetrieval) -> RetrievalResul
     direct = embed(wanted, idf)
     expanded = embed(related, idf)
     query = normalize([0.65 * a + 0.35 * b for a, b in zip(direct, expanded, strict=True)])
-    docs = {doc.id: doc for doc in collection.documents}
     best: dict[str, RetrievalHit] = {}
+    weight = request.semantic_weight if request.semantic_weight is not None else settings.semantic_weight
     for chunk, (_, _, excerpt), terms in zip(index.chunks, chunks, corpus, strict=True):
-        if not terms & (wanted | related):
+        if chunk.id not in docs or not terms & (wanted | related):
             continue
         similarity = max(
             0.0, min(1.0, sum(a * b for a, b in zip(query, chunk.vector, strict=True)))
@@ -237,7 +279,7 @@ def search(root: Path, name: str, request: KnowledgeRetrieval) -> RetrievalResul
         score = (
             similarity
             if request.mode == "semantic"
-            else 0.7 * similarity + 0.3 * matched / len(wanted)
+            else (weight / 100) * similarity + ((100 - weight) / 100) * matched / len(wanted)
         )
         if score <= 0.05:
             continue
@@ -248,6 +290,7 @@ def search(root: Path, name: str, request: KnowledgeRetrieval) -> RetrievalResul
             source=doc.source,
             excerpt=excerpt,
             matched_terms=matched,
+            collection_name=doc.collection_name,
             similarity=similarity,
             score=score,
             offset=chunk.offset,
@@ -256,5 +299,5 @@ def search(root: Path, name: str, request: KnowledgeRetrieval) -> RetrievalResul
         if previous is None or hit.score > previous.score:
             best[doc.id] = hit
     return RetrievalResults(
-        hits=sorted(best.values(), key=lambda hit: (-hit.score, hit.title.casefold(), hit.id))[:8]
+        hits=sorted(best.values(), key=lambda hit: (-hit.score, hit.title.casefold(), hit.id))[: request.limit or settings.limit]
     )

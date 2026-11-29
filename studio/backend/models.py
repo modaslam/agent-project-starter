@@ -1,8 +1,8 @@
 """Versioned, explicitly projected browser contracts."""
 
-from typing import Literal
+from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, SecretStr
+from pydantic import BaseModel, ConfigDict, Field, SecretStr, StringConstraints
 
 
 class AgentSummary(BaseModel):
@@ -86,11 +86,20 @@ class CredentialEdit(BaseModel):
     credential: SecretStr | None = Field(max_length=4096)
 
 
+KnowledgeCollectionName = Annotated[
+    str,
+    StringConstraints(
+        strip_whitespace=True, min_length=1, max_length=80, pattern=r"^[^\x00-\x1f\x7f]+$"
+    ),
+]
+
+
 class KnowledgeContent(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
     title: str = Field(min_length=1, max_length=120)
     source: str = Field(min_length=1, max_length=300)
     text: str = Field(min_length=1, max_length=12000)
+    collection_name: KnowledgeCollectionName | None = None
 
 
 class KnowledgeDocument(KnowledgeContent):
@@ -117,6 +126,8 @@ class KnowledgeRemove(BaseModel):
 class KnowledgeSearch(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
     query: str = Field(min_length=1, max_length=500)
+    collection_name: KnowledgeCollectionName | None = None
+    limit: int | None = Field(default=None, ge=1, le=8)
 
 
 class KnowledgeHit(BaseModel):
@@ -125,10 +136,27 @@ class KnowledgeHit(BaseModel):
     source: str
     excerpt: str
     matched_terms: int
+    collection_name: KnowledgeCollectionName | None = None
 
 
 class KnowledgeResults(BaseModel):
     hits: list[KnowledgeHit]
+
+
+class RetrievalSettings(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    default_mode: Literal["lexical", "semantic", "hybrid"] = "lexical"
+    limit: int = Field(default=8, ge=1, le=8)
+    semantic_weight: int = Field(default=70, ge=0, le=100)
+
+
+class RetrievalPreferences(BaseModel):
+    revision: str | None = Field(pattern=r"^[a-f0-9]{32}$")
+    settings: RetrievalSettings
+
+
+class RetrievalPreferencesEdit(RetrievalPreferences):
+    model_config = ConfigDict(extra="forbid", strict=True)
 
 
 class KnowledgeIndex(BaseModel):
@@ -140,6 +168,10 @@ class KnowledgeIndex(BaseModel):
     chunk_count: int
     dimensions: int
     algorithm: str
+    collections: list[str] = Field(default_factory=list)
+    retrieval_preferences: RetrievalPreferences = Field(
+        default_factory=lambda: RetrievalPreferences(revision=None, settings=RetrievalSettings())
+    )
 
 
 class KnowledgeIndexChange(BaseModel):
@@ -163,6 +195,7 @@ class KnowledgeIndexPreview(BaseModel):
 
 class KnowledgeRetrieval(KnowledgeSearch):
     mode: Literal["semantic", "hybrid"]
+    semantic_weight: int | None = Field(default=None, ge=0, le=100)
 
 
 class RetrievalHit(KnowledgeHit):

@@ -41,6 +41,7 @@ describe('Knowledge', () => {
       id: 'a'.repeat(32),
       title: 'Product guide',
       source: 'Fixture',
+      collection_name: 'Support',
       text: 'Warranty coverage lasts twelve months.',
       updated_at: '2026-11-27',
     };
@@ -66,12 +67,15 @@ describe('Knowledge', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Add document' }));
     fireEvent.change(screen.getByLabelText('Title'), { target: { value: doc.title } });
     fireEvent.change(screen.getByLabelText('Source'), { target: { value: doc.source } });
+    fireEvent.change(screen.getByLabelText('Collection'), {
+      target: { value: doc.collection_name },
+    });
     fireEvent.change(screen.getByLabelText('Document text'), { target: { value: doc.text } });
     fireEvent.click(screen.getByRole('button', { name: 'Save document' }));
     expect(await screen.findByText('Document saved locally.')).toBeTruthy();
     expect(saveKnowledge).toHaveBeenCalledWith(
       'diagnostics',
-      expect.objectContaining({ title: doc.title, text: doc.text }),
+      expect.objectContaining({ title: doc.title, text: doc.text, collection_name: 'Support' }),
     );
     fireEvent.change(screen.getByLabelText('Search terms'), { target: { value: 'warranty' } });
     fireEvent.click(screen.getByRole('button', { name: 'Search' }));
@@ -124,6 +128,7 @@ describe('Knowledge', () => {
       chunk_count: 1,
       dimensions: 256,
       algorithm: 'corpus-context-v1',
+      collections: ['Support'],
     });
     vi.mocked(retrieveKnowledge).mockResolvedValue([
       {
@@ -165,10 +170,11 @@ describe('Knowledge', () => {
     expect(await screen.findByText('ready')).toBeTruthy();
     expect(changeKnowledgeIndex).toHaveBeenCalledWith('diagnostics', revision, 'rebuild');
     fireEvent.change(screen.getByLabelText('Search mode'), { target: { value: 'hybrid' } });
+    fireEvent.change(screen.getByLabelText('Search collection'), { target: { value: 'Support' } });
     fireEvent.change(screen.getByLabelText('Search terms'), { target: { value: 'warranty' } });
     fireEvent.click(screen.getByRole('button', { name: 'Search' }));
     expect(await screen.findByText('Relevant excerpt')).toBeTruthy();
-    expect(retrieveKnowledge).toHaveBeenCalledWith('diagnostics', 'warranty', 'hybrid');
+    expect(retrieveKnowledge).toHaveBeenCalledWith('diagnostics', 'warranty', 'hybrid', 'Support');
     expect(startPlaygroundRun).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: 'Clear index' }));
     expect(changeKnowledgeIndex).toHaveBeenCalledTimes(1);

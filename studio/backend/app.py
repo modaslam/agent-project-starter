@@ -65,6 +65,8 @@ from .models import (
     Providers,
     Readiness,
     RetrievalResults,
+    RetrievalPreferences,
+    RetrievalPreferencesEdit,
     RunHistory,
     RunRecord,
     Session,
@@ -345,7 +347,8 @@ def create_app(root: Path = ROOT, *, serve_frontend: bool = True) -> FastAPI:
         require_token(http_request, mutation=True)
         try:
             with edits:
-                return knowledge.search(root, name, request.query)
+                limit = request.limit or vectors.get_preferences(root, name).settings.limit
+                return knowledge.search(root, name, request.query, request.collection_name, limit)
         except ManagementError:
             raise
         except (OSError, ValueError, RuntimeError):
@@ -402,6 +405,22 @@ def create_app(root: Path = ROOT, *, serve_frontend: bool = True) -> FastAPI:
             raise HTTPException(
                 status_code=409, detail="Unable to change the local vector index"
             ) from None
+
+    @app.put(
+        "/api/v1/agents/{name}/knowledge/retrieval-settings",
+        operation_id="saveRetrievalPreferences",
+    )
+    def save_retrieval_preferences(
+        name: str, body: RetrievalPreferencesEdit, request: Request
+    ) -> RetrievalPreferences:
+        require_token(request, mutation=True)
+        try:
+            with edits:
+                return vectors.save_preferences(root, name, body)
+        except ManagementError:
+            raise
+        except (OSError, ValueError, RuntimeError, sqlite3.Error):
+            raise HTTPException(status_code=409, detail="Unable to save local retrieval settings") from None
 
     @app.post(
         "/api/v1/agents/{name}/knowledge/retrieve",

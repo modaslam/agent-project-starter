@@ -1747,6 +1747,20 @@
       "KnowledgeDocument": {
         "additionalProperties": false,
         "properties": {
+          "collection_name": {
+            "anyOf": [
+              {
+                "maxLength": 80,
+                "minLength": 1,
+                "pattern": "^[^\\x00-\\x1f\\x7f]+$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Collection Name"
+          },
           "id": {
             "pattern": "^[a-f0-9]{32}$",
             "title": "Id",
@@ -1788,6 +1802,20 @@
       "KnowledgeEdit": {
         "additionalProperties": false,
         "properties": {
+          "collection_name": {
+            "anyOf": [
+              {
+                "maxLength": 80,
+                "minLength": 1,
+                "pattern": "^[^\\x00-\\x1f\\x7f]+$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Collection Name"
+          },
           "id": {
             "anyOf": [
               {
@@ -1835,6 +1863,20 @@
       },
       "KnowledgeHit": {
         "properties": {
+          "collection_name": {
+            "anyOf": [
+              {
+                "maxLength": 80,
+                "minLength": 1,
+                "pattern": "^[^\\x00-\\x1f\\x7f]+$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Collection Name"
+          },
           "excerpt": {
             "title": "Excerpt",
             "type": "string"
@@ -1875,6 +1917,13 @@
           "chunk_count": {
             "title": "Chunk Count",
             "type": "integer"
+          },
+          "collections": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Collections",
+            "type": "array"
           },
           "dimensions": {
             "title": "Dimensions",
@@ -2019,6 +2068,20 @@
       "KnowledgeRetrieval": {
         "additionalProperties": false,
         "properties": {
+          "collection_name": {
+            "anyOf": [
+              {
+                "maxLength": 80,
+                "minLength": 1,
+                "pattern": "^[^\\x00-\\x1f\\x7f]+$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Collection Name"
+          },
           "mode": {
             "enum": [
               "semantic",
@@ -2044,6 +2107,20 @@
       "KnowledgeSearch": {
         "additionalProperties": false,
         "properties": {
+          "collection_name": {
+            "anyOf": [
+              {
+                "maxLength": 80,
+                "minLength": 1,
+                "pattern": "^[^\\x00-\\x1f\\x7f]+$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Collection Name"
+          },
           "query": {
             "maxLength": 500,
             "minLength": 1,
@@ -3043,6 +3120,20 @@
       },
       "RetrievalHit": {
         "properties": {
+          "collection_name": {
+            "anyOf": [
+              {
+                "maxLength": 80,
+                "minLength": 1,
+                "pattern": "^[^\\x00-\\x1f\\x7f]+$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Collection Name"
+          },
           "excerpt": {
             "title": "Excerpt",
             "type": "string"

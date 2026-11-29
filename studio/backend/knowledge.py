@@ -43,7 +43,9 @@ def load(root: Path, name: str) -> tuple[Path, bytes | None, KnowledgeCollection
         raise ManagementError("Duplicate knowledge document IDs", 409)
     env = environment(root)
     for doc in documents:
-        reject_credentials("\n".join((doc.title, doc.source, doc.text)), env)
+        reject_credentials(
+            "\n".join((doc.title, doc.source, doc.text, doc.collection_name or "")), env
+        )
     return path, raw, KnowledgeCollection(revision=revision(raw or b""), documents=documents)
 
 
@@ -51,9 +53,24 @@ def collection(root: Path, name: str) -> KnowledgeCollection:
     return load(root, name)[2]
 
 
+def collection_names(documents: list[KnowledgeDocument]) -> dict[str, str]:
+    names: dict[str, str] = {}
+    for document in documents:
+        if document.collection_name:
+            names.setdefault(document.collection_name.casefold(), document.collection_name)
+    return names
+
+
+def matches_collection(document: KnowledgeDocument, name: str | None) -> bool:
+    return name is None or (document.collection_name or "").casefold() == name.casefold()
+
+
 def persist(root: Path, path: Path, raw: bytes | None, docs: list[KnowledgeDocument]) -> None:
     content = (
-        json.dumps([doc.model_dump() for doc in docs], ensure_ascii=False, indent=2) + "\n"
+        json.dumps(
+            [doc.model_dump(exclude_none=True) for doc in docs], ensure_ascii=False, indent=2
+        )
+        + "\n"
     ).encode("utf-8")
     if len(content) > MAX_BYTES or len(docs) > MAX_DOCUMENTS:
         raise ManagementError(
@@ -91,12 +108,18 @@ def update(root: Path, name: str, edit: KnowledgeEdit | KnowledgeRemove) -> Know
         title, source, text = edit.title.strip(), edit.source.strip(), edit.text.strip()
         if not all((title, source, text)) or any("\0" in value for value in (title, source, text)):
             raise ManagementError("Enter a title, source and nonempty document text")
-        reject_credentials("\n".join((title, source, text)), environment(root))
+        group = edit.collection_name
+        if existing is not None and "collection_name" not in edit.model_fields_set:
+            group = docs[existing].collection_name
+        if group:
+            group = collection_names(docs).get(group.casefold(), group)
+        reject_credentials("\n".join((title, source, text, group or "")), environment(root))
         doc = KnowledgeDocument(
             id=edit.id or secrets.token_hex(16),
             title=title,
             source=source,
             text=text,
+            collection_name=group,
             updated_at=datetime.now(timezone.utc).isoformat(),
         )
         if existing is None:
@@ -111,13 +134,17 @@ def terms(text: str) -> set[str]:
     return set(re.findall(r"[^\W_]+", text.casefold()))
 
 
-def search(root: Path, name: str, query: str) -> KnowledgeResults:
-    reject_credentials(query, environment(root))
+def search(
+    root: Path, name: str, query: str, collection_name: str | None = None, limit: int = 8
+) -> KnowledgeResults:
+    reject_credentials("\n".join((query, collection_name or "")), environment(root))
     wanted = terms(query)
     if not wanted:
         raise ManagementError("Enter a search term")
     hits = []
     for doc in collection(root, name).documents:
+        if not matches_collection(doc, collection_name):
+            continue
         # Fixed bounded windows, with overlap for phrases straddling boundaries.
         best = None
         for offset in range(0, len(doc.text), 800):
@@ -133,7 +160,8 @@ def search(root: Path, name: str, query: str) -> KnowledgeResults:
                     source=doc.source,
                     excerpt=best[1],
                     matched_terms=best[0],
+                    collection_name=doc.collection_name,
                 )
             )
     hits.sort(key=lambda hit: (-hit.matched_terms, hit.title.casefold(), hit.id))
-    return KnowledgeResults(hits=hits[:8])
+    return KnowledgeResults(hits=hits[:limit])

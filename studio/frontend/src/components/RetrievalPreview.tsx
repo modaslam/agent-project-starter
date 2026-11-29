@@ -13,6 +13,11 @@ import {
   type RetrievalMode,
 } from '../api/client';
 import { Field, FormMessage } from './forms';
+import {
+  defaultRetrievalSettings,
+  RetrievalLimits,
+  RetrievalSettingsEditor,
+} from './RetrievalSettings';
 import { Badge } from './ui';
 
 export function useKnowledgeIndex(name: string) {
@@ -112,6 +117,23 @@ export function KnowledgeIndexPanel({ name, disabled }: { name: string; disabled
         <p className="form-description">
           Last indexed: {new Date(index.indexed_at).toLocaleString()}
         </p>
+      )}
+      {index && (
+        <RetrievalSettingsEditor
+          name={name}
+          preferences={
+            index.retrieval_preferences ?? { revision: null, settings: defaultRetrievalSettings }
+          }
+          disabled={disabled || busy}
+          refresh={query.refetch}
+          onSaved={(preferences) => {
+            client.setQueryData(['knowledge-index', name], {
+              ...index,
+              retrieval_preferences: preferences,
+            });
+            void client.invalidateQueries({ queryKey: ['knowledge-index', name] });
+          }}
+        />
       )}
       {query.isError && (
         <FormMessage error="Local index unavailable. Keyword search still works." />
@@ -223,11 +245,18 @@ export function RetrievalPreview({
 }) {
   const index = useKnowledgeIndex(name);
   const [query, setQuery] = useState('');
-  const [mode, setMode] = useState<'lexical' | RetrievalMode>('lexical');
+  const [modeOverride, setMode] = useState<'lexical' | RetrievalMode>();
+  const [limitOverride, setLimit] = useState<number>();
+  const [weightOverride, setWeight] = useState<number>();
+  const [collection, setCollection] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
   const [hits, setHits] = useState<(KnowledgeHit | RetrievalHit)[]>();
   const ready = index.data?.status === 'ready';
+  const settings = { ...defaultRetrievalSettings, ...index.data?.retrieval_preferences?.settings };
+  const preferredMode = modeOverride ?? settings.default_mode;
+  const mode = ready ? preferredMode : 'lexical';
+  const collections = index.data?.collections ?? [];
   async function search() {
     if (!query.trim() || busy || disabled || (mode !== 'lexical' && !ready)) return;
     setBusy(true);
@@ -236,8 +265,11 @@ export function RetrievalPreview({
     try {
       setHits(
         mode === 'lexical'
-          ? await searchKnowledge(name, query)
-          : await retrieveKnowledge(name, query, mode),
+          ? await searchKnowledge(name, query, collection || undefined, limitOverride)
+          : await retrieveKnowledge(name, query, mode, collection || undefined, {
+              limit: limitOverride,
+              semantic_weight: mode === 'hybrid' ? weightOverride : undefined,
+            }),
       );
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Search failed.');
@@ -247,6 +279,27 @@ export function RetrievalPreview({
   }
   return (
     <div className="playground-form">
+      {(collections.length > 0 || collection) && (
+        <Field label="Search collection">
+          <select
+            value={collection}
+            disabled={busy || disabled}
+            onChange={(event) => {
+              setCollection(event.target.value);
+              setHits(undefined);
+              setError(undefined);
+            }}
+          >
+            <option value="">All documents</option>
+            {collection && !collections.includes(collection) && (
+              <option value={collection}>{collection} (unavailable)</option>
+            )}
+            {collections.map((name) => (
+              <option key={name}>{name}</option>
+            ))}
+          </select>
+        </Field>
+      )}
       <Field label="Search mode">
         <select
           value={mode}
@@ -265,6 +318,21 @@ export function RetrievalPreview({
           </option>
         </select>
       </Field>
+      <RetrievalLimits
+        limit={limitOverride ?? settings.limit}
+        semanticWeight={
+          mode === 'hybrid' ? (weightOverride ?? settings.semantic_weight) : undefined
+        }
+        disabled={busy || disabled}
+        onLimit={(limit) => {
+          setLimit(limit);
+          setHits(undefined);
+        }}
+        onWeight={(weight) => {
+          setWeight(weight);
+          setHits(undefined);
+        }}
+      />
       {!ready && (
         <p className="form-description">
           Build or rebuild the vector index in Knowledge to enable semantic and hybrid search.
@@ -304,6 +372,7 @@ export function RetrievalPreview({
               <h3>{hit.title}</h3>
               <small>
                 Source: {hit.source} · {hit.matched_terms} matching terms
+                {hit.collection_name ? ` · ${hit.collection_name}` : ''}
                 {'score' in hit
                   ? ` · Character ${hit.offset + 1} · similarity ${Math.round(hit.similarity * 100)}% · rank ${hit.score.toFixed(2)}`
                   : ''}
