@@ -2,14 +2,15 @@ import { AlertCircle, CheckCircle2, CircleHelp, RefreshCw, ShieldCheck } from 'l
 import { useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { useReadiness, useWorkspace } from '../api/queries';
+import { useVisibleAgents } from '../api/agentVisibility';
 import { Badge, CheckIcon, ErrorPanel, Loading } from '../components/ui';
 
 export function ReadinessPage() {
   const catalog = useWorkspace();
   const [params, setParams] = useSearchParams();
   const [includeDev, setIncludeDev] = useState(false);
-  const names = catalog.data?.agents.map((agent) => agent.name) ?? [];
   const requested = params.get('agent') ?? '';
+  const names = useVisibleAgents(catalog.data?.agents, [requested]).map((agent) => agent.name);
   const name = names.includes(requested) ? requested : (names[0] ?? '');
   const query = useReadiness(name, includeDev);
   if (catalog.isError)

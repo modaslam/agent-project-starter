@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { getRunRecord, type Agent } from '../api/client';
 import { isActive, usePlaygroundRun, useWorkspace } from '../api/queries';
+import { useVisibleAgents } from '../api/agentVisibility';
 import { Field } from '../components/forms';
 import { Badge, ErrorPanel, Loading } from '../components/ui';
 import { type DiagramNode, WorkflowDiagram } from '../features/workflows/WorkflowDiagram';
@@ -88,17 +89,18 @@ function ConfigurationView({
   setSelected: (name: string) => void;
 }) {
   const query = useWorkspace();
+  const agents = useVisibleAgents(query.data?.agents, [selected]);
   if (query.isError)
     return <ErrorPanel message="Could not load agents" onRetry={() => void query.refetch()} />;
   if (!query.data) return <Loading />;
-  const agent = query.data.agents.find((item) => item.name === selected) ?? query.data.agents[0];
+  const agent = agents.find((item) => item.name === selected) ?? agents[0];
   if (!agent) return <div className="state-panel">No agents available.</div>;
   return (
     <>
       <section className="card workflow-toolbar">
         <Field label="Agent">
           <select value={agent.name} onChange={(event) => setSelected(event.target.value)}>
-            {query.data.agents.map((item) => (
+            {agents.map((item) => (
               <option key={item.name} value={item.name}>
                 {item.name}
               </option>

@@ -432,6 +432,9 @@ svg {
   letter-spacing: -0.25px;
   margin-bottom: 5px;
 }
+.agent-library-heading {
+  flex-wrap: wrap;
+}
 .text-link {
   display: inline-flex;
   align-items: center;

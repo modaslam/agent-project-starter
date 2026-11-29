@@ -176,6 +176,12 @@ The backend uses [OpenAI's list models endpoint](https://developers.openai.com/a
 3. Run agent. The existing Python run loop performs at most one model request, with zero tool rounds and zero tool calls. Limits are further capped to 4,096 output tokens, 65,536 context bytes and a 60-second runtime deadline; the provider request uses the smaller configured timeout. The network timeout is a socket timeout, not a guaranteed wall-clock interruption of remote work. No retries, runtime session checkpoints, memory retrieval or telemetry files are enabled by the UI. Studio saves terminal snapshots separately.
 4. Review the response, reported token counts and timeline. A missing usage value remains unknown rather than zero. Failure displays a classified outcome, not raw provider errors. Cancel requests discard the response once the in-flight operation returns; they cannot guarantee a provider stops or avoids charging. A second run remains blocked until the first finishes. Closing the page does not cancel the run; returning shows the latest status. Terminal results are stored locally according to History settings and survive server restarts. If a write fails, the current result is still visible but marked unsaved.
 
+## Hide examples and manage paid approvals
+
+Select **Hide built-in examples** in Agents to hide the examples from the library and agent pickers. **Show built-in examples** restores them. Studio saves the preference in this browser. Existing conversations and collaborations remain accessible, and a directly referenced built-in can still appear as the selected agent.
+
+Conversations and Collaboration offer one-request approval by default. **Approve 5 paid sends** lets you spend up to five explicitly submitted attempts for the current agent configuration in the open conversation or collaboration. The allowance shows its remaining count and can be revoked. Switching to a different agent configuration requires its own approval. Attempts count when submitted, and allowances disappear when you leave or reload the view.
+
 ## Manage local knowledge
 
 ### Set retrieval defaults

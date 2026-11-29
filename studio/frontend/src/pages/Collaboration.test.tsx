@@ -170,7 +170,8 @@ describe('Collaboration', () => {
     expect(
       (screen.getByRole('button', { name: 'Run this role' }) as HTMLButtonElement).disabled,
     ).toBe(true);
-    fireEvent.click(consent);
+    fireEvent.click(screen.getByRole('button', { name: /Approve 5 paid sends/ }));
+    expect(contributeCollaboration).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: 'Run this role' }));
     await waitFor(() =>
       expect(contributeCollaboration).toHaveBeenCalledWith(
@@ -185,5 +186,6 @@ describe('Collaboration', () => {
       ),
     );
     expect(contributeCollaboration).toHaveBeenCalledTimes(1);
+    expect(screen.getByText('4 approved paid sends remaining')).toBeTruthy();
   });
 });

@@ -1,6 +1,7 @@
-import { fireEvent, screen } from '@testing-library/react';
+import { act, fireEvent, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { getAgentLifecycle, changeAgentLifecycle, getWorkspace } from '../api/client';
+import { setShowBuiltInAgents } from '../api/agentVisibility';
 import {
   setupStudioTests,
   renderStudio,
@@ -13,6 +14,20 @@ vi.mock('../api/client');
 setupStudioTests();
 
 describe('Agents', () => {
+  it('hides built-in definitions in the library and agent pickers', async () => {
+    renderStudio('/agents');
+    try {
+      expect(await screen.findByText('diagnostics')).toBeTruthy();
+      fireEvent.click(screen.getByRole('button', { name: 'Hide built-in examples' }));
+      expect(screen.getByRole('button', { name: 'Show built-in examples' })).toBeTruthy();
+      expect(screen.queryByText('diagnostics')).toBeNull();
+      fireEvent.click(screen.getByRole('link', { name: 'Readiness' }));
+      expect(await screen.findByRole('option', { name: 'test-agent' })).toBeTruthy();
+      expect(screen.queryByRole('option', { name: 'diagnostics' })).toBeNull();
+    } finally {
+      act(() => setShowBuiltInAgents(true));
+    }
+  });
   it('requires the exact agent name before submitting lifecycle deletion', async () => {
     const preview = {
       name: example.name,

@@ -29,6 +29,8 @@ import {
   type ConversationThread,
 } from '../api/client';
 import { useWorkspace } from '../api/queries';
+import { useVisibleAgents } from '../api/agentVisibility';
+import { PaidAllowanceControl, usePaidAllowance } from '../components/PaidAllowance';
 import { Field, FormMessage } from '../components/forms';
 import { Badge, ErrorPanel, Loading } from '../components/ui';
 import { WorkflowDiagram } from '../features/workflows/WorkflowDiagram';
@@ -169,6 +171,7 @@ function Thread({
   const thread = query.data;
   const [message, setMessage] = useState('');
   const [approval, setApproval] = useState('');
+  const allowance = usePaidAllowance();
   const timeline = useRef<HTMLDivElement>(null);
   const stickToBottom = useRef(true);
   const composer = useRef<HTMLTextAreaElement>(null);
@@ -178,14 +181,17 @@ function Thread({
     enabled: !!thread && !thread.archived,
   });
   const paid = plan.data?.provider !== 'demo';
+  const remaining = allowance.count(plan.data);
   const approvalKey = `${thread?.revision}:${plan.data?.revision}:${message}`;
   const canSend =
     !!thread &&
     !thread.archived &&
     !busy &&
     !!plan.data?.ready &&
+    !plan.isFetching &&
+    !plan.isError &&
     !!message.trim() &&
-    (!paid || approval === approvalKey);
+    (!paid || approval === approvalKey || remaining > 0);
   useLayoutEffect(() => {
     if ((thread?.run_count || pending) && timeline.current) {
       timeline.current.scrollTop = timeline.current.scrollHeight;
@@ -220,8 +226,10 @@ function Thread({
       busyRef.current ||
       thread.archived ||
       !plan.data?.ready ||
+      plan.isFetching ||
+      plan.isError ||
       !message.trim() ||
-      (paid && approval !== approvalKey)
+      (paid && approval !== approvalKey && !allowance.spend(plan.data))
     )
       return;
     const prompt = message;
@@ -237,7 +245,7 @@ function Thread({
         revision: thread.revision,
         plan_revision: plan.data.revision,
         prompt,
-        approve_paid: paid && approval === approvalKey,
+        approve_paid: paid,
         stream: true,
       });
       client.setQueryData(['conversation', id], result);
@@ -606,7 +614,7 @@ function Thread({
                 size="large"
               />
             </div>
-            {plan.data && paid && (
+            {plan.data && paid && !remaining && (
               <label className="chat-paid-approval">
                 <input
                   type="checkbox"
@@ -619,6 +627,15 @@ function Thread({
                   agent instructions and completed conversation turns.
                 </span>
               </label>
+            )}
+            {plan.data && paid && (
+              <PaidAllowanceControl
+                plan={plan.data}
+                allowance={allowance}
+                scope="conversation"
+                onGrant={() => setApproval('')}
+                disabled={busy || !plan.data.ready || plan.isFetching || plan.isError}
+              />
             )}
             <div className="chat-composer-meta">
               <span>
@@ -646,6 +663,7 @@ export function ConversationsPage() {
   });
   const [params, setParams] = useSearchParams();
   const [agent, setAgent] = useState(params.get('agent') ?? '');
+  const agents = useVisibleAgents(workspace.data?.agents, [agent]);
   const [runId, setRunId] = useState(params.get('run') ?? '');
   const [title, setTitle] = useState('');
   const selected = params.get('thread') ?? '';
@@ -748,7 +766,7 @@ export function ConversationsPage() {
                 {agent && !workspace.data?.agents.some((item) => item.name === agent) && (
                   <option value={agent}>{agent}</option>
                 )}
-                {workspace.data?.agents.map((item) => (
+                {agents.map((item) => (
                   <option key={item.name} value={item.name}>
                     {item.name}
                   </option>

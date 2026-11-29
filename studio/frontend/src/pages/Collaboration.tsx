@@ -17,6 +17,12 @@ import {
   getPlaygroundPlan,
 } from '../api/client';
 import { useWorkspace } from '../api/queries';
+import { useVisibleAgents } from '../api/agentVisibility';
+import {
+  type PaidAllowance,
+  PaidAllowanceControl,
+  usePaidAllowance,
+} from '../components/PaidAllowance';
 import { AgentResponse } from '../components/AgentResponse';
 import { LiveResponse } from '../components/LiveResponse';
 import { WorkflowGraph } from '../features/workflows/WorkflowGraph';
@@ -397,12 +403,14 @@ function Contribution({ record }: { record: RunRecord }) {
 
 function Draft({
   session,
+  allowance,
   index,
   onBusy,
   onResult,
   onRefresh,
 }: {
   session: CollaborationDetail;
+  allowance: PaidAllowance;
   index: number;
   onBusy: (value: boolean) => void;
   onResult: (value: CollaborationDetail) => void;
@@ -426,11 +434,16 @@ function Draft({
   });
   if (!member) return null;
   const paid = plan.data?.provider !== 'demo';
+  const remaining = allowance.count(plan.data);
   const blockedBy = pendingPredecessors(session, index);
   const approvalKey = `${session.revision}:${plan.data?.revision}:${prompt}`;
   const ready = !!plan.data?.ready && !plan.isFetching && !plan.isError;
   const canRun =
-    ready && !busy && !blockedBy.length && !!prompt.trim() && (!paid || approval === approvalKey);
+    ready &&
+    !busy &&
+    !blockedBy.length &&
+    !!prompt.trim() &&
+    (!paid || approval === approvalKey || remaining > 0);
   return (
     <div className="workflow-card">
       <div>
@@ -493,6 +506,7 @@ function Draft({
         onSubmit={async (event) => {
           event.preventDefault();
           if (pending.current || !canRun || !plan.data) return;
+          if (paid && approval !== approvalKey && !allowance.spend(plan.data)) return;
           pending.current = true;
           setBusy(true);
           onBusy(true);
@@ -505,7 +519,7 @@ function Draft({
                 plan_revision: plan.data.revision,
                 member: index,
                 prompt,
-                approve_paid: paid && approval === approvalKey,
+                approve_paid: paid,
                 stream: true,
               }),
             );
@@ -538,7 +552,7 @@ function Draft({
         {plan.data && !plan.data.ready && (
           <p className="form-description">Configure model and credentials before sending.</p>
         )}
-        {paid && plan.data && (
+        {paid && plan.data && !remaining && (
           <label className="playground-approval form-message form-warning">
             <input
               type="checkbox"
@@ -551,6 +565,15 @@ function Draft({
               prompt and any reviewed excerpts.
             </span>
           </label>
+        )}
+        {paid && plan.data && (
+          <PaidAllowanceControl
+            plan={plan.data}
+            allowance={allowance}
+            scope="collaboration"
+            onGrant={() => setApproval('')}
+            disabled={!ready || busy || !!blockedBy.length}
+          />
         )}
         <FormMessage error={error} />
         <button type="submit" className="button primary" disabled={!canRun}>
@@ -579,6 +602,7 @@ function SessionPanel({
   onReuse: (session: CollaborationDetail) => void;
 }) {
   const client = useQueryClient();
+  const allowance = usePaidAllowance();
   const query = useQuery({
     queryKey: ['collaboration', id],
     queryFn: ({ signal }) => getCollaboration(id, signal),
@@ -682,6 +706,7 @@ function SessionPanel({
             <Draft
               key={`${id}:${selected}`}
               session={session}
+              allowance={allowance}
               index={selected}
               onBusy={setBusy}
               onResult={result}
@@ -759,7 +784,10 @@ export function CollaborationPage() {
     queryKey: ['collaborations'],
     queryFn: ({ signal }) => getCollaborations(signal),
   });
-  const agents = workspace.data?.agents.filter((agent) => agent.config_status !== 'invalid') ?? [];
+  const agents = useVisibleAgents(
+    workspace.data?.agents,
+    (teamDraft ?? template)?.assignments.map((item) => item.agent),
+  ).filter((agent) => agent.config_status !== 'invalid');
   return (
     <>
       <div className="page-heading">

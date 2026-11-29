@@ -11,6 +11,7 @@ import {
   startPlaygroundRun,
 } from '../api/client';
 import { isActive, usePlaygroundRun, useWorkspace } from '../api/queries';
+import { useVisibleAgents } from '../api/agentVisibility';
 import { Field, FormMessage } from '../components/forms';
 import { Badge, ErrorPanel, Loading } from '../components/ui';
 import { RetrievalPreview } from '../components/RetrievalPreview';
@@ -275,7 +276,9 @@ export function PlaygroundPage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
   const [drafts, setDrafts] = useState<Record<string, string>>({});
-  const agents = workspace.data?.agents.filter((agent) => agent.config_status !== 'invalid') ?? [];
+  const agents = useVisibleAgents(workspace.data?.agents, [selected]).filter(
+    (agent) => agent.config_status !== 'invalid',
+  );
   const name =
     selected ||
     agents.find((agent) => agent.name === 'text-assistant')?.name ||

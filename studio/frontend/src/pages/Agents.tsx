@@ -1,13 +1,15 @@
-import { Archive, Filter, Plus, RefreshCw, Search } from 'lucide-react';
+import { Archive, Eye, EyeOff, Filter, Plus, RefreshCw, Search } from 'lucide-react';
 import { useState } from 'react';
 import { Link } from 'react-router';
 import { useWorkspace } from '../api/queries';
+import { setShowBuiltInAgents, useShowBuiltInAgents } from '../api/agentVisibility';
 import { AgentLifecycle } from '../components/AgentLifecycle';
 import { FormMessage } from '../components/forms';
 import { AgentTable, ErrorPanel, Loading } from '../components/ui';
 
 export function Agents() {
   const query = useWorkspace();
+  const showBuiltIns = useShowBuiltInAgents();
   const [search, setSearch] = useState('');
   const [source, setSource] = useState('all');
   const [manage, setManage] = useState<{ name: string; archived: boolean }>();
@@ -15,9 +17,11 @@ export function Agents() {
   if (query.isError)
     return <ErrorPanel message="Agent catalog unavailable" onRetry={() => void query.refetch()} />;
   if (!query.data) return <Loading />;
+  const activeSource = !showBuiltIns && source === 'builtin' ? 'all' : source;
   const agents = query.data.agents.filter(
     (agent) =>
-      (source === 'all' || source === agent.source) &&
+      (showBuiltIns || agent.source !== 'builtin') &&
+      (activeSource === 'all' || activeSource === agent.source) &&
       agent.name.toLowerCase().includes(search.toLowerCase().trim()),
   );
   return (
@@ -44,13 +48,28 @@ export function Agents() {
       </div>
       <FormMessage success={success} />
       <section className="card">
-        <div className="card-heading">
+        <div className="card-heading agent-library-heading">
           <div>
             <h2>All agents</h2>
             <p>
               {agents.length} of {query.data.agents.length} definitions
             </p>
           </div>
+          <button
+            type="button"
+            className="button secondary"
+            onClick={() => {
+              if (showBuiltIns && source === 'builtin') setSource('all');
+              setShowBuiltInAgents(!showBuiltIns);
+            }}
+          >
+            {showBuiltIns ? (
+              <EyeOff size={16} aria-hidden="true" />
+            ) : (
+              <Eye size={16} aria-hidden="true" />
+            )}
+            {showBuiltIns ? 'Hide built-in examples' : 'Show built-in examples'}
+          </button>
         </div>
         <div className="filters">
           <label className="search-field">
@@ -65,9 +84,9 @@ export function Agents() {
           <label className="filter-field">
             <Filter size={16} />
             <span className="sr-only">Source</span>
-            <select value={source} onChange={(event) => setSource(event.target.value)}>
+            <select value={activeSource} onChange={(event) => setSource(event.target.value)}>
               <option value="all">All sources</option>
-              <option value="builtin">Built-in</option>
+              {showBuiltIns && <option value="builtin">Built-in</option>}
               <option value="project">Project</option>
             </select>
           </label>

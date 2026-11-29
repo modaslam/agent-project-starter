@@ -11,14 +11,16 @@ import {
 } from 'lucide-react';
 import { Link } from 'react-router';
 import { useWorkspace } from '../api/queries';
+import { useVisibleAgents } from '../api/agentVisibility';
 import { AgentTable, Badge, ErrorPanel, Loading } from '../components/ui';
 
 export function Overview() {
   const query = useWorkspace();
+  const agents = useVisibleAgents(query.data?.agents);
   if (query.isError)
     return <ErrorPanel message="Workspace unavailable" onRetry={() => void query.refetch()} />;
   if (!query.data) return <Loading />;
-  const workspace = query.data;
+  const workspace = { ...query.data, agents };
   const configured = workspace.agents.filter(
     (agent) => agent.config_status === 'configured',
   ).length;

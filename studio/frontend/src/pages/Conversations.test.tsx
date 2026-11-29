@@ -305,6 +305,21 @@ describe('Conversations', () => {
         stream: true,
       }),
     );
+    fireEvent.click(await screen.findByRole('button', { name: /Approve 5 paid sends/ }));
+    expect(screen.getByText('5 approved paid sends remaining')).toBeTruthy();
+    expect(sendConversationMessage).toHaveBeenCalledTimes(1);
+    fireEvent.change(message, { target: { value: 'Follow-up' } });
+    fireEvent.click(button);
+    await waitFor(() =>
+      expect(sendConversationMessage).toHaveBeenCalledWith(
+        thread.id,
+        expect.objectContaining({ prompt: 'Follow-up', approve_paid: true }),
+      ),
+    );
+    expect(screen.getByText('4 approved paid sends remaining')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Revoke allowance' }));
+    fireEvent.change(message, { target: { value: 'Third message' } });
+    expect(button.disabled).toBe(true);
     expect(startPlaygroundRun).not.toHaveBeenCalled();
   });
 });

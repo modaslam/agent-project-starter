@@ -10,6 +10,7 @@ import {
   saveKnowledge,
 } from '../api/client';
 import { useWorkspace } from '../api/queries';
+import { useVisibleAgents } from '../api/agentVisibility';
 import { Field, FormMessage, useUnsavedWarning } from '../components/forms';
 import { Badge, ErrorPanel, Loading } from '../components/ui';
 import { KnowledgeIndexPanel, RetrievalPreview } from '../components/RetrievalPreview';
@@ -375,7 +376,9 @@ export function KnowledgePage() {
   const [params] = useSearchParams();
   const [selected, setSelected] = useState(params.get('agent') ?? '');
   const [editing, setEditing] = useState(false);
-  const agents = workspace.data?.agents.filter((agent) => agent.config_status !== 'invalid') ?? [];
+  const agents = useVisibleAgents(workspace.data?.agents, [selected]).filter(
+    (agent) => agent.config_status !== 'invalid',
+  );
   const name = agents.find((agent) => agent.name === selected)?.name || agents[0]?.name || '';
   return (
     <>

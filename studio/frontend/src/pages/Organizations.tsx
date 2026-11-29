@@ -13,6 +13,7 @@ import {
   saveOrganizationTeam,
 } from '../api/client';
 import { organizationsKey, useOrganizations, useWorkspace } from '../api/queries';
+import { useVisibleAgents } from '../api/agentVisibility';
 import { WorkflowEditor } from '../features/workflows/WorkflowEditor';
 import { resizeLayout, type WorkflowLayout } from '../features/workflows/graphLayout';
 import '../features/workflows/workflow-forms.css';
@@ -336,6 +337,12 @@ export function OrganizationsPage() {
     workspace.data?.agents
       .filter((agent) => agent.config_status !== 'invalid')
       .map((agent) => agent.name) ?? [];
+  const visibleAgents = useVisibleAgents(
+    workspace.data?.agents,
+    editor?.kind === 'role' && editor.entry ? [editor.entry.agent] : [],
+  )
+    .filter((agent) => agent.config_status !== 'invalid')
+    .map((agent) => agent.name);
   const stale = editor && catalog && editor.revision !== catalog.revision;
   function open(next: Editor) {
     setNotice(undefined);
@@ -386,7 +393,7 @@ export function OrganizationsPage() {
           )}
           <FormMessage success={notice} />
           {editor?.kind === 'role' && (
-            <RoleEditor editor={editor} agents={agents} actions={actions} />
+            <RoleEditor editor={editor} agents={visibleAgents} actions={actions} />
           )}
           {editor?.kind === 'team' && (
             <TeamEditor editor={editor} roles={catalog.roles} actions={actions} />
@@ -487,7 +494,7 @@ export function OrganizationsPage() {
                 type="button"
                 className="button secondary"
                 disabled={
-                  !!editor || !agents.length || catalog.roles.length >= catalog.role_capacity
+                  !!editor || !visibleAgents.length || catalog.roles.length >= catalog.role_capacity
                 }
                 onClick={() => open({ kind: 'role', revision: catalog.revision })}
               >
