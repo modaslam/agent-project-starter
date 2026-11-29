@@ -626,6 +626,41 @@ export async function getAgentEditor(name: string, signal?: AbortSignal): Promis
   return result.data;
 }
 
+export async function getAgentVersions(name: string, signal?: AbortSignal) {
+  const result = await api.GET('/api/v1/agents/{name}/versions', {
+    params: { path: { name } },
+    headers: await sessionHeaders(signal),
+    signal,
+  });
+  if (!result.data) throw apiError(result.error, 'Could not load agent versions.');
+  return result.data;
+}
+
+export async function compareAgentVersions(
+  name: string,
+  version_id: string,
+  against?: string,
+  signal?: AbortSignal,
+) {
+  const result = await api.GET('/api/v1/agents/{name}/versions/{version_id}', {
+    params: { path: { name, version_id }, query: { against } },
+    headers: await sessionHeaders(signal),
+    signal,
+  });
+  if (!result.data) throw apiError(result.error, 'Could not compare agent versions.');
+  return result.data;
+}
+
+export async function restoreAgentVersion(name: string, version: string, revision: string) {
+  const result = await api.POST('/api/v1/agents/{name}/versions/restore', {
+    params: { path: { name } },
+    headers: await sessionHeaders(),
+    body: { version, revision },
+  });
+  if (!result.data) throw apiError(result.error, 'Could not restore the selected version.');
+  return result.data;
+}
+
 export async function getAgentLifecycle(
   name: string,
   signal?: AbortSignal,

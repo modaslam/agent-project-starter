@@ -84,7 +84,11 @@ class AgentManagementApiTests(StudioApiTestCase):
         self.assertEqual(actual["store"], "sqlite")
         self.assertEqual(actual["database"], original["database"])
         self.assertEqual(actual["agent_definition"], original["agent_definition"])
-        self.assertFalse((self.root / ".agent-state").exists())
+        self.assertFalse((self.root / original["database"]).exists())
+        self.assertFalse((self.root / original["log_file"]).exists())
+        self.assertTrue(
+            (self.root / ".agent-state/studio-versions/my-test-agent.sqlite3").is_file()
+        )
         self.assertEqual(
             (
                 await self.client.put(
@@ -118,6 +122,7 @@ class AgentManagementApiTests(StudioApiTestCase):
             )
             self.assertEqual(response.status_code, 422, response.text)
             self.assertEqual(path.read_bytes(), before)
+        self.assertFalse((self.root / ".agent-state").exists())
 
     async def test_instructions_edit_uses_revision_and_local_path(self):
         editor = await self.editor()

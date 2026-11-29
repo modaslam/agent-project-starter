@@ -9,6 +9,7 @@ import { Field, FormMessage, FormSection, useUnsavedWarning } from '../component
 import { OllamaModelPicker } from '../components/OllamaModelPicker';
 import { ModelCatalogPanel } from '../components/ModelCatalog';
 import { Badge, ErrorPanel, Loading } from '../components/ui';
+import { AgentVersions } from './AgentVersions';
 
 type NumericKey = NonNullable<
   {
@@ -352,11 +353,16 @@ export function AgentEditorPage() {
     );
   if (!query.data) return <Loading>Loading agent configuration…</Loading>;
   const editor = query.data;
-  const updated = (value: AgentEditor, what: string) => {
+  const updated = (value: AgentEditor, message: string) => {
     client.setQueryData(['agent-editor', name], value);
     void client.invalidateQueries({ queryKey: ['workspace'] });
     void client.invalidateQueries({ queryKey: ['readiness', name] });
-    setMessage(`${what} saved. Run readiness to verify effective settings.`);
+    void client.invalidateQueries({ queryKey: ['agent-versions', name] });
+    void client.invalidateQueries({ queryKey: ['agent-version-comparison', name] });
+    void client.invalidateQueries({ queryKey: ['playground-plan', name] });
+    void client.invalidateQueries({ queryKey: ['conversation-plan', name] });
+    void client.invalidateQueries({ queryKey: ['collaboration-plan', name] });
+    setMessage(message);
   };
   return (
     <>
@@ -384,6 +390,8 @@ export function AgentEditorPage() {
               if (result.isSuccess) {
                 setReloadVersion((value) => value + 1);
                 setMessage('Agent files reloaded.');
+                void client.invalidateQueries({ queryKey: ['agent-versions', name] });
+                void client.invalidateQueries({ queryKey: ['agent-version-comparison', name] });
               }
             }}
           >
@@ -405,14 +413,26 @@ export function AgentEditorPage() {
         <ConfigForm
           key={`${editor.config_revision}:${reloadVersion}`}
           editor={editor}
-          onSaved={(value) => updated(value, 'Configuration')}
+          onSaved={(value) =>
+            updated(value, 'Configuration saved. Run readiness to verify effective settings.')
+          }
         />
         <InstructionsForm
           key={`${editor.instructions_revision ?? 'external'}:${reloadVersion}`}
           editor={editor}
-          onSaved={(value) => updated(value, 'Instructions')}
+          onSaved={(value) =>
+            updated(value, 'Instructions saved. Run readiness to verify effective settings.')
+          }
         />
       </div>
+      <AgentVersions
+        editor={editor}
+        busy={busy || query.isFetching}
+        onRestored={(value) => {
+          setReloadVersion((previous) => previous + 1);
+          updated(value, 'Restored as a new version.');
+        }}
+      />
     </>
   );
 }

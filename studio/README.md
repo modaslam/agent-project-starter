@@ -2,6 +2,14 @@
 
 Studio is a local developer UI for the repository's existing Python agent runtime. It is intentionally part of this template so it can evolve alongside the CLI without duplicating configuration and orchestration logic. The core repository has no Studio dependency and works without Node or FastAPI at runtime.
 
+## Phase 23 — Agent versioning
+
+Open a project agent’s editor and expand **Version history**. The first changed save records the previous settings and the saved result. Later saves record changed versions automatically. The history includes the editable configuration and the agent’s own instructions when available.
+
+Choose a saved version and compare it with current files or another version. The preview lists changed settings and shows instruction additions and removals. To roll back, compare with **Current saved files**, choose **Restore this version**, then confirm. A restore creates a new version and preserves the earlier entries. If files or history changed after the comparison, review a fresh preview before restoring.
+
+Studio retains up to 40 snapshots per agent in the gitignored plaintext `.agent-state/studio-versions/` directory. History stays with archived agents and is preserved on deletion. If Studio is interrupted during a save, reopen the editor to finish the recorded write. Studio pauses agent requests while a write is pending. If files were also edited outside Studio, the editor reports the conflict and leaves those edits in place.
+
 ## Phase 22 — Cost and performance analytics
 
 Open **Analyze → Analytics** to compare model usage and end-to-end run duration. Filter by period, source, model, agent, or outcome. The model table shows run counts, median and p95 duration, reported token totals, and cost coverage. The chart shows the latest 14 days with matching activity in UTC.

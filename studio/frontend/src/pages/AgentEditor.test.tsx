@@ -1,12 +1,52 @@
 import { fireEvent, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
-import { discoverLocalModels, saveAgentConfig, saveAgentInstructions } from '../api/client';
-import { setupStudioTests, renderStudio } from '../testing/studioTestHarness';
+import {
+  compareAgentVersions,
+  discoverLocalModels,
+  getAgentVersions,
+  restoreAgentVersion,
+  saveAgentConfig,
+  saveAgentInstructions,
+} from '../api/client';
+import { editor, setupStudioTests, renderStudio } from '../testing/studioTestHarness';
 
 vi.mock('../api/client');
 setupStudioTests();
 
 describe('AgentEditor', () => {
+  it('reviews a version and restores it only after confirmation', async () => {
+    const target = {
+      id: 'a'.repeat(32),
+      change: 'baseline' as const,
+      restored_from: null,
+      saved_at: '2026-11-29T12:00:00Z',
+    };
+    const revision = 'd'.repeat(64);
+    vi.mocked(getAgentVersions).mockResolvedValue({ versions: [target], capacity: 40 });
+    vi.mocked(compareAgentVersions).mockResolvedValue({
+      target,
+      base: null,
+      settings: [{ field: 'max_calls', before: 8, after: 4 }],
+      instructions_diff: '--- Before\n+++ After\n-# Test prompt\n+# Prior prompt',
+      restore_revision: revision,
+    });
+    vi.mocked(restoreAgentVersion).mockResolvedValue({
+      ...editor,
+      settings: { ...editor.settings, max_calls: 4 },
+      instructions: '# Prior prompt',
+    });
+    renderStudio('/agents/test-agent/edit');
+    fireEvent.click(await screen.findByText('Version history'));
+    expect(await screen.findByRole('rowheader', { name: 'max calls' })).toBeTruthy();
+    expect(screen.getByText('+# Prior prompt')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Restore this version' }));
+    expect(restoreAgentVersion).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm restore' }));
+    await screen.findByText('Restored as a new version.');
+    expect(restoreAgentVersion).toHaveBeenCalledWith('test-agent', target.id, revision);
+    expect(screen.getByLabelText<HTMLInputElement>('Max tool calls').value).toBe('4');
+  });
+
   it('discovers and saves an installed model after choosing Ollama', async () => {
     vi.mocked(discoverLocalModels).mockResolvedValue({
       models: ['fixture:latest'],

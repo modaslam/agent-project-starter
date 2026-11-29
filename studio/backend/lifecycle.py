@@ -20,6 +20,7 @@ from .management import (
 )
 from .models import EditableSettings, LifecycleChange, LifecyclePreview
 from .service import ARCHIVED_AGENTS
+from .versions import DIRECTORY as VERSION_DIRECTORY
 
 FILES = ("definition.json", "config.json", "instructions.md", "README.md")
 DELETED_AGENTS = ".agent-state/studio-deleted-agents"
@@ -111,6 +112,7 @@ def inspect(
             "Run history and archived runs",
             "Evaluation reviews",
             "Conversation notebooks",
+            "Agent version history",
             "Provider credentials and external data",
         ],
         can_duplicate=can_duplicate and not active_run,
@@ -150,6 +152,7 @@ def change(root: Path, name: str, request: LifecycleChange, active_run: bool) ->
                 f".agent-state/{request.new_name}",
                 f".agent-state/studio-knowledge/{request.new_name}.json",
                 f".agent-state/studio-vectors/{request.new_name}.sqlite3",
+                f"{VERSION_DIRECTORY}/{request.new_name}.sqlite3",
                 f"{DELETED_AGENTS}/{request.new_name}",
             )
         ):

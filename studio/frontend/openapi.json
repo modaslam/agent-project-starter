@@ -236,6 +236,144 @@
         "title": "AgentSummary",
         "type": "object"
       },
+      "AgentVersionComparison": {
+        "properties": {
+          "base": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AgentVersionSummary"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "instructions_diff": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Instructions Diff"
+          },
+          "restore_revision": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Restore Revision"
+          },
+          "settings": {
+            "items": {
+              "$ref": "#/components/schemas/VersionSettingChange"
+            },
+            "title": "Settings",
+            "type": "array"
+          },
+          "target": {
+            "$ref": "#/components/schemas/AgentVersionSummary"
+          }
+        },
+        "required": [
+          "target",
+          "base",
+          "settings",
+          "instructions_diff",
+          "restore_revision"
+        ],
+        "title": "AgentVersionComparison",
+        "type": "object"
+      },
+      "AgentVersionHistory": {
+        "properties": {
+          "capacity": {
+            "title": "Capacity",
+            "type": "integer"
+          },
+          "versions": {
+            "items": {
+              "$ref": "#/components/schemas/AgentVersionSummary"
+            },
+            "title": "Versions",
+            "type": "array"
+          }
+        },
+        "required": [
+          "versions",
+          "capacity"
+        ],
+        "title": "AgentVersionHistory",
+        "type": "object"
+      },
+      "AgentVersionRestore": {
+        "additionalProperties": false,
+        "properties": {
+          "revision": {
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Revision",
+            "type": "string"
+          },
+          "version": {
+            "pattern": "^[a-f0-9]{32}$",
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "version",
+          "revision"
+        ],
+        "title": "AgentVersionRestore",
+        "type": "object"
+      },
+      "AgentVersionSummary": {
+        "properties": {
+          "change": {
+            "enum": [
+              "baseline",
+              "configuration",
+              "instructions",
+              "restore"
+            ],
+            "title": "Change",
+            "type": "string"
+          },
+          "id": {
+            "pattern": "^[a-f0-9]{32}$",
+            "title": "Id",
+            "type": "string"
+          },
+          "restored_from": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Restored From"
+          },
+          "saved_at": {
+            "title": "Saved At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "saved_at",
+          "change"
+        ],
+        "title": "AgentVersionSummary",
+        "type": "object"
+      },
       "AnalyticsPrice": {
         "additionalProperties": false,
         "properties": {
@@ -4033,6 +4171,61 @@
         "title": "ValidationError",
         "type": "object"
       },
+      "VersionSettingChange": {
+        "properties": {
+          "after": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "integer"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "After"
+          },
+          "before": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "integer"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Before"
+          },
+          "field": {
+            "title": "Field",
+            "type": "string"
+          }
+        },
+        "required": [
+          "field",
+          "before",
+          "after"
+        ],
+        "title": "VersionSettingChange",
+        "type": "object"
+      },
       "WorkflowEdge": {
         "additionalProperties": false,
         "properties": {
@@ -4941,6 +5134,159 @@
           }
         },
         "summary": "Get Readiness"
+      }
+    },
+    "/api/v1/agents/{name}/versions": {
+      "get": {
+        "operationId": "getAgentVersions",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "title": "Name",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentVersionHistory"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Agent Versions"
+      }
+    },
+    "/api/v1/agents/{name}/versions/restore": {
+      "post": {
+        "operationId": "restoreAgentVersion",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "title": "Name",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AgentVersionRestore"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentEditor"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Restore Agent Version"
+      }
+    },
+    "/api/v1/agents/{name}/versions/{version_id}": {
+      "get": {
+        "operationId": "compareAgentVersions",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "title": "Name",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "version_id",
+            "required": true,
+            "schema": {
+              "title": "Version Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "against",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "pattern": "^[a-f0-9]{32}$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Against"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentVersionComparison"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Compare Agent Versions"
       }
     },
     "/api/v1/analytics": {

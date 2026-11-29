@@ -770,3 +770,35 @@ class AgentEditor(BaseModel):
     instructions: str | None
     instructions_revision: str | None
     environment_overrides: list[str]
+
+
+class AgentVersionSummary(BaseModel):
+    id: str = Field(pattern=r"^[a-f0-9]{32}$")
+    saved_at: str
+    change: Literal["baseline", "configuration", "instructions", "restore"]
+    restored_from: str | None = None
+
+
+class AgentVersionHistory(BaseModel):
+    versions: list[AgentVersionSummary]
+    capacity: int
+
+
+class VersionSettingChange(BaseModel):
+    field: str
+    before: str | int | float | bool | None
+    after: str | int | float | bool | None
+
+
+class AgentVersionComparison(BaseModel):
+    target: AgentVersionSummary
+    base: AgentVersionSummary | None
+    settings: list[VersionSettingChange]
+    instructions_diff: str | None
+    restore_revision: str | None
+
+
+class AgentVersionRestore(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    version: str = Field(pattern=r"^[a-f0-9]{32}$")
+    revision: str = Field(pattern=r"^[a-f0-9]{64}$")

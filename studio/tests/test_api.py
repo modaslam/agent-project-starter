@@ -104,6 +104,9 @@ class StudioApiTests(StudioApiTestCase):
                 "/api/v1/agents/{name}/editor",
                 "/api/v1/agents/{name}/lifecycle",
                 "/api/v1/agents/{name}/config",
+                "/api/v1/agents/{name}/versions",
+                "/api/v1/agents/{name}/versions/{version_id}",
+                "/api/v1/agents/{name}/versions/restore",
                 "/api/v1/agents/{name}/instructions",
             },
         )
@@ -147,6 +150,7 @@ class StudioApiTests(StudioApiTestCase):
                 ("/api/v1/agents/{name}/knowledge/retrieval-settings", "put"),
                 ("/api/v1/agents/{name}/knowledge/retrieve", "post"),
                 ("/api/v1/agents/{name}/config", "put"),
+                ("/api/v1/agents/{name}/versions/restore", "post"),
                 ("/api/v1/agents/{name}/lifecycle", "post"),
                 ("/api/v1/agents/{name}/instructions", "put"),
             },

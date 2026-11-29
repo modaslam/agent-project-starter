@@ -1,0 +1,85 @@
+.version-history > summary {
+  cursor: pointer;
+  padding: 16px 20px;
+  font-weight: 650;
+}
+
+.version-history > summary svg {
+  vertical-align: middle;
+  margin: 0 6px;
+}
+
+.version-history-body {
+  display: grid;
+  gap: 16px;
+  padding: 0 20px 20px;
+}
+
+.version-history-filters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+  gap: 14px;
+}
+
+.version-history-body > .button {
+  justify-self: start;
+}
+
+.version-history-body .form-warning > .provider-actions {
+  margin-top: 12px;
+}
+
+.version-table-wrap {
+  overflow: auto;
+  width: 100%;
+}
+
+.version-table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+  font-size: 13px;
+}
+
+.version-table :is(th, td) {
+  overflow-wrap: anywhere;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--line);
+  vertical-align: top;
+}
+
+.version-table thead {
+  background: var(--canvas);
+}
+
+.version-table tbody th {
+  text-transform: capitalize;
+}
+
+.version-instruction-changes h3 {
+  font-size: 14px;
+  margin: 0 0 8px;
+}
+
+.version-diff {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--canvas);
+  font-size: 13px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 360px;
+  overflow: auto;
+}
+
+.version-line-added {
+  color: #145e37;
+  background: #e1f4e9;
+}
+
+.version-line-removed {
+  color: #9f2017;
+  background: #fbe8e7;
+}

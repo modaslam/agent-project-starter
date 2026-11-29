@@ -262,6 +262,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/agents/{name}/versions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Agent Versions */
+        get: operations["getAgentVersions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/agents/{name}/versions/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Restore Agent Version */
+        post: operations["restoreAgentVersion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/agents/{name}/versions/{version_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Compare Agent Versions */
+        get: operations["compareAgentVersions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/analytics": {
         parameters: {
             query?: never;
@@ -997,6 +1048,45 @@ export interface components {
             tool_count?: number | null;
             /** Version */
             version?: string | null;
+        };
+        /** AgentVersionComparison */
+        AgentVersionComparison: {
+            base: components["schemas"]["AgentVersionSummary"] | null;
+            /** Instructions Diff */
+            instructions_diff: string | null;
+            /** Restore Revision */
+            restore_revision: string | null;
+            /** Settings */
+            settings: components["schemas"]["VersionSettingChange"][];
+            target: components["schemas"]["AgentVersionSummary"];
+        };
+        /** AgentVersionHistory */
+        AgentVersionHistory: {
+            /** Capacity */
+            capacity: number;
+            /** Versions */
+            versions: components["schemas"]["AgentVersionSummary"][];
+        };
+        /** AgentVersionRestore */
+        AgentVersionRestore: {
+            /** Revision */
+            revision: string;
+            /** Version */
+            version: string;
+        };
+        /** AgentVersionSummary */
+        AgentVersionSummary: {
+            /**
+             * Change
+             * @enum {string}
+             */
+            change: "baseline" | "configuration" | "instructions" | "restore";
+            /** Id */
+            id: string;
+            /** Restored From */
+            restored_from?: string | null;
+            /** Saved At */
+            saved_at: string;
         };
         /** AnalyticsPrice */
         AnalyticsPrice: {
@@ -2254,6 +2344,15 @@ export interface components {
             /** Error Type */
             type: string;
         };
+        /** VersionSettingChange */
+        VersionSettingChange: {
+            /** After */
+            after: string | number | boolean | null;
+            /** Before */
+            before: string | number | boolean | null;
+            /** Field */
+            field: string;
+        };
         /** WorkflowEdge */
         WorkflowEdge: {
             /** Source */
@@ -2880,6 +2979,106 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Readiness"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    getAgentVersions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentVersionHistory"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    restoreAgentVersion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AgentVersionRestore"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentEditor"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    compareAgentVersions: {
+        parameters: {
+            query?: {
+                against?: string | null;
+            };
+            header?: never;
+            path: {
+                name: string;
+                version_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentVersionComparison"];
                 };
             };
             /** @description Validation Error */

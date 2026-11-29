@@ -286,6 +286,8 @@ Phase 21 adds the **Local model playground** and Ollama as a saved-agent provide
 
 Phase 22 adds an Analytics view that compares retained Studio execution metadata across sources by provider and model. Bundled exact-ID rates and project-local overrides produce USD estimates with explicit usage coverage. The Analytics pricing editor links to official public rates. The analytics SQLite store holds revisioned custom prices and bounded metadata from standalone Ollama tests. Other execution surfaces use their existing lifecycle and storage. See [cost and performance analytics](studio/README.md#phase-22--cost-and-performance-analytics).
 
+Phase 23 versions the editable configuration and canonical instructions of project agents in per-agent SQLite journals. The editor compares saved versions to current files or other versions, binds confirmation to current file and history revisions, and saves a restore as a new entry. A pending journal entry allows Studio to finish interrupted multi-file edits and blocks Studio agent dispatch until the files are settled. See [agent versioning](studio/README.md#phase-23--agent-versioning).
+
 Retrieval preferences use a separate revisioned record in the agent's local vector database. The saved mode initializes the browser search controls. Excerpt limits and hybrid weights apply to the existing search endpoints, with optional request overrides. Saving preferences keeps the current index revision. See [retrieval defaults](studio/README.md#set-retrieval-defaults).
 
 Chunking settings are stored in the vector snapshot alongside the derived vectors. The preview identifies the document revision and proposed settings. The rebuild validates both before replacing the snapshot, and search uses the same chunking function to reproduce the reviewed excerpts. Existing snapshots use the original defaults.
@@ -294,7 +296,7 @@ PDF text preview uses a bounded local extraction subprocess in `studio/backend/p
 
 ## Planned development roadmap
 
-Status: Phase 22 adds cost and performance analytics. Phases 23 and 24 remain proposed.
+Status: Phase 23 adds agent versioning. Phase 24 remains proposed.
 
 | Phase | Goal | Planned scope |
 | --- | --- | --- |
@@ -311,7 +313,7 @@ Status: Phase 22 adds cost and performance analytics. Phases 23 and 24 remain pr
 | 20 | Advanced knowledge management (implemented) | Text, Markdown, and selectable-text PDF import, reviewed and configurable chunking, named collections, and retrieval settings. OCR is deferred. |
 | 21 | Model management | Ollama discovery, readiness, standalone tests and saved-agent configuration. Additional integrations remain proposed. |
 | 22 | Cost and performance analytics (implemented) | Reported usage, editable pricing, estimate coverage, latency, model comparisons and trends across Studio. |
-| 23 | Agent versioning (proposed) | Configuration snapshots, instruction history, reviewed rollback and comparisons. |
+| 23 | Agent versioning (implemented) | Automatic snapshots, instruction history, version comparison and reviewed restore. |
 | 24 | Import and export (proposed) | Validated portable agents, team configurations, workflows and knowledge bundles. |
 
 Live-provider and browser acceptance and remote CI verification remain pending. See [ADR 0002](docs/decisions/0002-agent-studio.md).

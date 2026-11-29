@@ -24,13 +24,16 @@ from .collaboration import Collaborations
 from .conversations import Conversations
 from .credentials import Provider, inventory, update
 from .discovery import Catalog
-from .management import ManagementError, create_agent, save_config, save_instructions, snapshot
+from .management import ManagementError, create_agent
 from .models import (
     LOCAL_MODEL_NAME,
     PDF_MAX_BASE64,
     AgentCreate,
     AgentCreated,
     AgentEditor,
+    AgentVersionComparison,
+    AgentVersionHistory,
+    AgentVersionRestore,
     AnalyticsPricing,
     AnalyticsSnapshot,
     ArchiveBundle,
@@ -93,6 +96,7 @@ from .playground import Playground
 from .routes.collaborations import create_router as create_collaborations_router
 from .routes.organizations import create_router as create_organizations_router
 from .service import UnknownAgent, readiness, workspace
+from .versions import AgentVersions
 
 
 def create_app(root: Path = ROOT, *, serve_frontend: bool = True) -> FastAPI:
@@ -110,6 +114,7 @@ def create_app(root: Path = ROOT, *, serve_frontend: bool = True) -> FastAPI:
     collaborations = Collaborations(root, playground)
     organizations = Organizations(root)
     analytics = Analytics(root)
+    agent_versions = AgentVersions(root)
 
     @app.exception_handler(RequestValidationError)
     async def invalid_input(request: Request, exc: RequestValidationError):
@@ -965,6 +970,7 @@ def create_app(root: Path = ROOT, *, serve_frontend: bool = True) -> FastAPI:
         require_token(http_request, mutation=True)
         try:
             with edits, playground.lock:
+                agent_versions.require_settled(name)
                 return AgentCreated(
                     name=lifecycle.change(root, name, request, has_active_run(name))
                 )
@@ -983,10 +989,10 @@ def create_app(root: Path = ROOT, *, serve_frontend: bool = True) -> FastAPI:
         require_token(request)
         try:
             with edits:
-                return snapshot(root, name)[0]
+                return agent_versions.open_editor(name)
         except ManagementError:
             raise
-        except (OSError, ValueError, RuntimeError):
+        except (OSError, ValueError, RuntimeError, sqlite3.Error):
             raise HTTPException(
                 status_code=409,
                 detail="Agent files cannot be safely edited in Studio; review them locally",
@@ -999,10 +1005,10 @@ def create_app(root: Path = ROOT, *, serve_frontend: bool = True) -> FastAPI:
         require_token(http_request, mutation=True)
         try:
             with edits:
-                return save_config(root, name, request)
+                return agent_versions.change(name, request)
         except ManagementError:
             raise
-        except (OSError, ValueError, RuntimeError):
+        except (OSError, ValueError, RuntimeError, sqlite3.Error):
             raise HTTPException(
                 status_code=422,
                 detail="Configuration rejected; review settings, scope, and local files",
@@ -1019,12 +1025,62 @@ def create_app(root: Path = ROOT, *, serve_frontend: bool = True) -> FastAPI:
         require_token(http_request, mutation=True)
         try:
             with edits:
-                return save_instructions(root, name, request)
+                return agent_versions.change(name, request)
         except ManagementError:
             raise
-        except (OSError, ValueError, RuntimeError):
+        except (OSError, ValueError, RuntimeError, sqlite3.Error):
             raise HTTPException(
                 status_code=422, detail="Instructions rejected; review local files and text"
+            ) from None
+
+    @app.get("/api/v1/agents/{name}/versions", operation_id="getAgentVersions")
+    def list_agent_versions(name: str, request: Request) -> AgentVersionHistory:
+        require_token(request)
+        try:
+            with edits:
+                return agent_versions.list(name)
+        except ManagementError:
+            raise
+        except (OSError, ValueError, sqlite3.Error):
+            raise HTTPException(
+                status_code=409, detail="Unable to read local version history"
+            ) from None
+
+    @app.get("/api/v1/agents/{name}/versions/{version_id}", operation_id="compareAgentVersions")
+    def compare_agent_versions(
+        name: str,
+        version_id: str,
+        request: Request,
+        against: str | None = Query(default=None, pattern=r"^[a-f0-9]{32}$"),
+    ) -> AgentVersionComparison:
+        require_token(request)
+        try:
+            with edits:
+                return agent_versions.compare(name, version_id, against)
+        except ManagementError:
+            raise
+        except (OSError, ValueError, sqlite3.Error):
+            raise HTTPException(
+                status_code=409, detail="Unable to compare agent versions"
+            ) from None
+
+    @app.post("/api/v1/agents/{name}/versions/restore", operation_id="restoreAgentVersion")
+    def restore_agent_version(
+        name: str, body: AgentVersionRestore, request: Request
+    ) -> AgentEditor:
+        require_token(request, mutation=True)
+        try:
+            with edits, playground.lock:
+                if has_active_run(name):
+                    raise ManagementError(
+                        "Wait for the agent's active Playground run to finish", 409
+                    )
+                return agent_versions.change(name, body)
+        except ManagementError:
+            raise
+        except (OSError, ValueError, sqlite3.Error):
+            raise HTTPException(
+                status_code=409, detail="Unable to restore this version. Reload the editor."
             ) from None
 
     # Do not let unknown API routes fall through to the SPA or static tree.

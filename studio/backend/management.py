@@ -1,4 +1,4 @@
-"""Scoped local agent creation and optimistic single-file editing."""
+"""Scoped local agent creation, edit validation, and atomic file writes."""
 
 import hashlib
 import json
@@ -14,7 +14,7 @@ from runtime.environment import environment, provider_secrets
 from runtime.initializer import SetupError, apply_initialization, plan_initialization
 from runtime.sessions import identifier, namespace
 
-from .models import AgentCreate, AgentEditor, ConfigEdit, EditableSettings, InstructionsEdit
+from .models import AgentCreate, AgentEditor, EditableSettings
 from .service import ARCHIVED_AGENTS, agent_names, safe_label
 
 
@@ -178,43 +178,21 @@ def atomic_replace(path: Path, content: bytes, expected: bytes) -> None:
         temporary.unlink(missing_ok=True)
 
 
-def save_config(root: Path, name: str, edit: ConfigEdit) -> AgentEditor:
-    editor, raw, manifest, previous = snapshot(root, name)
-    if editor.config_revision != edit.revision:
-        raise ManagementError("Configuration changed; reload before saving", 409)
-    env = environment(root)
-    validate_model(edit.settings.model, env)
-    updated = {**raw, **edit.settings.model_dump()}
+def config_content(root: Path, name: str, raw: dict[str, Any], editable: EditableSettings) -> bytes:
+    validate_model(editable.model, environment(root))
+    updated = {**raw, **editable.model_dump()}
     validate_settings(updated, name)
-    manifest_path, config_path, _ = paths(root, name)
-    if bounded(manifest_path) != manifest:
-        raise ManagementError("Definition changed; reload before saving", 409)
     content = (json.dumps(updated, indent=2, allow_nan=False) + "\n").encode("utf-8")
     if len(content) > 65536:
         raise ManagementError("Configuration exceeds Studio editing limit")
-    atomic_replace(config_path, content, previous)
-    return snapshot(root, name)[0]
+    return content
 
 
-def save_instructions(root: Path, name: str, edit: InstructionsEdit) -> AgentEditor:
-    editor, _, manifest, config_bytes = snapshot(root, name)
-    if editor.instructions_revision is None or editor.instructions_revision != edit.revision:
-        raise ManagementError(
-            "Instructions changed or use a custom path; reload before saving", 409
-        )
-    if not edit.instructions.strip() or "\0" in edit.instructions:
+def instructions_content(root: Path, instructions: str) -> bytes:
+    if not instructions.strip() or "\0" in instructions or len(instructions) > 32768:
         raise ManagementError("Instructions must contain nonempty text")
-    reject_credentials(edit.instructions, environment(root))
-    manifest_path, config_path, prompt_path = paths(root, name)
-    previous = bounded(prompt_path, 131072)
-    if (
-        revision(manifest, previous) != edit.revision
-        or bounded(manifest_path) != manifest
-        or bounded(config_path) != config_bytes
-    ):
-        raise ManagementError("Instructions changed; reload before saving", 409)
-    content = edit.instructions.encode("utf-8")
+    reject_credentials(instructions, environment(root))
+    content = instructions.encode("utf-8")
     if len(content) > 131072:
         raise ManagementError("Instructions exceed Studio editing limit")
-    atomic_replace(prompt_path, content, previous)
-    return snapshot(root, name)[0]
+    return content

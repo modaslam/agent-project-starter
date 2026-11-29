@@ -33,6 +33,7 @@ from .models import (
 from .presentation import OPENUI_INSTRUCTIONS, STRUCTURED_INSTRUCTIONS, demo_openui, demo_response
 from .service import agent_names, config_for, safe_label
 from .streaming import stream_text_turn
+from .versions import AgentVersions
 
 
 @dataclass(frozen=True)
@@ -47,6 +48,8 @@ def prepare(root: Path, name: str, revision_key: bytes) -> Prepared:
     names = agent_names(root)
     if name not in names:
         raise ManagementError("Agent not found", 404)
+    if names[name] == "project":
+        AgentVersions(root).require_settled(name)
     env = environment(root)
     definition, config, _ = config_for(root, name, names[name], env)
     # Only the selected agent's canonical prompt file may leave the workspace.
