@@ -1244,7 +1244,7 @@ select:not([multiple]):not([size]) {
   color: var(--muted);
 }
 .provider-card {
-  padding: 20px;
+  padding: 22px 24px;
   min-width: 0;
 }
 .provider-card-heading,
@@ -1257,12 +1257,14 @@ select:not([multiple]):not([size]) {
 }
 .provider-card-heading {
   justify-content: space-between;
+  margin-bottom: 12px;
 }
 .provider-card-heading h2 {
   margin: 0;
   font-size: 17px;
 }
 .provider-variable {
+  margin-bottom: 6px;
   font-family: monospace;
   overflow-wrap: anywhere;
 }
@@ -1274,6 +1276,9 @@ select:not([multiple]):not([size]) {
 .provider-card p {
   color: var(--muted);
   font-size: 13px;
+}
+.provider-card > p {
+  line-height: 1.55;
 }
 .wizard-steps {
   display: flex;

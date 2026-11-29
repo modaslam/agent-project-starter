@@ -1005,6 +1005,11 @@
             "pattern": "^[a-f0-9]{64}$",
             "title": "Revision",
             "type": "string"
+          },
+          "use_environment": {
+            "default": false,
+            "title": "Use Environment",
+            "type": "boolean"
           }
         },
         "required": [
@@ -3236,6 +3241,11 @@
             ],
             "title": "Source",
             "type": "string"
+          },
+          "use_project_key": {
+            "default": false,
+            "title": "Use Project Key",
+            "type": "boolean"
           }
         },
         "required": [

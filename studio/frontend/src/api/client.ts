@@ -571,10 +571,11 @@ export async function saveCredential(
   provider: 'openai' | 'claude',
   revision: string,
   credential: string | null,
+  useEnvironment = false,
 ): Promise<Providers> {
   const result = await api.PUT('/api/v1/providers/{provider}', {
     params: { path: { provider } },
-    body: { revision, credential },
+    body: { revision, credential, use_environment: useEnvironment },
     headers: await sessionHeaders(),
   });
   if (!result.data) throw apiError(result.error, 'Could not save credential.');

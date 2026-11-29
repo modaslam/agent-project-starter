@@ -12,6 +12,21 @@ const variables = {
   claude: 'ANTHROPIC_API_KEY',
 };
 
+function keyDescription(status: ProviderStatus) {
+  if (status.provider === 'demo') return 'Run scripted examples without a model provider.';
+  if (status.source === 'exported') {
+    return 'Studio uses a key from your system settings. Save a key here to use it in Studio instead.';
+  }
+  if (status.use_project_key) {
+    return status.configured
+      ? 'Studio uses the key saved here.'
+      : 'The key was removed from Studio. Add a key here or restore the system key.';
+  }
+  return status.source === 'dotenv'
+    ? 'Studio uses the key saved here.'
+    : 'Add an API key to configure this provider.';
+}
+
 function ProviderCard({
   status,
   revision,
@@ -25,12 +40,13 @@ function ProviderCard({
     provider: 'openai' | 'claude',
     revision: string,
     credential: string | null,
+    useEnvironment?: boolean,
   ) => Promise<void>;
 }) {
   const input = useRef<HTMLInputElement>(null);
   const [removing, setRemoving] = useState(false);
   const provider = status.provider;
-  const editable = provider !== 'demo' && status.source !== 'exported';
+  const hasKey = status.configured || status.saved_locally;
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (provider === 'demo' || busy || !input.current) return;
@@ -54,21 +70,11 @@ function ProviderCard({
         </Badge>
       </div>
       <p className="provider-variable">{variables[provider]}</p>
-      <p>
-        {status.source === 'exported'
-          ? 'Managed by the server environment. Exported values take precedence over .env, even when empty.'
-          : status.source === 'dotenv'
-            ? 'Stored in the project-root .env file.'
-            : provider === 'demo'
-              ? 'Run scripted examples without a model provider.'
-              : 'Add a local API key to configure this provider.'}
-      </p>
-      {editable && (
+      <p>{keyDescription(status)}</p>
+      {provider !== 'demo' && (
         <form onSubmit={submit} className="provider-form" autoComplete="off">
           <label className="form-field">
-            <span className="field-label">
-              {status.saved_locally ? 'Replacement API key' : 'API key'}
-            </span>
+            <span className="field-label">{hasKey ? 'Replacement API key' : 'API key'}</span>
             <input
               ref={input}
               type="password"
@@ -81,9 +87,9 @@ function ProviderCard({
           </label>
           <div className="provider-actions">
             <button className="button primary" type="submit" disabled={busy}>
-              {status.saved_locally ? 'Replace key' : 'Save key'}
+              {hasKey ? 'Replace key' : 'Save key'}
             </button>
-            {status.saved_locally && (
+            {hasKey && (
               <button
                 className="button secondary"
                 type="button"
@@ -93,10 +99,20 @@ function ProviderCard({
                 Remove key
               </button>
             )}
+            {status.use_project_key && (
+              <button
+                className="button secondary"
+                type="button"
+                disabled={busy || removing}
+                onClick={() => void onSave(provider, revision, null, true)}
+              >
+                Use system key
+              </button>
+            )}
           </div>
-          {removing && status.saved_locally && (
+          {removing && hasKey && (
             <div className="form-message form-warning" role="alert">
-              Remove the saved local key? This does not revoke the key at the provider.
+              Remove this key from Studio? To revoke it, use your provider's account settings.
               <div className="provider-actions">
                 <button
                   className="button secondary"
@@ -135,24 +151,38 @@ export function ProvidersPage() {
   });
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ text: string; error: boolean } | null>(null);
-  async function save(provider: 'openai' | 'claude', revision: string, credential: string | null) {
+  async function save(
+    provider: 'openai' | 'claude',
+    revision: string,
+    credential: string | null,
+    useEnvironment = false,
+  ) {
     setBusy(true);
     setMessage(null);
     try {
-      const result = await saveCredential(provider, revision, credential);
+      const result = useEnvironment
+        ? await saveCredential(provider, revision, null, true)
+        : await saveCredential(provider, revision, credential);
       client.setQueryData<Providers>(['providers'], result);
       await Promise.all([
         client.invalidateQueries({ queryKey: ['workspace'] }),
         client.invalidateQueries({ queryKey: ['readiness'] }),
+        client.invalidateQueries({ queryKey: ['playground-plan'] }),
+        client.invalidateQueries({ queryKey: ['conversation-plan'] }),
+        client.invalidateQueries({ queryKey: ['collaboration-plan'] }),
         client.resetQueries({ queryKey: ['model-catalog', provider] }),
       ]);
       setMessage({
-        text: credential === null ? 'Local key removed.' : 'Local key saved.',
+        text: useEnvironment
+          ? 'Studio will use the system key when available.'
+          : credential === null
+            ? 'Key removed from Studio.'
+            : 'Local key saved.',
         error: false,
       });
-    } catch {
+    } catch (cause) {
       setMessage({
-        text: 'Could not update the key. Refresh provider status and review the local .env file or key format before retrying.',
+        text: cause instanceof Error ? cause.message : 'Could not update the key.',
         error: true,
       });
       await query.refetch();

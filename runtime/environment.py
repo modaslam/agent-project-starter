@@ -5,12 +5,31 @@ import re
 from collections.abc import Mapping
 from pathlib import Path
 
+PROVIDER_KEYS = ("OPENAI_API_KEY", "ANTHROPIC_API_KEY")
+STUDIO_KEY_OVERRIDES = {key: f"STUDIO_USE_PROJECT_{key}" for key in PROVIDER_KEYS}
+
+
+def provider_secrets(env: Mapping[str, str]) -> tuple[str, ...]:
+    """Redact inherited keys even when Studio uses a project override."""
+    return tuple(
+        dict.fromkeys(
+            value
+            for source in (env, os.environ)
+            for key in PROVIDER_KEYS
+            if (value := source.get(key))
+        )
+    )
+
 
 def environment(root: Path, exported: Mapping[str, str] | None = None) -> dict[str, str]:
-    """Read the project's .env; exported values (including empty strings) win."""
+    """Read project values, honoring explicitly selected Studio credential overrides."""
     from .config import DEFAULTS
 
-    allowed = {"OPENAI_API_KEY", "ANTHROPIC_API_KEY"} | {"AGENT_" + k.upper() for k in DEFAULTS}
+    allowed = (
+        set(PROVIDER_KEYS)
+        | set(STUDIO_KEY_OVERRIDES.values())
+        | {"AGENT_" + k.upper() for k in DEFAULTS}
+    )
     path = root / ".env"
     values: dict[str, str] = {}
     if path.exists() or path.is_symlink():
@@ -42,5 +61,17 @@ def environment(root: Path, exported: Mapping[str, str] | None = None) -> dict[s
             if "\x00" in value:
                 raise ValueError("Invalid .env value")
             values[key] = value
-    values.update(os.environ if exported is None else exported)
-    return values
+    effective = dict(values)
+    effective.update(os.environ if exported is None else exported)
+    for key, marker in STUDIO_KEY_OVERRIDES.items():
+        # Only the project file can opt into this behavior.
+        effective.pop(marker, None)
+        if marker in values:
+            if values[marker] != "1":
+                raise ValueError("Invalid Studio credential setting")
+            effective[marker] = "1"
+            if key in values:
+                effective[key] = values[key]
+            else:
+                effective.pop(key, None)
+    return effective

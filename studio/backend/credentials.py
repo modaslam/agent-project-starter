@@ -7,7 +7,7 @@ import tempfile
 from pathlib import Path
 from typing import Literal
 
-from runtime.environment import environment
+from runtime.environment import STUDIO_KEY_OVERRIDES, environment
 
 from .management import ManagementError, bounded
 from .models import CredentialEdit, Providers, ProviderStatus
@@ -35,13 +35,15 @@ def inventory(root: Path, token: str) -> Providers:
         ProviderStatus(provider="demo", source="not_required", configured=True, saved_locally=False)
     ]
     for provider, key in KEYS.items():
-        exported = key in os.environ
+        use_project_key = STUDIO_KEY_OVERRIDES[key] in local
+        exported = key in os.environ and not use_project_key
         rows.append(
             ProviderStatus(
                 provider=provider,
                 source="exported" if exported else "dotenv" if key in local else "missing",
                 configured=bool(os.environ[key] if exported else local.get(key)),
                 saved_locally=key in local,
+                use_project_key=use_project_key,
             )
         )
     return Providers(revision=revision(raw, token), providers=rows)
@@ -50,34 +52,39 @@ def inventory(root: Path, token: str) -> Providers:
 def update(root: Path, provider: Provider, edit: CredentialEdit, token: str) -> Providers:
     path = root / ".env"
     raw = read_file(path)
-    environment(root, exported={})  # Fail closed on malformed/duplicate assignments.
+    local = environment(root, exported={})  # Fail closed on malformed/duplicate assignments.
     if not hmac.compare_digest(revision(raw, token), edit.revision):
         raise ManagementError("Credentials changed; refresh before saving", 409)
     key = KEYS[provider]
-    if key in os.environ:
-        raise ManagementError(
-            "Credential is overridden by the server environment; update it locally", 409
-        )
+    marker = STUDIO_KEY_OVERRIDES[key]
     value = edit.credential.get_secret_value() if edit.credential is not None else None
     # Restrict to ordinary opaque API key characters; no quoting, interpolation or newlines.
     if value is not None and not re.fullmatch(r"[A-Za-z0-9_.-]{1,4096}", value):
         raise ManagementError("Enter a valid API key without spaces or quotes")
+    if edit.use_environment and value is not None:
+        raise ManagementError("Choose either the environment key or a project key")
     original = (raw or b"").decode("utf-8-sig")
     lines = original.splitlines(keepends=True)
-    pattern = re.compile(rf"^\s*(?:export\s+)?{key}\s*=")
+    replaced = marker if edit.use_environment else f"(?:{key}|{marker})"
+    pattern = re.compile(rf"^\s*(?:export\s+)?{replaced}\s*=")
     retained = [line for line in lines if not pattern.match(line)]
     content = "".join(retained)
+    assignments = []
     if value is not None:
+        assignments.append(f"{key}={value}")
+    if not edit.use_environment and (key in os.environ or marker in local):
+        assignments.append(f"{marker}=1")
+    if assignments:
         newline = "\r\n" if "\r\n" in original else "\n"
         if content and not content.endswith(("\n", "\r")):
             content += newline
-        content += f"{key}={value}{newline}"
+        content += newline.join(assignments) + newline
     encoded = (
         b"\xef\xbb\xbf" if raw and raw.startswith(b"\xef\xbb\xbf") else b""
     ) + content.encode()
     if len(encoded) > 65536:
         raise ManagementError("Project .env exceeds size limit", 409)
-    if raw is None and value is None:
+    if raw == encoded or (raw is None and not encoded):
         return inventory(root, token)
     fd, name = tempfile.mkstemp(prefix=".env.studio-", dir=root)
     temporary = Path(name)

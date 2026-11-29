@@ -116,7 +116,7 @@ To review a saved run, open History, select the run, and choose Evaluate saved r
 - Playground: select an agent, review its effective model and execution limits, enter a prompt and run a single text-only request. View output, elapsed time, provider-reported token counts and execution timeline. Explicit approval is required for each potentially billable run.
 
 - Providers page: view offline demo, OpenAI and Claude credential presence and source; add, replace or explicitly remove a local provider key. The API never returns keys. Credential management and readiness remain local; only explicit discovery contacts a provider for its catalog.
-- Exported environment values take precedence (including empty values); edit those outside Studio. Local changes update only the selected provider assignment in the gitignored project-root `.env`, preserving unrelated lines and using restrictive temporary files and revision checks.
+- Inherited keys have priority by default. Replace or remove an inherited key from **Providers** to override it for Studio, or select **Use system key** to restore the default priority. Studio persists the choice in the gitignored project-root `.env` without changing system settings.
 
 - Workspace overview with counts derived from real registered agent definitions and effective settings.
 - Searchable agent catalog (built-in and project-generated definitions); provider/model and tool count are read-only metadata.
@@ -170,7 +170,7 @@ All actions preserve the tracked knowledge profile, local knowledge notes, runti
 
 ## Discover provider models (Phase 9)
 
-1. Open **Providers** and configure an OpenAI or Claude API key as described above. Exported environment values still take precedence over the project `.env`.
+1. Open **Providers** and configure an OpenAI or Claude API key as described above.
 2. Choose **Discover models** on the provider card. Studio sends an authenticated, metadata-only GET request to the provider's official models endpoint. No prompt, instructions, tools, or inference request are sent. The demo provider has no catalog and requires no network request.
 3. Browse the returned model identifiers on Providers, or open Create agent / Edit configuration, select the provider, and choose an entry under Discovered models. The selected identifier fills the editable model field; save the agent normally. Manual entry remains available for aliases, fine-tuned models, missing keys, unavailable catalogs and unsupported models.
 4. Use **Refresh models** explicitly when needed. The cache is process-local, shared across Studio pages, and marked stale after 15 minutes. Restarting the server clears it. Page loads, credential saving and readiness checks do not trigger provider requests. A credential replacement/removal invalidates the corresponding cache. Authentication or permission failures clear previous results; other failures retain the same-key cached catalog marked stale, with a classified message.

@@ -1209,6 +1209,11 @@ export interface components {
             credential: string | null;
             /** Revision */
             revision: string;
+            /**
+             * Use Environment
+             * @default false
+             */
+            use_environment: boolean;
         };
         /**
          * EditableSettings
@@ -1953,6 +1958,11 @@ export interface components {
              * @enum {string}
              */
             source: "not_required" | "missing" | "dotenv" | "exported";
+            /**
+             * Use Project Key
+             * @default false
+             */
+            use_project_key: boolean;
         };
         /** Providers */
         Providers: {

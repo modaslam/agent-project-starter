@@ -71,15 +71,56 @@ class ProvidersApiTests(StudioApiTestCase):
             row = next(row for row in statuses["providers"] if row["provider"] == "openai")
             self.assertEqual(row["source"], "exported")
             self.assertFalse(row["configured"])
-            self.assertEqual(
-                (
-                    await self.client.put(url, headers=headers, json={**body, "credential": None})
-                ).status_code,
-                409,
-            )
         removed = await self.client.put(url, headers=headers, json={**body, "credential": None})
         self.assertEqual(removed.status_code, 200)
         self.assertEqual(path.read_text(), "# Keep this\nAGENT_MODEL=test-model\nOTHER=value\n")
+
+    async def test_gui_overrides_removes_and_restores_an_inherited_key(self):
+        headers = await self.headers()
+        path = self.root / ".env"
+        url = "/api/v1/providers/openai"
+        with (
+            patch.dict("os.environ", {"OPENAI_API_KEY": "synthetic-inherited-key"}) as exported,
+            patch("studio.backend.discovery.get", return_value={"data": []}) as transport,
+        ):
+            initial = (await self.client.get("/api/v1/providers", headers=headers)).json()
+            self.assertEqual(initial["providers"][1]["source"], "exported")
+            saved = await self.client.put(
+                url,
+                headers=headers,
+                json={"revision": initial["revision"], "credential": "synthetic-project-key"},
+            )
+            self.assertEqual(saved.status_code, 200, saved.text)
+            self.assertNotIn("synthetic-project-key", saved.text)
+            self.assertNotIn("synthetic-inherited-key", saved.text)
+            status = saved.json()
+            self.assertTrue(status["providers"][1]["use_project_key"])
+            self.assertEqual(status["providers"][1]["source"], "dotenv")
+            await self.client.post(url + "/models", headers=headers, json={"discover": True})
+            self.assertEqual(
+                transport.call_args.args[1]["Authorization"], "Bearer synthetic-project-key"
+            )
+            removed = await self.client.put(
+                url, headers=headers, json={"revision": status["revision"], "credential": None}
+            )
+            self.assertEqual(removed.status_code, 200, removed.text)
+            status = removed.json()
+            self.assertTrue(status["providers"][1]["use_project_key"])
+            self.assertFalse(status["providers"][1]["configured"])
+            self.assertNotIn("synthetic-project-key", path.read_text())
+            discovery = await self.client.post(
+                url + "/models", headers=headers, json={"discover": True}
+            )
+            self.assertEqual(discovery.json()["status"], "missing_key")
+            transport.assert_called_once()
+            restored = await self.client.put(
+                url,
+                headers=headers,
+                json={"revision": status["revision"], "credential": None, "use_environment": True},
+            )
+            self.assertEqual(restored.status_code, 200, restored.text)
+            self.assertEqual(restored.json()["providers"][1]["source"], "exported")
+            self.assertEqual(exported["OPENAI_API_KEY"], "synthetic-inherited-key")
 
     async def test_provider_file_creation_and_invalid_env(self):
         headers = await self.headers()

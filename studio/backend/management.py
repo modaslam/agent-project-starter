@@ -10,7 +10,7 @@ from typing import Any
 
 from runtime.config import settings
 from runtime.definitions import get_definition, project_file, toolset_names, validate_name
-from runtime.environment import environment
+from runtime.environment import environment, provider_secrets
 from runtime.initializer import SetupError, apply_initialization, plan_initialization
 from runtime.sessions import identifier, namespace
 
@@ -43,10 +43,7 @@ def revision(*parts: bytes) -> str:
 
 
 def reject_credentials(value: str, env: Mapping[str, str]) -> None:
-    if any(
-        secret and secret in value
-        for secret in (env.get("OPENAI_API_KEY"), env.get("ANTHROPIC_API_KEY"))
-    ):
+    if any(secret in value for secret in provider_secrets(env)):
         raise ManagementError(
             "Known provider credential found in editable content; remove it locally", 409
         )

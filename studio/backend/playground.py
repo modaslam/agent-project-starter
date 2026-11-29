@@ -13,7 +13,7 @@ from typing import Literal, cast
 from runtime.agent import run
 from runtime.config import PAID_PROVIDERS
 from runtime.definitions import project_file
-from runtime.environment import environment
+from runtime.environment import environment, provider_secrets
 from runtime.errors import ErrorCode
 from runtime.ollama import OllamaProvider
 from runtime.providers import ClaudeProvider, OpenAIProvider, TextDemoProvider
@@ -99,11 +99,7 @@ def prepare(root: Path, name: str, revision_key: bytes) -> Prepared:
         plan,
         instructions,
         credential,
-        tuple(
-            value
-            for value in (env.get("OPENAI_API_KEY", ""), env.get("ANTHROPIC_API_KEY", ""))
-            if value
-        ),
+        provider_secrets(env),
     )
 
 

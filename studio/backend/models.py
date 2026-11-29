@@ -62,6 +62,7 @@ class ProviderStatus(BaseModel):
     source: Literal["not_required", "missing", "dotenv", "exported"]
     configured: bool
     saved_locally: bool
+    use_project_key: bool = False
 
 
 class Providers(BaseModel):
@@ -107,6 +108,7 @@ class CredentialEdit(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
     revision: str = Field(pattern=r"^[a-f0-9]{64}$")
     credential: SecretStr | None = Field(max_length=4096)
+    use_environment: bool = False
 
 
 KnowledgeCollectionName = Annotated[

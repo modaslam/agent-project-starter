@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import {
   getProviders,
@@ -75,7 +75,13 @@ describe('Providers', () => {
     vi.mocked(getProviders).mockResolvedValue({
       revision: 'a'.repeat(64),
       providers: [
-        { provider: 'claude', source: 'exported', configured: true, saved_locally: false },
+        {
+          provider: 'claude',
+          source: 'exported',
+          configured: true,
+          saved_locally: false,
+          use_project_key: false,
+        },
       ],
     });
     const catalog = {
@@ -107,6 +113,13 @@ describe('Providers', () => {
   });
 
   it('saves a write-only provider key and clears the password field', async () => {
+    const claude = {
+      provider: 'claude',
+      source: 'exported',
+      configured: true,
+      saved_locally: false,
+      use_project_key: false,
+    } as const;
     const status = {
       revision: 'a'.repeat(64),
       providers: [
@@ -115,33 +128,73 @@ describe('Providers', () => {
           source: 'missing' as const,
           configured: false,
           saved_locally: false,
+          use_project_key: false,
         },
-        {
-          provider: 'claude' as const,
-          source: 'exported' as const,
-          configured: true,
-          saved_locally: false,
-        },
+        claude,
       ],
     };
     vi.mocked(getProviders).mockResolvedValue(status);
     vi.mocked(saveCredential).mockResolvedValue({
       ...status,
       providers: [
-        { provider: 'openai', source: 'dotenv', configured: true, saved_locally: true },
-        { provider: 'claude', source: 'exported', configured: true, saved_locally: false },
+        {
+          provider: 'openai',
+          source: 'dotenv',
+          configured: true,
+          saved_locally: true,
+          use_project_key: false,
+        },
+        claude,
       ],
     });
     renderStudio('/providers');
-    await screen.findByRole('heading', { name: 'OpenAI' });
-    const input = screen.getByLabelText('API key') as HTMLInputElement;
+    const heading = await screen.findByRole('heading', { name: 'OpenAI' });
+    const card = within(heading.closest('section') as HTMLElement);
+    const input = card.getByLabelText('API key') as HTMLInputElement;
     expect(input.type).toBe('password');
     fireEvent.change(input, { target: { value: 'synthetic-test-key' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Save key' }));
+    fireEvent.click(card.getByRole('button', { name: 'Save key' }));
     expect(await screen.findByText('Local key saved.')).toBeTruthy();
     expect(input.value).toBe('');
     expect(saveCredential).toHaveBeenCalledWith('openai', status.revision, 'synthetic-test-key');
+    fireEvent.click(card.getByRole('button', { name: 'Remove key' }));
+    expect(card.getByRole('button', { name: 'Confirm removal' })).toBeTruthy();
+  });
+
+  it('offers replacement, removal, and restoration for an inherited key', async () => {
+    const inherited = {
+      provider: 'openai',
+      source: 'exported',
+      configured: true,
+      saved_locally: false,
+      use_project_key: false,
+    } as const;
+    const initial = {
+      revision: 'a'.repeat(64),
+      providers: [inherited],
+    };
+    const removed = {
+      revision: 'b'.repeat(64),
+      providers: [
+        {
+          ...inherited,
+          source: 'missing' as const,
+          configured: false,
+          use_project_key: true,
+        },
+      ],
+    };
+    vi.mocked(getProviders).mockResolvedValue(initial);
+    vi.mocked(saveCredential).mockResolvedValueOnce(removed).mockResolvedValueOnce(initial);
+    renderStudio('/providers');
+    const replace = await screen.findByRole('button', { name: 'Replace key' });
+    expect(replace).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Remove key' }));
-    expect(screen.getByRole('button', { name: 'Confirm removal' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm removal' }));
+    await screen.findByText('Key removed from Studio.');
+    expect(saveCredential).toHaveBeenCalledWith('openai', initial.revision, null);
+    fireEvent.click(screen.getByRole('button', { name: 'Use system key' }));
+    await screen.findByText('Studio will use the system key when available.');
+    expect(saveCredential).toHaveBeenCalledWith('openai', removed.revision, null, true);
   });
 });

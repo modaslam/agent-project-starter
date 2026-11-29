@@ -17,7 +17,7 @@ from runtime.definitions import (
     validate_name,
 )
 from runtime.doctor import diagnose
-from runtime.environment import environment
+from runtime.environment import environment, provider_secrets
 
 from .models import AgentProvider, AgentSummary, Readiness, ReadinessCheck, Workspace
 
@@ -66,10 +66,7 @@ def safe_label(value: str | None, env: Mapping[str, str]) -> str | None:
     """Display only identifier-shaped metadata, never raw config values/credentials."""
     if value is None or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}", value):
         return None
-    if any(
-        secret and secret in value
-        for secret in (env.get("OPENAI_API_KEY"), env.get("ANTHROPIC_API_KEY"))
-    ):
+    if any(secret in value for secret in provider_secrets(env)):
         return None
     return value
 
