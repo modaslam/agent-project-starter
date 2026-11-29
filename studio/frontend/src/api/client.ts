@@ -61,6 +61,32 @@ export type RetrievalSettings = components['schemas']['RetrievalSettings'];
 
 const api = createClient<paths>({ baseUrl: '' });
 
+export async function discoverLocalModels() {
+  const result = await api.GET('/api/v1/playground/local-models', {
+    headers: await sessionHeaders(),
+  });
+  if (!result.data) throw apiError(result.error, 'Could not discover local models.');
+  return result.data;
+}
+
+export async function checkLocalModel(model: string) {
+  const result = await api.GET('/api/v1/playground/local-models/readiness', {
+    params: { query: { model } },
+    headers: await sessionHeaders(),
+  });
+  if (!result.data) throw apiError(result.error, 'Could not check the selected model.');
+  return result.data;
+}
+
+export async function runLocalModel(body: components['schemas']['LocalModelRun']) {
+  const result = await api.POST('/api/v1/playground/local-models/run', {
+    body,
+    headers: await sessionHeaders(),
+  });
+  if (!result.data) throw apiError(result.error, 'Could not run the local model test.');
+  return result.data;
+}
+
 export async function getLiveProgress(signal?: AbortSignal) {
   const result = await api.GET('/api/v1/live', { headers: await sessionHeaders(signal), signal });
   if (!result.data) throw apiError(result.error, 'Could not read live execution progress.');

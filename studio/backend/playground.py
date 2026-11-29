@@ -11,16 +11,25 @@ from pathlib import Path
 from typing import Literal, cast
 
 from runtime.agent import run
+from runtime.config import PAID_PROVIDERS
 from runtime.definitions import project_file
 from runtime.environment import environment
 from runtime.errors import ErrorCode
+from runtime.ollama import OllamaProvider
 from runtime.providers import ClaudeProvider, OpenAIProvider, TextDemoProvider
 from runtime.telemetry import token_counts
 
 from .history import History
 from .live import LiveExecution
 from .management import ManagementError, bounded, reject_credentials
-from .models import PlaygroundEvent, PlaygroundPlan, PlaygroundRun, PlaygroundStart, PlaygroundState
+from .models import (
+    AgentProvider,
+    PlaygroundEvent,
+    PlaygroundPlan,
+    PlaygroundRun,
+    PlaygroundStart,
+    PlaygroundState,
+)
 from .presentation import OPENUI_INSTRUCTIONS, STRUCTURED_INSTRUCTIONS, demo_openui, demo_response
 from .service import agent_names, config_for, safe_label
 from .streaming import stream_text_turn
@@ -60,13 +69,13 @@ def prepare(root: Path, name: str, revision_key: bytes) -> Prepared:
         instructions += "\n\n" + STRUCTURED_INSTRUCTIONS
     elif response_format == "openui":
         instructions += "\n\n" + OPENUI_INSTRUCTIONS
-    provider = cast(Literal["demo", "openai", "claude"], config["provider"])
+    provider = cast(AgentProvider, config["provider"])
     model = safe_label(config["model"], env) if provider != "demo" else None
     if model and model.startswith(("sk-", "sk_")):
         model = None
     credential = (
         env.get("OPENAI_API_KEY" if provider == "openai" else "ANTHROPIC_API_KEY", "")
-        if provider != "demo"
+        if provider in PAID_PROVIDERS
         else ""
     )
     deadline = min(config["deadline"], 60.0)
@@ -75,7 +84,7 @@ def prepare(root: Path, name: str, revision_key: bytes) -> Prepared:
         agent=name,
         provider=provider,
         model=model,
-        ready=provider == "demo" or bool(model and credential),
+        ready=provider == "demo" or bool(model and (provider == "ollama" or credential)),
         revision="",
         max_output_tokens=min(config["max_output_tokens"], 4096),
         max_context_bytes=min(config["max_context_bytes"], 65536),
@@ -111,6 +120,15 @@ def text_turn(prepared: Prepared, messages: list[dict[str, str]]) -> tuple[str, 
     try:
         if plan.provider == "demo":
             provider = TextDemoProvider("playground")
+        elif plan.provider == "ollama":
+            if not plan.model:
+                return "INVALID_REQUEST", None, {}
+            provider = OllamaProvider(
+                plan.model,
+                prepared.instructions,
+                messages[-1]["content"],
+                max_output_tokens=plan.max_output_tokens,
+            )
         else:
             factory = OpenAIProvider if plan.provider == "openai" else ClaudeProvider
             provider = factory(
@@ -234,8 +252,8 @@ class Playground:
             if not hmac.compare_digest(plan.revision, request.revision):
                 raise ManagementError("Agent settings changed; review the run plan again", 409)
             if not plan.ready:
-                raise ManagementError("Configure the model and provider credentials first", 409)
-            if plan.provider != "demo" and not request.approve_paid:
+                raise ManagementError("Configure the agent's model and provider first", 409)
+            if plan.provider in PAID_PROVIDERS and not request.approve_paid:
                 raise ManagementError("Explicit paid-run approval is required", 403)
             prompt = request.prompt
             if (

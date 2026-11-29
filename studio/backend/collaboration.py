@@ -12,6 +12,7 @@ from typing import Iterator
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from runtime.config import PAID_PROVIDERS
 from runtime.definitions import project_file, validate_name
 from runtime.environment import environment
 from runtime.storage import SQLiteStore
@@ -226,8 +227,8 @@ class Collaborations:
             if not hmac.compare_digest(plan.revision, request.plan_revision):
                 raise ManagementError("Agent settings changed; review the run plan again", 409)
             if not plan.ready:
-                raise ManagementError("Configure the model and provider credentials first", 409)
-            if plan.provider != "demo" and not request.approve_paid:
+                raise ManagementError("Configure the agent's model and provider first", 409)
+            if plan.provider in PAID_PROVIDERS and not request.approve_paid:
                 raise ManagementError("Explicit paid-run approval is required", 403)
             prompt = request.prompt
             if not prompt.strip() or "\0" in prompt:

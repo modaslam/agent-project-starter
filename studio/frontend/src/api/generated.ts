@@ -741,6 +741,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/playground/local-models": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Discover Local Models */
+        get: operations["discoverLocalModels"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/playground/local-models/readiness": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Check Local Model */
+        get: operations["checkLocalModel"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/playground/local-models/run": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Run Local Model */
+        post: operations["runLocalModel"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/playground/run": {
         parameters: {
             query?: never;
@@ -859,7 +910,7 @@ export interface components {
              * Provider
              * @enum {string}
              */
-            provider: "demo" | "openai" | "claude";
+            provider: "demo" | "openai" | "claude" | "ollama";
             /** Purpose */
             purpose: string;
             /** Toolset */
@@ -900,7 +951,7 @@ export interface components {
             /** Name */
             name: string;
             /** Provider */
-            provider?: ("demo" | "openai" | "claude") | null;
+            provider?: ("demo" | "openai" | "claude" | "ollama") | null;
             /**
              * Source
              * @enum {string}
@@ -1201,7 +1252,7 @@ export interface components {
              * Provider
              * @enum {string}
              */
-            provider: "demo" | "openai" | "claude";
+            provider: "demo" | "openai" | "claude" | "ollama";
             /** Recover Read Only */
             recover_read_only: boolean;
             /** Request Timeout */
@@ -1652,6 +1703,32 @@ export interface components {
         LiveState: {
             active: components["schemas"]["LiveProgress"] | null;
         };
+        /** LocalModelAnswer */
+        LocalModelAnswer: {
+            /** Response */
+            response: string;
+        };
+        /** LocalModelReadiness */
+        LocalModelReadiness: {
+            /** Digest */
+            digest: string;
+        };
+        /** LocalModelRun */
+        LocalModelRun: {
+            /** Digest */
+            digest: string;
+            /** Model */
+            model: string;
+            /** Prompt */
+            prompt: string;
+        };
+        /** LocalModels */
+        LocalModels: {
+            /** Models */
+            models: string[];
+            /** Truncated */
+            truncated: boolean;
+        };
         /** ModelCatalog */
         ModelCatalog: {
             /** Error Code */
@@ -1781,7 +1858,7 @@ export interface components {
              * Provider
              * @enum {string}
              */
-            provider: "demo" | "openai" | "claude";
+            provider: "demo" | "openai" | "claude" | "ollama";
             /** Ready */
             ready: boolean;
             /** Request Timeout Seconds */
@@ -1823,7 +1900,7 @@ export interface components {
              * Provider
              * @enum {string}
              */
-            provider: "demo" | "openai" | "claude";
+            provider: "demo" | "openai" | "claude" | "ollama";
             /** Response */
             response?: string | null;
             /**
@@ -2023,7 +2100,7 @@ export interface components {
              * Provider
              * @enum {string}
              */
-            provider: "demo" | "openai" | "claude";
+            provider: "demo" | "openai" | "claude" | "ollama";
             /** Run Id */
             run_id: string;
             /** Saved At */
@@ -3610,6 +3687,90 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RunRecord"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    discoverLocalModels: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LocalModels"];
+                };
+            };
+        };
+    };
+    checkLocalModel: {
+        parameters: {
+            query: {
+                model: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LocalModelReadiness"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    runLocalModel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LocalModelRun"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LocalModelAnswer"];
                 };
             };
             /** @description Validation Error */

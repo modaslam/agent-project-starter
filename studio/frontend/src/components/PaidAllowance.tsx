@@ -4,6 +4,10 @@ import type { PlaygroundPlan } from '../api/client';
 const sendLimit = 5;
 type Grant = { revision: string; remaining: number };
 
+export function usesPaidProvider(provider: PlaygroundPlan['provider'] | undefined) {
+  return provider === 'openai' || provider === 'claude';
+}
+
 export function usePaidAllowance() {
   const grants = useRef(new Map<string, Grant>());
   const [visible, setVisible] = useState(grants.current);

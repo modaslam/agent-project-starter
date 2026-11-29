@@ -4,13 +4,17 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, SecretStr, StringConstraints, model_validator
 
+from runtime.ollama import LOCAL_MODEL_NAME
+
+AgentProvider = Literal["demo", "openai", "claude", "ollama"]
+
 
 class AgentSummary(BaseModel):
     name: str
     version: str | None = None
     source: Literal["builtin", "project"]
     config_status: Literal["default", "configured", "invalid"]
-    provider: Literal["demo", "openai", "claude"] | None = None
+    provider: AgentProvider | None = None
     model: str | None = None
     tool_count: int | None = None
     storage: Literal["none", "memory", "sqlite"] | None = None
@@ -78,6 +82,25 @@ class ModelDiscovery(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
     # Explicit consent to a metadata-only request to the selected provider.
     discover: Literal[True]
+
+
+class LocalModels(BaseModel):
+    models: list[str]
+    truncated: bool
+
+
+class LocalModelReadiness(BaseModel):
+    digest: str = Field(pattern=r"^[a-f0-9]{64}$")
+
+
+class LocalModelRun(LocalModelReadiness):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    model: str = Field(max_length=128, pattern=LOCAL_MODEL_NAME)
+    prompt: str = Field(min_length=1, max_length=8192)
+
+
+class LocalModelAnswer(BaseModel):
+    response: str
 
 
 class CredentialEdit(BaseModel):
@@ -337,7 +360,7 @@ class EvaluationHistory(BaseModel):
 class PlaygroundPlan(BaseModel):
     response_format: Literal["markdown", "structured", "openui"] = "markdown"
     agent: str
-    provider: Literal["demo", "openai", "claude"]
+    provider: AgentProvider
     model: str | None
     ready: bool
     revision: str
@@ -371,7 +394,7 @@ class PlaygroundRun(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
     run_id: str = Field(pattern=r"^[a-f0-9]{32}$")
     agent: str = Field(min_length=1, max_length=64)
-    provider: Literal["demo", "openai", "claude"]
+    provider: AgentProvider
     model: str | None = Field(max_length=128)
     status: Literal["RUNNING", "CANCELLING", "CANCELLED", "COMPLETED", "FAILED"]
     outcome: str | None = Field(default=None, max_length=128)
@@ -591,7 +614,7 @@ class RunSummary(BaseModel):
     run_id: str
     saved_at: str
     agent: str
-    provider: Literal["demo", "openai", "claude"]
+    provider: AgentProvider
     model: str | None
     status: Literal["COMPLETED", "FAILED", "CANCELLED"]
     elapsed_ms: float
@@ -634,7 +657,7 @@ class AgentCreate(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
     name: str = Field(min_length=1, max_length=64)
     purpose: str = Field(min_length=1, max_length=2000)
-    provider: Literal["demo", "openai", "claude"]
+    provider: AgentProvider
     model: str | None = Field(max_length=128)
     toolset: str = Field(min_length=1, max_length=64)
 
@@ -665,7 +688,7 @@ class EditableSettings(BaseModel):
     """Allowlisted persisted settings; deliberately excludes paths and transient actions."""
 
     model_config = ConfigDict(extra="forbid", strict=True)
-    provider: Literal["demo", "openai", "claude"]
+    provider: AgentProvider
     response_format: Literal["markdown", "structured", "openui"] = "markdown"
     model: str | None = Field(max_length=128)
     max_output_tokens: int = Field(ge=1, le=1_000_000)

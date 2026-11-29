@@ -126,7 +126,7 @@ python -m runtime doctor --config runtime/agents/{name}/config.json
 python -m runtime --config runtime/agents/{name}/config.json "Describe the task."
 ```
 
-Use your virtual-environment Python. Demo output is scripted; it does not interpret the task. For a real model configure provider/model and the provider key in the environment. No credentials are written by initialization. Selected registered toolset: `{toolset}`. Its handlers and validation determine available operations; the declaration does not grant external permissions.
+Use your virtual-environment Python. Demo output is scripted. Set the provider and model to run inference. OpenAI and Claude require a key in the environment. Ollama runs text-only with cloud features disabled. Selected registered toolset: `{toolset}`. Its handlers and validation determine available operations.
 
 Files: [declaration](definition.json), [instructions](instructions.md), [configuration](config.json), and [project profile](../../../knowledge/projects/{name}.md). Review the draft profile and link it from the shared knowledge index when ready.
 

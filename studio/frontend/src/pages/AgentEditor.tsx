@@ -6,6 +6,7 @@ import { Link, useLocation, useParams } from 'react-router';
 import type { AgentEditor, EditableSettings } from '../api/client';
 import { getAgentEditor, saveAgentConfig, saveAgentInstructions } from '../api/client';
 import { Field, FormMessage, FormSection, useUnsavedWarning } from '../components/forms';
+import { OllamaModelPicker } from '../components/OllamaModelPicker';
 import { ModelCatalogPanel } from '../components/ModelCatalog';
 import { Badge, ErrorPanel, Loading } from '../components/ui';
 
@@ -71,13 +72,14 @@ function ConfigForm({
       <fieldset className="editor-body" disabled={busy}>
         <FormSection
           title="Model"
-          description="Use the configured provider key for optional discovery, or enter the model identifier manually."
+          description="Discover available models or enter a model identifier manually."
         >
           <Field label="Provider">
             <select {...register('provider')}>
               <option value="demo">Demo</option>
               <option value="openai">OpenAI</option>
               <option value="claude">Claude</option>
+              <option value="ollama">Ollama (local)</option>
             </select>
           </Field>
           <Field label="Model identifier">
@@ -90,7 +92,16 @@ function ConfigForm({
               placeholder="Model ID"
             />
           </Field>
-          {provider !== 'demo' && (
+          {provider === 'ollama' ? (
+            <div className="form-wide">
+              <OllamaModelPicker
+                selected={selectedModel}
+                onSelect={(model) =>
+                  setValue('model', model, { shouldDirty: true, shouldValidate: true })
+                }
+              />
+            </div>
+          ) : provider !== 'demo' ? (
             <div className="form-wide">
               <ModelCatalogPanel
                 key={provider}
@@ -102,7 +113,7 @@ function ConfigForm({
                 }
               />
             </div>
-          )}
+          ) : null}
         </FormSection>
         <FormSection
           title="Response presentation"

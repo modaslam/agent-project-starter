@@ -6,21 +6,24 @@ import sqlite3
 import threading
 from pathlib import Path
 
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from runtime.definitions import ROOT, toolset_names
+from runtime.environment import environment
+from runtime.ollama import OllamaError
 
-from . import evaluation, knowledge, lifecycle, pdf_import, vectors
+from . import evaluation, knowledge, lifecycle, ollama, pdf_import, vectors
 from .collaboration import Collaborations
 from .conversations import Conversations
 from .credentials import Provider, inventory, update
 from .discovery import Catalog
 from .management import ManagementError, create_agent, save_config, save_instructions, snapshot
 from .models import (
+    LOCAL_MODEL_NAME,
     PDF_MAX_BASE64,
     AgentCreate,
     AgentCreated,
@@ -59,6 +62,10 @@ from .models import (
     LifecycleChange,
     LifecyclePreview,
     LiveState,
+    LocalModelAnswer,
+    LocalModelReadiness,
+    LocalModelRun,
+    LocalModels,
     ModelCatalog,
     ModelDiscovery,
     PlaygroundCancel,
@@ -110,6 +117,10 @@ def create_app(root: Path = ROOT, *, serve_frontend: bool = True) -> FastAPI:
     @app.exception_handler(ManagementError)
     async def management_error(request: Request, exc: ManagementError):
         return JSONResponse({"detail": str(exc)}, status_code=exc.status)
+
+    @app.exception_handler(OllamaError)
+    async def ollama_error(request: Request, exc: OllamaError):
+        return JSONResponse({"detail": exc.detail}, status_code=exc.status)
 
     def require_scope(request: Request, *, mutation: bool = False) -> None:
         host = request.headers.get("host", "")
@@ -528,6 +539,35 @@ def create_app(root: Path = ROOT, *, serve_frontend: bool = True) -> FastAPI:
             raise
         except (OSError, ValueError, sqlite3.Error, RuntimeError):
             raise HTTPException(status_code=409, detail="Unable to read run history") from None
+
+    def ollama_environment() -> dict[str, str]:
+        try:
+            return environment(root)
+        except (OSError, ValueError):
+            raise ManagementError(
+                "Review the workspace environment before using Ollama.", 409
+            ) from None
+
+    @app.get("/api/v1/playground/local-models", operation_id="discoverLocalModels")
+    def discover_local_models(request: Request) -> LocalModels:
+        require_token(request)
+        return ollama.discover(ollama_environment())
+
+    @app.get("/api/v1/playground/local-models/readiness", operation_id="checkLocalModel")
+    def check_local_model(
+        request: Request, model: str = Query(max_length=128, pattern=LOCAL_MODEL_NAME)
+    ) -> LocalModelReadiness:
+        require_token(request)
+        return LocalModelReadiness(digest=ollama.check(model, ollama_environment()))
+
+    @app.post("/api/v1/playground/local-models/run", operation_id="runLocalModel")
+    def run_local_model(request: Request, body: LocalModelRun) -> LocalModelAnswer:
+        require_token(request, mutation=True)
+        with edits:
+            with playground.lock:
+                if playground.current and playground.current.status in ("RUNNING", "CANCELLING"):
+                    raise ManagementError("A Playground run is already active", 409)
+            return LocalModelAnswer(response=ollama.run(body, ollama_environment()))
 
     app.include_router(create_organizations_router(organizations, require_token, edits))
     app.include_router(

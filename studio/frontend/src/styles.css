@@ -1149,11 +1149,19 @@ select:not([multiple]):not([size]) {
 .knowledge-hit .button {
   justify-self: start;
 }
+.local-model-playground > summary {
+  padding: 14px 20px;
+  cursor: pointer;
+  font-weight: 600;
+}
 .playground-card {
   padding: 20px;
   min-width: 0;
   display: grid;
   gap: 14px;
+}
+.local-model-playground > .playground-card {
+  padding-top: 0;
 }
 .playground-heading {
   display: flex;

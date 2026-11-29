@@ -6,6 +6,7 @@ import { Link, useNavigate } from 'react-router';
 import type { AgentCreate } from '../api/client';
 import { createAgent, getCreationOptions } from '../api/client';
 import { Field, FormMessage, FormSection, useUnsavedWarning } from '../components/forms';
+import { OllamaModelPicker } from '../components/OllamaModelPicker';
 import { ModelCatalogPanel } from '../components/ModelCatalog';
 import { Badge, ErrorPanel, Loading } from '../components/ui';
 
@@ -125,6 +126,7 @@ export function CreateAgentPage() {
                 <option value="demo">Demo (offline)</option>
                 <option value="openai">OpenAI</option>
                 <option value="claude">Claude</option>
+                <option value="ollama">Ollama (local)</option>
               </select>
             </Field>
             <Field
@@ -140,7 +142,16 @@ export function CreateAgentPage() {
                 autoComplete="off"
               />
             </Field>
-            {provider !== 'demo' && (
+            {provider === 'ollama' ? (
+              <div className="form-wide">
+                <OllamaModelPicker
+                  selected={selectedModel}
+                  onSelect={(model) =>
+                    setValue('model', model, { shouldDirty: true, shouldValidate: true })
+                  }
+                />
+              </div>
+            ) : provider !== 'demo' ? (
               <div className="form-wide">
                 <ModelCatalogPanel
                   key={provider}
@@ -151,7 +162,7 @@ export function CreateAgentPage() {
                   }
                 />
               </div>
-            )}
+            ) : null}
           </FormSection>
         ) : (
           <FormSection

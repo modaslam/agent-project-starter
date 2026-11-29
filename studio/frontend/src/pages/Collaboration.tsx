@@ -22,6 +22,7 @@ import {
   type PaidAllowance,
   PaidAllowanceControl,
   usePaidAllowance,
+  usesPaidProvider,
 } from '../components/PaidAllowance';
 import { AgentResponse } from '../components/AgentResponse';
 import { LiveResponse } from '../components/LiveResponse';
@@ -433,7 +434,7 @@ function Draft({
     staleTime: 0,
   });
   if (!member) return null;
-  const paid = plan.data?.provider !== 'demo';
+  const paid = usesPaidProvider(plan.data?.provider);
   const remaining = allowance.count(plan.data);
   const blockedBy = pendingPredecessors(session, index);
   const approvalKey = `${session.revision}:${plan.data?.revision}:${prompt}`;
@@ -489,7 +490,10 @@ function Draft({
           </div>
           <div>
             <small>Model</small>
-            <strong>{plan.data.model ?? (paid ? 'Not configured' : 'Scripted demo')}</strong>
+            <strong>
+              {plan.data.model ??
+                (plan.data.provider === 'demo' ? 'Scripted demo' : 'Not configured')}
+            </strong>
           </div>
           <div>
             <small>Max output tokens</small>
@@ -550,7 +554,9 @@ function Draft({
           {prompt.length.toLocaleString()} / 16,384 characters · Draft stays local until sent.
         </p>
         {plan.data && !plan.data.ready && (
-          <p className="form-description">Configure model and credentials before sending.</p>
+          <p className="form-description">
+            Configure the agent's provider and model before sending.
+          </p>
         )}
         {paid && plan.data && !remaining && (
           <label className="playground-approval form-message form-warning">

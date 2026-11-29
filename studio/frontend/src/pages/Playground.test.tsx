@@ -2,8 +2,11 @@ import { fireEvent, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import {
   cancelPlaygroundRun,
+  checkLocalModel,
+  discoverLocalModels,
   getPlaygroundPlan,
   getPlaygroundRun,
+  runLocalModel,
   searchKnowledge,
   getKnowledgeIndex,
   startPlaygroundRun,
@@ -14,6 +17,53 @@ vi.mock('../api/client');
 setupStudioTests();
 
 describe('Playground', () => {
+  it('requires checking the selected Ollama model before an explicit local test', async () => {
+    vi.mocked(getPlaygroundRun).mockResolvedValue({ run: null });
+    vi.mocked(getPlaygroundPlan).mockImplementation(async (agent) => ({
+      agent,
+      provider: 'demo',
+      model: null,
+      ready: true,
+      revision: 'a'.repeat(64),
+      response_format: 'markdown',
+      max_output_tokens: 2048,
+      max_context_bytes: 65536,
+      deadline_seconds: 60,
+      request_timeout_seconds: 30,
+    }));
+    vi.mocked(discoverLocalModels).mockResolvedValue({
+      models: ['fixture:latest', 'other:latest'],
+      truncated: false,
+    });
+    vi.mocked(checkLocalModel).mockResolvedValue({ digest: 'a'.repeat(64) });
+    vi.mocked(runLocalModel).mockResolvedValue({ response: 'Synthetic local answer' });
+    renderStudio('/playground');
+    expect(discoverLocalModels).not.toHaveBeenCalled();
+    fireEvent.click(await screen.findByText('Local model playground'));
+    fireEvent.click(screen.getByRole('button', { name: 'Discover local models' }));
+    const select = await screen.findByLabelText('Local model');
+    fireEvent.change(screen.getByLabelText('Local test prompt'), {
+      target: { value: 'Sample prompt' },
+    });
+    const run = screen.getByRole<HTMLButtonElement>('button', { name: 'Run local test' });
+    expect(run.disabled).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: 'Check model' }));
+    await screen.findByText('Model is installed and supports text generation.');
+    fireEvent.change(select, { target: { value: 'other:latest' } });
+    expect(run.disabled).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: 'Check model' }));
+    await screen.findByText('Model is installed and supports text generation.');
+    expect(checkLocalModel).toHaveBeenLastCalledWith('other:latest');
+    expect(runLocalModel).not.toHaveBeenCalled();
+    fireEvent.click(run);
+    expect(await screen.findByText('Synthetic local answer')).toBeTruthy();
+    expect(runLocalModel).toHaveBeenCalledExactlyOnceWith({
+      model: 'other:latest',
+      digest: 'a'.repeat(64),
+      prompt: 'Sample prompt',
+    });
+  });
+
   it('stages structured Playground forms without sending and invalidates paid consent', async () => {
     vi.mocked(getPlaygroundPlan).mockImplementation(async (agent) => ({
       agent,

@@ -8,6 +8,7 @@ from collections.abc import Callable, Iterator
 from typing import TYPE_CHECKING, Any
 
 from runtime.errors import ErrorCode, ProviderError, http_code
+from runtime.ollama import chat as ollama_chat
 from runtime.providers import NoRedirect
 from runtime.telemetry import token_counts
 
@@ -130,6 +131,22 @@ def stream_text_turn(
                 time.sleep(0.08)
             check()
             return "COMPLETED", safe_text(raw, prepared.secrets, final=True), {}
+        if plan.provider == "ollama":
+            if not plan.model:
+                raise ProviderError(code=ErrorCode.INVALID_REQUEST)
+            turn = ollama_chat(
+                plan.model,
+                [{"role": "system", "content": prepared.instructions}, *messages],
+                plan.max_output_tokens,
+                min(plan.request_timeout_seconds, deadline - time.monotonic()),
+                before_dispatch=check,
+            )
+            check()
+            return (
+                "COMPLETED" if turn.complete else "INCOMPLETE",
+                safe_text(turn.text, prepared.secrets, final=True),
+                token_counts(turn.usage),
+            )
         if plan.provider == "openai":
             url = "https://api.openai.com/v1/responses"
             headers = {"Authorization": f"Bearer {prepared.credential}"}

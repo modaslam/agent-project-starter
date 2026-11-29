@@ -19,7 +19,7 @@ from runtime.definitions import (
 from runtime.doctor import diagnose
 from runtime.environment import environment
 
-from .models import AgentSummary, Readiness, ReadinessCheck, Workspace
+from .models import AgentProvider, AgentSummary, Readiness, ReadinessCheck, Workspace
 
 
 class UnknownAgent(ValueError):
@@ -108,7 +108,7 @@ def summary(
                 version=safe_label(definition.version, env),
                 source=source,
                 config_status="configured" if path else "default",
-                provider=cast(Literal["demo", "openai", "claude"], c["provider"]),
+                provider=cast(AgentProvider, c["provider"]),
                 model=safe_label(c["model"], env),
                 tool_count=len(definition.tools.schemas()),
                 storage=cast(Literal["none", "memory", "sqlite"], c["store"]),

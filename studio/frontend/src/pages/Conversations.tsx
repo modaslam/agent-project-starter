@@ -30,7 +30,11 @@ import {
 } from '../api/client';
 import { useWorkspace } from '../api/queries';
 import { useVisibleAgents } from '../api/agentVisibility';
-import { PaidAllowanceControl, usePaidAllowance } from '../components/PaidAllowance';
+import {
+  PaidAllowanceControl,
+  usePaidAllowance,
+  usesPaidProvider,
+} from '../components/PaidAllowance';
 import { Field, FormMessage } from '../components/forms';
 import { Badge, ErrorPanel, Loading } from '../components/ui';
 import { WorkflowDiagram } from '../features/workflows/WorkflowDiagram';
@@ -180,7 +184,7 @@ function Thread({
     queryFn: ({ signal }) => getPlaygroundPlan(thread?.agent ?? '', signal),
     enabled: !!thread && !thread.archived,
   });
-  const paid = plan.data?.provider !== 'demo';
+  const paid = usesPaidProvider(plan.data?.provider);
   const remaining = allowance.count(plan.data);
   const approvalKey = `${thread?.revision}:${plan.data?.revision}:${message}`;
   const canSend =

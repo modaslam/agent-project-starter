@@ -5,7 +5,7 @@ import json
 from pathlib import Path
 
 from .cli import add_runtime_options
-from .config import settings
+from .config import PROVIDERS, settings
 from .definitions import ROOT, toolset_names
 from .doctor import diagnose
 from .initializer import SetupError, apply_initialization, plan_initialization
@@ -24,7 +24,7 @@ def main(argv: list[str] | None = None) -> int:
     init.add_argument("--session", default="default")
     init.add_argument("--toolset", choices=toolset_names(), default="none")
     init.add_argument("--config-template")
-    init.add_argument("--provider", choices=["demo", "openai", "claude"])
+    init.add_argument("--provider", choices=PROVIDERS)
     init.add_argument("--model")
     init.add_argument("--store", choices=["none", "memory", "sqlite"])
     init.add_argument("--database")

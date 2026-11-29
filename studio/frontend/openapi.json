@@ -26,7 +26,8 @@
             "enum": [
               "demo",
               "openai",
-              "claude"
+              "claude",
+              "ollama"
             ],
             "title": "Provider",
             "type": "string"
@@ -169,7 +170,8 @@
                 "enum": [
                   "demo",
                   "openai",
-                  "claude"
+                  "claude",
+                  "ollama"
                 ],
                 "type": "string"
               },
@@ -1107,7 +1109,8 @@
             "enum": [
               "demo",
               "openai",
-              "claude"
+              "claude",
+              "ollama"
             ],
             "title": "Provider",
             "type": "string"
@@ -2469,6 +2472,83 @@
         "title": "LiveState",
         "type": "object"
       },
+      "LocalModelAnswer": {
+        "properties": {
+          "response": {
+            "title": "Response",
+            "type": "string"
+          }
+        },
+        "required": [
+          "response"
+        ],
+        "title": "LocalModelAnswer",
+        "type": "object"
+      },
+      "LocalModelReadiness": {
+        "properties": {
+          "digest": {
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Digest",
+            "type": "string"
+          }
+        },
+        "required": [
+          "digest"
+        ],
+        "title": "LocalModelReadiness",
+        "type": "object"
+      },
+      "LocalModelRun": {
+        "additionalProperties": false,
+        "properties": {
+          "digest": {
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Digest",
+            "type": "string"
+          },
+          "model": {
+            "maxLength": 128,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*(/[A-Za-z0-9][A-Za-z0-9._-]*)*(:[A-Za-z0-9][A-Za-z0-9._-]*)?$",
+            "title": "Model",
+            "type": "string"
+          },
+          "prompt": {
+            "maxLength": 8192,
+            "minLength": 1,
+            "title": "Prompt",
+            "type": "string"
+          }
+        },
+        "required": [
+          "digest",
+          "model",
+          "prompt"
+        ],
+        "title": "LocalModelRun",
+        "type": "object"
+      },
+      "LocalModels": {
+        "properties": {
+          "models": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Models",
+            "type": "array"
+          },
+          "truncated": {
+            "title": "Truncated",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "models",
+          "truncated"
+        ],
+        "title": "LocalModels",
+        "type": "object"
+      },
       "ModelCatalog": {
         "properties": {
           "error_code": {
@@ -2891,7 +2971,8 @@
             "enum": [
               "demo",
               "openai",
-              "claude"
+              "claude",
+              "ollama"
             ],
             "title": "Provider",
             "type": "string"
@@ -3013,7 +3094,8 @@
             "enum": [
               "demo",
               "openai",
-              "claude"
+              "claude",
+              "ollama"
             ],
             "title": "Provider",
             "type": "string"
@@ -3554,7 +3636,8 @@
             "enum": [
               "demo",
               "openai",
-              "claude"
+              "claude",
+              "ollama"
             ],
             "title": "Provider",
             "type": "string"
@@ -5675,6 +5758,103 @@
           }
         },
         "summary": "Run Record"
+      }
+    },
+    "/api/v1/playground/local-models": {
+      "get": {
+        "operationId": "discoverLocalModels",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LocalModels"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Discover Local Models"
+      }
+    },
+    "/api/v1/playground/local-models/readiness": {
+      "get": {
+        "operationId": "checkLocalModel",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "model",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*(/[A-Za-z0-9][A-Za-z0-9._-]*)*(:[A-Za-z0-9][A-Za-z0-9._-]*)?$",
+              "title": "Model",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LocalModelReadiness"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Check Local Model"
+      }
+    },
+    "/api/v1/playground/local-models/run": {
+      "post": {
+        "operationId": "runLocalModel",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LocalModelRun"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LocalModelAnswer"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Run Local Model"
       }
     },
     "/api/v1/playground/run": {

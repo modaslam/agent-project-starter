@@ -2,6 +2,14 @@
 
 Studio is a local developer UI for the repository's existing Python agent runtime. It is intentionally part of this template so it can evolve alongside the CLI without duplicating configuration and orchestration logic. The core repository has no Studio dependency and works without Node or FastAPI at runtime.
 
+## Phase 21 — Local model playground
+
+Start a recent Ollama server on `127.0.0.1:11434` with at least one text-generation model installed. Disable Ollama cloud features by setting `"disable_ollama_cloud": true` in the Ollama `server.json` in your home directory (`~/.ollama/server.json` or `%USERPROFILE%\.ollama\server.json` on Windows), or by setting `OLLAMA_NO_CLOUD=1` in the Ollama process environment. Restart Ollama after applying the setting. See the [Ollama cloud settings](https://docs.ollama.com/faq#how-do-i-disable-ollama-cloud-features).
+
+In **Playground**, expand **Local model playground**, select **Discover local models**, pick a model and select **Check model**. Discovery and readiness read Ollama metadata. To generate a response, enter a prompt and select **Run local test**. Studio verifies the cloud setting and installed model again before sending one text-only request. The prompt and answer live in the browser view and are discarded when you leave the page. Studio uses the default loopback endpoint and supports installed Ollama models for standalone tests.
+
+To use Ollama with a saved agent, select **Ollama (local)** under **Provider** when creating the agent or editing its configuration. Enter the model identifier or use **Discover local models** and choose an installed model. Save the configuration, then run the agent from **Playground**, **Conversations**, or **Collaboration**. Each run is explicit and uses the surface's usual local history. Ollama uses no API key or paid approval and returns its answer at the end of the request. Agent readiness checks the configuration locally. The server verifies Ollama and the model when you run.
+
 ## Phase 19 — Workflow layouts and inspection
 
 In **Organizations** or a new **Collaboration** draft, drag a role in the diagram to position it. You can also choose a role under **Role to move** and use the directional buttons with the keyboard. **Reset layout** restores automatic placement. Handoff links and prerequisites are edited separately.

@@ -10,7 +10,7 @@ from pathlib import Path
 from typing import Literal, TypedDict
 
 from .agent import instructions
-from .config import Config
+from .config import PAID_PROVIDERS, Config
 from .definitions import ROOT, get_definition, project_file
 from .sessions import identifier, namespace
 
@@ -118,7 +118,7 @@ def diagnose(
             "FAIL",
             "Check the selected declaration, toolset, skill, and project-relative prompt path.",
         )
-    if c["provider"] != "demo":
+    if c["provider"] in PAID_PROVIDERS:
         variable = "OPENAI_API_KEY" if c["provider"] == "openai" else "ANTHROPIC_API_KEY"
         if env.get(variable, "").strip():
             add(
@@ -130,6 +130,9 @@ def diagnose(
             add(
                 "API_KEY_MISSING", "FAIL", "Set the selected provider API-key environment variable."
             )
+    if c["provider"] == "ollama":
+        add("OLLAMA_SELECTED", "PASS", "Local Ollama selected. Server access was not checked.")
+    if c["provider"] != "demo":
         add(
             "MODEL_CONFIGURED" if c["model"] else "MODEL_MISSING",
             "PASS" if c["model"] else "FAIL",

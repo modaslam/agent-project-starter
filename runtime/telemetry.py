@@ -15,6 +15,7 @@ from logging.handlers import RotatingFileHandler
 from pathlib import Path
 from typing import Protocol
 
+from .config import PROVIDERS
 from .errors import ErrorCode
 
 
@@ -90,9 +91,7 @@ class Telemetry:
         self.logger.propagate = False
         self.logger.addHandler(logging.NullHandler())
         self.logger.setLevel(config.get("log_level", "INFO"))
-        self.provider = (
-            config["provider"] if config["provider"] in ("demo", "openai", "claude") else "other"
-        )
+        self.provider = config["provider"] if config["provider"] in PROVIDERS else "other"
         try:
             backend = config.get("log_backend", "none")
             if backend in ("console", "both"):

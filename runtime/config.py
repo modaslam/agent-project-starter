@@ -8,6 +8,11 @@ from collections.abc import Mapping
 from pathlib import Path
 from typing import Any, TypedDict, cast
 
+from .ollama import local_model_name
+
+PAID_PROVIDERS = ("openai", "claude")
+PROVIDERS = ("demo", *PAID_PROVIDERS, "ollama")
+
 
 class Config(TypedDict):
     agent_definition: str
@@ -168,12 +173,14 @@ def settings(
         raise ValueError("File logging requires log_file")
     if result["metrics_backend"] == "prometheus_textfile" and not result["metrics_file"]:
         raise ValueError("Metrics export requires metrics_file")
-    if result["provider"] not in ("demo", "openai", "claude") or result["store"] not in (
+    if result["provider"] not in PROVIDERS or result["store"] not in (
         "none",
         "memory",
         "sqlite",
     ):
         raise ValueError("Unknown provider or storage backend")
+    if result["provider"] == "ollama" and result["model"] and not local_model_name(result["model"]):
+        raise ValueError("Invalid local Ollama model identifier")
     if result["response_format"] not in ("markdown", "structured", "openui"):
         raise ValueError("Unknown response format")
     if result["action"] not in (

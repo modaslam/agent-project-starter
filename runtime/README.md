@@ -1,6 +1,6 @@
 # Build a deployed API agent
 
-This folder now includes a minimal executable Python application layer. It supports a deterministic offline demo and model-backed runs through OpenAI Responses or Claude Messages. It is a starting implementation, not a deployed production service.
+This folder includes a minimal executable Python application layer with a deterministic offline demo, OpenAI Responses, Claude Messages, and local text inference via Ollama.
 
 ## Initial setup and diagnostics
 
@@ -31,6 +31,12 @@ Windows PowerShell:
 ```
 
 The demo is scripted and uses `--service`; it does not interpret a natural-language prompt. A real provider interprets the positional prompt and selects tools.
+
+For a local text run, start a recent Ollama server on `127.0.0.1:11434` with cloud features disabled and an installed text-generation model. Use the installed model identifier in place of `MODEL_ID`. The Ollama adapter sends text and returns the completed response without dispatching agent tools. See [Studio's Ollama setup](../studio/README.md#phase-21--local-model-playground).
+
+```sh
+python -m runtime --provider ollama --model MODEL_ID "Summarize this task."
+```
 
 For a real OpenAI run, first set `OPENAI_API_KEY` and `AGENT_MODEL` in your shell or secret-management environment, then run:
 

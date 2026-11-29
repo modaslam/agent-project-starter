@@ -17,6 +17,8 @@ import { Badge, ErrorPanel, Loading } from '../components/ui';
 import { RetrievalPreview } from '../components/RetrievalPreview';
 import { AgentResponse } from '../components/AgentResponse';
 import { PartialResponse } from '../components/LiveResponse';
+import { usesPaidProvider } from '../components/PaidAllowance';
+import { LocalModelPlayground } from '../components/LocalModelPlayground';
 
 const stageLabels = {
   accepted: 'Run accepted',
@@ -48,7 +50,7 @@ function RunForm({
   const setApproved = (value: boolean) => setApproval(value ? prompt : undefined);
   const [showRetrieval, setShowRetrieval] = useState(false);
   const [retrievalError, setRetrievalError] = useState<string>();
-  const paid = plan.provider !== 'demo';
+  const paid = usesPaidProvider(plan.provider);
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!prompt.trim() || busy || !plan.ready || (paid && !approved)) return;
@@ -70,7 +72,9 @@ function RunForm({
         </div>
         <div>
           <small>Model</small>
-          <strong>{plan.model ?? (paid ? 'Not configured' : 'Scripted demo')}</strong>
+          <strong>
+            {plan.model ?? (plan.provider === 'demo' ? 'Scripted demo' : 'Not configured')}
+          </strong>
         </div>
         <div>
           <small>Response format</small>
@@ -89,8 +93,14 @@ function RunForm({
       </div>
       {!plan.ready && (
         <div className="form-message form-warning">
-          Set an agent model and its API key in <Link to="/providers">Providers</Link> before
-          running.
+          {plan.provider === 'ollama' ? (
+            'Set an installed Ollama model in the agent configuration before running.'
+          ) : (
+            <>
+              Set an agent model and its API key in <Link to="/providers">Providers</Link> before
+              running.
+            </>
+          )}
         </div>
       )}
       <Field label="Prompt" help="Single-turn test; no tools or stored conversation history.">
@@ -221,8 +231,8 @@ function RunResult({
       )}
       {run.status === 'CANCELLING' && (
         <div className="form-message form-warning">
-          Waiting for the in-flight request to finish. Cancellation discards the response, but
-          provider charges may still apply.
+          Waiting for the in-flight request to finish. The response will be discarded.
+          {usesPaidProvider(run.provider) && ' Provider charges may still apply.'}
         </div>
       )}
       {!isActive(run) && run.history_saved === false && (
@@ -330,6 +340,7 @@ export function PlaygroundPage() {
         </div>
         <Badge tone="blue">Single turn · No tools</Badge>
       </div>
+      <LocalModelPlayground agentRunActive={active || busy} />
       <div className="form-message form-warning">
         Runs use the agent's effective provider and model. Completed, failed and cancelled runs are
         saved locally with prompts and responses according to history settings. No tools, automatic

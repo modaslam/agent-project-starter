@@ -11,6 +11,7 @@ from .agent import RunLimits, instructions, run
 from .cli import add_runtime_options
 from .config import settings
 from .definitions import get_definition
+from .ollama import OllamaProvider
 from .providers import ClaudeProvider, OpenAIProvider
 from .sessions import identifier, namespace, run_session
 from .storage import MemoryStore, SQLiteStore, StateError
@@ -113,6 +114,13 @@ def main():
             if definition.demo_factory is None:
                 raise StateError("Selected agent has no scripted demo; select an API provider")
             provider = definition.demo_factory(c["service"])
+        elif c["provider"] == "ollama":
+            if not c["model"]:
+                raise StateError("Set AGENT_MODEL or --model to an installed Ollama model")
+            provider = OllamaProvider(
+                c["model"], context, prompt, max_output_tokens=c["max_output_tokens"]
+            )
+            tools = []
         else:
             variable = "OPENAI_API_KEY" if c["provider"] == "openai" else "ANTHROPIC_API_KEY"
             secret = os.getenv(variable)
