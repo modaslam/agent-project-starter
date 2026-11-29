@@ -65,6 +65,44 @@ class KnowledgeApiTests(StudioApiTestCase):
                     json={**body, "collection_name": "support"},
                 )
                 self.assertEqual([hit["title"] for hit in scoped.json()["hits"]], ["Warranty"])
+        settings_url = endpoint + "/retrieval-settings"
+        edit = {
+            "revision": None,
+            "settings": {"default_mode": "hybrid", "limit": 1, "semantic_weight": 0},
+        }
+        self.assertEqual((await self.client.put(settings_url, json=edit)).status_code, 403)
+        rejected = await self.client.put(
+            settings_url, headers=headers, json={**edit, "settings": {"limit": 9}}
+        )
+        self.assertEqual(rejected.status_code, 422)
+        updated = await self.client.put(settings_url, headers=headers, json=edit)
+        self.assertEqual(updated.status_code, 200)
+        self.assertEqual(
+            (await self.client.put(settings_url, headers=headers, json=edit)).status_code, 409
+        )
+        status = (await self.client.get(endpoint + "/index", headers=headers)).json()
+        self.assertEqual(status["status"], "ready")
+        self.assertEqual(status["retrieval_preferences"], updated.json())
+        for path, fields in (("search", {}), ("retrieve", {"mode": "hybrid"})):
+            body = {"query": "warranty", **fields}
+            default_hits = (
+                await self.client.post(f"{endpoint}/{path}", headers=headers, json=body)
+            ).json()["hits"]
+            self.assertEqual(len(default_hits), 1)
+            overridden = (
+                await self.client.post(
+                    f"{endpoint}/{path}", headers=headers, json={**body, "limit": 2}
+                )
+            ).json()["hits"]
+            self.assertEqual(len(overridden), 2)
+            if path == "retrieve":
+                self.assertEqual(default_hits[0]["score"], 1.0)
+                weighted = (
+                    await self.client.post(
+                        f"{endpoint}/{path}", headers=headers, json={**body, "semantic_weight": 100}
+                    )
+                ).json()["hits"]
+                self.assertAlmostEqual(weighted[0]["score"], weighted[0]["similarity"])
 
     async def test_vector_index_api_requires_scope_and_current_revision(self):
         headers = await self.headers()

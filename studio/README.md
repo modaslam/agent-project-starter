@@ -178,6 +178,12 @@ The backend uses [OpenAI's list models endpoint](https://developers.openai.com/a
 
 ## Manage local knowledge
 
+### Set retrieval defaults
+
+Open **Retrieval defaults** in Knowledge and save a search mode, a maximum of 1–8 excerpts, and a hybrid semantic weight from 0–100%. The initial defaults are keyword search, eight excerpts, and 70% semantic weight. If the vector index is unavailable, Studio uses keyword search.
+
+Search controls in Knowledge and Playground let you override the agent's defaults for the current view. Settings affect search and ranking immediately and leave the existing index ready.
+
 ### Organize documents into collections
 
 When saving or editing a document, use **Collection** to select an existing name or enter a new one. Collection names are scoped to the agent. Clearing the field removes the document's assignment. A name appears while at least one document uses it.

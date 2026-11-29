@@ -1955,6 +1955,9 @@
             ],
             "title": "Indexed Revision"
           },
+          "retrieval_preferences": {
+            "$ref": "#/components/schemas/RetrievalPreferences"
+          },
           "revision": {
             "title": "Revision",
             "type": "string"
@@ -2082,6 +2085,19 @@
             ],
             "title": "Collection Name"
           },
+          "limit": {
+            "anyOf": [
+              {
+                "maximum": 8.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Limit"
+          },
           "mode": {
             "enum": [
               "semantic",
@@ -2095,6 +2111,19 @@
             "minLength": 1,
             "title": "Query",
             "type": "string"
+          },
+          "semantic_weight": {
+            "anyOf": [
+              {
+                "maximum": 100.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Semantic Weight"
           }
         },
         "required": [
@@ -2120,6 +2149,19 @@
               }
             ],
             "title": "Collection Name"
+          },
+          "limit": {
+            "anyOf": [
+              {
+                "maximum": 8.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Limit"
           },
           "query": {
             "maxLength": 500,
@@ -3180,6 +3222,57 @@
         "title": "RetrievalHit",
         "type": "object"
       },
+      "RetrievalPreferences": {
+        "properties": {
+          "revision": {
+            "anyOf": [
+              {
+                "pattern": "^[a-f0-9]{32}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Revision"
+          },
+          "settings": {
+            "$ref": "#/components/schemas/RetrievalSettings"
+          }
+        },
+        "required": [
+          "revision",
+          "settings"
+        ],
+        "title": "RetrievalPreferences",
+        "type": "object"
+      },
+      "RetrievalPreferencesEdit": {
+        "additionalProperties": false,
+        "properties": {
+          "revision": {
+            "anyOf": [
+              {
+                "pattern": "^[a-f0-9]{32}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Revision"
+          },
+          "settings": {
+            "$ref": "#/components/schemas/RetrievalSettings"
+          }
+        },
+        "required": [
+          "revision",
+          "settings"
+        ],
+        "title": "RetrievalPreferencesEdit",
+        "type": "object"
+      },
       "RetrievalResults": {
         "properties": {
           "hits": {
@@ -3194,6 +3287,37 @@
           "hits"
         ],
         "title": "RetrievalResults",
+        "type": "object"
+      },
+      "RetrievalSettings": {
+        "additionalProperties": false,
+        "properties": {
+          "default_mode": {
+            "default": "lexical",
+            "enum": [
+              "lexical",
+              "semantic",
+              "hybrid"
+            ],
+            "title": "Default Mode",
+            "type": "string"
+          },
+          "limit": {
+            "default": 8,
+            "maximum": 8.0,
+            "minimum": 1.0,
+            "title": "Limit",
+            "type": "integer"
+          },
+          "semantic_weight": {
+            "default": 70,
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Semantic Weight",
+            "type": "integer"
+          }
+        },
+        "title": "RetrievalSettings",
         "type": "object"
       },
       "RunHistory": {
@@ -4020,6 +4144,55 @@
           }
         },
         "summary": "Remove Knowledge"
+      }
+    },
+    "/api/v1/agents/{name}/knowledge/retrieval-settings": {
+      "put": {
+        "operationId": "saveRetrievalPreferences",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "title": "Name",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RetrievalPreferencesEdit"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RetrievalPreferences"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Save Retrieval Preferences"
       }
     },
     "/api/v1/agents/{name}/knowledge/retrieve": {

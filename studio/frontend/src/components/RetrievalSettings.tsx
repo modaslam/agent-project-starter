@@ -19,16 +19,18 @@ export function RetrievalLimits({
   disabled,
   onLimit,
   onWeight,
+  editingDefaults = false,
 }: {
   limit: number;
   semanticWeight?: number;
   disabled: boolean;
   onLimit: (limit: number) => void;
   onWeight: (weight: number) => void;
+  editingDefaults?: boolean;
 }) {
   return (
     <>
-      <Field label="Maximum excerpts">
+      <Field label={editingDefaults ? 'Default maximum excerpts' : 'Maximum excerpts'}>
         <select
           value={limit}
           disabled={disabled}
@@ -41,7 +43,7 @@ export function RetrievalLimits({
       </Field>
       {semanticWeight !== undefined && (
         <Field
-          label="Hybrid semantic weight"
+          label={editingDefaults ? 'Default hybrid semantic weight' : 'Hybrid semantic weight'}
           help={`${semanticWeight}% semantic similarity · ${100 - semanticWeight}% keyword matches`}
         >
           <input
@@ -76,7 +78,7 @@ export function RetrievalSettingsEditor({
   const [message, setMessage] = useState<{ error?: string; success?: string }>({});
   const settings = { ...defaultRetrievalSettings, ...(draft ?? preferences).settings };
   const stale = !!draft && draft.revision !== preferences.revision;
-  function update(patch: RetrievalSettings) {
+  function update(patch: Partial<RetrievalSettings>) {
     setMessage({});
     setDraft({ revision: (draft ?? preferences).revision, settings: { ...settings, ...patch } });
   }
@@ -116,6 +118,7 @@ export function RetrievalSettingsEditor({
           </select>
         </Field>
         <RetrievalLimits
+          editingDefaults
           limit={settings.limit}
           semanticWeight={settings.semantic_weight}
           disabled={busy || disabled || stale}

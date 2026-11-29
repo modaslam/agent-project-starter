@@ -64,9 +64,9 @@ from .models import (
     PlaygroundState,
     Providers,
     Readiness,
-    RetrievalResults,
     RetrievalPreferences,
     RetrievalPreferencesEdit,
+    RetrievalResults,
     RunHistory,
     RunRecord,
     Session,
@@ -420,7 +420,9 @@ def create_app(root: Path = ROOT, *, serve_frontend: bool = True) -> FastAPI:
         except ManagementError:
             raise
         except (OSError, ValueError, RuntimeError, sqlite3.Error):
-            raise HTTPException(status_code=409, detail="Unable to save local retrieval settings") from None
+            raise HTTPException(
+                status_code=409, detail="Unable to save local retrieval settings"
+            ) from None
 
     @app.post(
         "/api/v1/agents/{name}/knowledge/retrieve",

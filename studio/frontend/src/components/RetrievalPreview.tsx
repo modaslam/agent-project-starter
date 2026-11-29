@@ -127,10 +127,10 @@ export function KnowledgeIndexPanel({ name, disabled }: { name: string; disabled
           disabled={disabled || busy}
           refresh={query.refetch}
           onSaved={(preferences) => {
-            client.setQueryData(['knowledge-index', name], {
-              ...index,
+            client.setQueryData(['knowledge-index', name], (current: typeof index | undefined) => ({
+              ...(current ?? index),
               retrieval_preferences: preferences,
-            });
+            }));
             void client.invalidateQueries({ queryKey: ['knowledge-index', name] });
           }}
         />
@@ -333,9 +333,28 @@ export function RetrievalPreview({
           setHits(undefined);
         }}
       />
+      {(modeOverride !== undefined ||
+        limitOverride !== undefined ||
+        weightOverride !== undefined) && (
+        <button
+          type="button"
+          className="button secondary"
+          disabled={busy || disabled}
+          onClick={() => {
+            setMode(undefined);
+            setLimit(undefined);
+            setWeight(undefined);
+            setHits(undefined);
+          }}
+        >
+          Use saved retrieval defaults
+        </button>
+      )}
       {!ready && (
         <p className="form-description">
-          Build or rebuild the vector index in Knowledge to enable semantic and hybrid search.
+          {preferredMode !== 'lexical'
+            ? 'Using keyword search until the vector index is ready.'
+            : 'Build or rebuild the vector index in Knowledge to enable semantic and hybrid search.'}
         </p>
       )}
       <Field label={queryLabel}>

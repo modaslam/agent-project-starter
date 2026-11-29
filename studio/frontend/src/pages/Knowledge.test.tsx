@@ -4,11 +4,13 @@ import {
   getPlaygroundPlan,
   getPlaygroundRun,
   getKnowledge,
+  getKnowledgeIndex,
   saveKnowledge,
   removeKnowledge,
   searchKnowledge,
   changeKnowledgeIndex,
   previewKnowledgeIndex,
+  saveRetrievalPreferences,
   retrieveKnowledge,
   startPlaygroundRun,
 } from '../api/client';
@@ -18,6 +20,47 @@ vi.mock('../api/client');
 setupStudioTests();
 
 describe('Knowledge', () => {
+  it('saves retrieval defaults and shows them in the search controls', async () => {
+    vi.mocked(getKnowledge).mockResolvedValue({ revision: 'a'.repeat(64), documents: [] });
+    const previous = {
+      revision: null,
+      settings: { default_mode: 'lexical' as const, limit: 8, semantic_weight: 70 },
+    };
+    const settings = { default_mode: 'hybrid' as const, limit: 3, semantic_weight: 40 };
+    const saved = { revision: 'b'.repeat(32), settings };
+    const status = {
+      status: 'ready' as const,
+      revision: 'a'.repeat(64),
+      indexed_revision: 'a'.repeat(64),
+      indexed_at: null,
+      document_count: 0,
+      chunk_count: 0,
+      dimensions: 256,
+      algorithm: 'corpus-context-v1',
+    };
+    vi.mocked(getKnowledgeIndex).mockResolvedValue({ ...status, retrieval_preferences: previous });
+    vi.mocked(saveRetrievalPreferences).mockImplementation(async () => {
+      vi.mocked(getKnowledgeIndex).mockResolvedValue({ ...status, retrieval_preferences: saved });
+      return saved;
+    });
+    renderStudio('/knowledge');
+    fireEvent.click(await screen.findByText('Retrieval defaults'));
+    fireEvent.change(screen.getByLabelText('Default search mode'), { target: { value: 'hybrid' } });
+    fireEvent.change(screen.getByLabelText('Default maximum excerpts'), { target: { value: '3' } });
+    fireEvent.change(screen.getByLabelText('Default hybrid semantic weight'), {
+      target: { value: '40' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Save retrieval defaults' }));
+    expect(await screen.findByText('Retrieval defaults saved.')).toBeTruthy();
+    expect(saveRetrievalPreferences).toHaveBeenCalledWith('diagnostics', {
+      revision: null,
+      settings,
+    });
+    expect(screen.getByLabelText<HTMLSelectElement>('Search mode').value).toBe('hybrid');
+    expect(screen.getByLabelText<HTMLSelectElement>('Maximum excerpts').value).toBe('3');
+    expect(screen.getByLabelText<HTMLInputElement>('Hybrid semantic weight').value).toBe('40');
+  });
+
   it('loads a UTF-8 Markdown file into an editable draft without saving or indexing', async () => {
     vi.mocked(getKnowledge).mockResolvedValue({ revision: 'a'.repeat(64), documents: [] });
     renderStudio('/knowledge');
@@ -171,10 +214,15 @@ describe('Knowledge', () => {
     expect(changeKnowledgeIndex).toHaveBeenCalledWith('diagnostics', revision, 'rebuild');
     fireEvent.change(screen.getByLabelText('Search mode'), { target: { value: 'hybrid' } });
     fireEvent.change(screen.getByLabelText('Search collection'), { target: { value: 'Support' } });
+    fireEvent.change(screen.getByLabelText('Maximum excerpts'), { target: { value: '2' } });
+    fireEvent.change(screen.getByLabelText('Hybrid semantic weight'), { target: { value: '0' } });
     fireEvent.change(screen.getByLabelText('Search terms'), { target: { value: 'warranty' } });
     fireEvent.click(screen.getByRole('button', { name: 'Search' }));
     expect(await screen.findByText('Relevant excerpt')).toBeTruthy();
-    expect(retrieveKnowledge).toHaveBeenCalledWith('diagnostics', 'warranty', 'hybrid', 'Support');
+    expect(retrieveKnowledge).toHaveBeenCalledWith('diagnostics', 'warranty', 'hybrid', 'Support', {
+      limit: 2,
+      semantic_weight: 0,
+    });
     expect(startPlaygroundRun).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: 'Clear index' }));
     expect(changeKnowledgeIndex).toHaveBeenCalledTimes(1);

@@ -2,6 +2,7 @@
 
 import hashlib
 import math
+import sqlite3
 from collections import Counter
 from contextlib import contextmanager
 from datetime import datetime, timezone
@@ -147,8 +148,12 @@ def preferences(db: SQLiteStore | None) -> RetrievalPreferences:
 
 
 def get_preferences(root: Path, name: str) -> RetrievalPreferences:
-    with store(root, name) as db:
-        return preferences(db)
+    """Keep keyword search available when the vector database cannot be read."""
+    try:
+        with store(root, name) as db:
+            return preferences(db)
+    except (OSError, ValueError, RuntimeError, sqlite3.Error):
+        return preferences(None)
 
 
 def save_preferences(root: Path, name: str, edit: RetrievalPreferencesEdit) -> RetrievalPreferences:
@@ -156,13 +161,17 @@ def save_preferences(root: Path, name: str, edit: RetrievalPreferencesEdit) -> R
         assert db is not None
         if preferences(db).revision != edit.revision:
             raise ManagementError("Retrieval settings changed; refresh before saving", 409)
-        revision = db.put(PREFERENCES_KEY, edit.settings.model_dump(mode="json"), edit.revision or 0, TTL)
+        revision = db.put(
+            PREFERENCES_KEY, edit.settings.model_dump(mode="json"), edit.revision or 0, TTL
+        )
         return RetrievalPreferences(revision=revision, settings=edit.settings)
 
 
 def describe(
-    collection: KnowledgeCollection, index: Snapshot | None, settings: RetrievalPreferences,
-    invalid: bool = False
+    collection: KnowledgeCollection,
+    index: Snapshot | None,
+    settings: RetrievalPreferences,
+    invalid: bool = False,
 ) -> KnowledgeIndex:
     return KnowledgeIndex(
         status="invalid"
@@ -268,7 +277,9 @@ def search(root: Path, name: str, request: KnowledgeRetrieval) -> RetrievalResul
     expanded = embed(related, idf)
     query = normalize([0.65 * a + 0.35 * b for a, b in zip(direct, expanded, strict=True)])
     best: dict[str, RetrievalHit] = {}
-    weight = request.semantic_weight if request.semantic_weight is not None else settings.semantic_weight
+    weight = (
+        request.semantic_weight if request.semantic_weight is not None else settings.semantic_weight
+    )
     for chunk, (_, _, excerpt), terms in zip(index.chunks, chunks, corpus, strict=True):
         if chunk.id not in docs or not terms & (wanted | related):
             continue
@@ -299,5 +310,7 @@ def search(root: Path, name: str, request: KnowledgeRetrieval) -> RetrievalResul
         if previous is None or hit.score > previous.score:
             best[doc.id] = hit
     return RetrievalResults(
-        hits=sorted(best.values(), key=lambda hit: (-hit.score, hit.title.casefold(), hit.id))[: request.limit or settings.limit]
+        hits=sorted(best.values(), key=lambda hit: (-hit.score, hit.title.casefold(), hit.id))[
+            : request.limit or settings.limit
+        ]
     )

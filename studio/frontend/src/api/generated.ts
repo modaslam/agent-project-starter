@@ -159,6 +159,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/agents/{name}/knowledge/retrieval-settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Save Retrieval Preferences */
+        put: operations["saveRetrievalPreferences"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/agents/{name}/knowledge/retrieve": {
         parameters: {
             query?: never;
@@ -1452,6 +1469,7 @@ export interface components {
             indexed_at: string | null;
             /** Indexed Revision */
             indexed_revision: string | null;
+            retrieval_preferences?: components["schemas"]["RetrievalPreferences"];
             /** Revision */
             revision: string;
             /**
@@ -1493,6 +1511,8 @@ export interface components {
         KnowledgeRetrieval: {
             /** Collection Name */
             collection_name?: string | null;
+            /** Limit */
+            limit?: number | null;
             /**
              * Mode
              * @enum {string}
@@ -1500,11 +1520,15 @@ export interface components {
             mode: "semantic" | "hybrid";
             /** Query */
             query: string;
+            /** Semantic Weight */
+            semantic_weight?: number | null;
         };
         /** KnowledgeSearch */
         KnowledgeSearch: {
             /** Collection Name */
             collection_name?: string | null;
+            /** Limit */
+            limit?: number | null;
             /** Query */
             query: string;
         };
@@ -1868,10 +1892,41 @@ export interface components {
             /** Title */
             title: string;
         };
+        /** RetrievalPreferences */
+        RetrievalPreferences: {
+            /** Revision */
+            revision: string | null;
+            settings: components["schemas"]["RetrievalSettings"];
+        };
+        /** RetrievalPreferencesEdit */
+        RetrievalPreferencesEdit: {
+            /** Revision */
+            revision: string | null;
+            settings: components["schemas"]["RetrievalSettings"];
+        };
         /** RetrievalResults */
         RetrievalResults: {
             /** Hits */
             hits: components["schemas"]["RetrievalHit"][];
+        };
+        /** RetrievalSettings */
+        RetrievalSettings: {
+            /**
+             * Default Mode
+             * @default lexical
+             * @enum {string}
+             */
+            default_mode: "lexical" | "semantic" | "hybrid";
+            /**
+             * Limit
+             * @default 8
+             */
+            limit: number;
+            /**
+             * Semantic Weight
+             * @default 70
+             */
+            semantic_weight: number;
         };
         /** RunHistory */
         RunHistory: {
@@ -2342,6 +2397,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["KnowledgeCollection"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    saveRetrievalPreferences: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RetrievalPreferencesEdit"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RetrievalPreferences"];
                 };
             };
             /** @description Validation Error */

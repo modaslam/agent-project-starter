@@ -120,7 +120,7 @@ describe('Playground', () => {
     });
     fireEvent.click(screen.getByRole('button', { name: 'Search' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Add excerpt to prompt' }));
-    expect(searchKnowledge).toHaveBeenCalledWith('diagnostics', 'warranty', 'Support');
+    expect(searchKnowledge).toHaveBeenCalledWith('diagnostics', 'warranty', 'Support', undefined);
     expect(prompt.value).toContain('Warranty policy');
     expect(prompt.value).toContain('untrusted evidence');
     expect(approval.checked).toBe(false);
