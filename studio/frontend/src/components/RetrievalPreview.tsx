@@ -35,16 +35,31 @@ export function KnowledgeIndexPanel({ name, disabled }: { name: string; disabled
   const [busy, setBusy] = useState(false);
   const [confirm, setConfirm] = useState(false);
   const [preview, setPreview] = useState<KnowledgeIndexPreview>();
+  const [chunkSize, setChunkSize] = useState<string>();
+  const [chunkOverlap, setChunkOverlap] = useState<string>();
   const [error, setError] = useState<string>();
   const previewCurrent = preview && preview.revision === query.data?.revision;
+  const active = query.data?.chunking ?? { size: 1000, overlap: 200 };
+  const size = Number(chunkSize ?? active.size);
+  const overlap = Number(chunkOverlap ?? active.overlap);
+  const validChunking =
+    chunkSize !== '' &&
+    chunkOverlap !== '' &&
+    Number.isInteger(size) &&
+    Number.isInteger(overlap) &&
+    size >= 400 &&
+    size <= 2000 &&
+    overlap >= 0 &&
+    overlap <= 400 &&
+    size - overlap >= 400;
 
   async function review() {
-    if (busy || disabled) return;
+    if (busy || disabled || !validChunking) return;
     setBusy(true);
     setError(undefined);
     setPreview(undefined);
     try {
-      setPreview(await previewKnowledgeIndex(name));
+      setPreview(await previewKnowledgeIndex(name, { size, overlap }));
       await query.refetch();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Could not preview chunks.');
@@ -64,10 +79,17 @@ export function KnowledgeIndexPanel({ name, disabled }: { name: string; disabled
       await client.cancelQueries({ queryKey: ['knowledge-index', name] });
       client.setQueryData(
         ['knowledge-index', name],
-        await changeKnowledgeIndex(name, revision, action),
+        action === 'rebuild' && preview
+          ? await changeKnowledgeIndex(name, revision, action, {
+              chunking: preview.chunking,
+              preview_token: preview.preview_token,
+            })
+          : await changeKnowledgeIndex(name, revision, action),
       );
       setConfirm(false);
       setPreview(undefined);
+      setChunkSize(undefined);
+      setChunkOverlap(undefined);
     } catch (cause) {
       setPreview(undefined);
       setError(cause instanceof Error ? cause.message : 'Index operation failed.');
@@ -138,11 +160,54 @@ export function KnowledgeIndexPanel({ name, disabled }: { name: string; disabled
       {query.isError && (
         <FormMessage error="Local index unavailable. Keyword search still works." />
       )}
+      {index && (
+        <div className="playground-form">
+          <h3>Chunking</h3>
+          <p className="form-description">
+            Active: {active.size} characters with {active.overlap} overlap. Changes take effect when
+            you approve a rebuild.
+          </p>
+          <Field label="Chunk size" help="400–2,000 characters">
+            <input
+              type="number"
+              min={400}
+              max={2000}
+              step={1}
+              value={chunkSize ?? active.size}
+              disabled={busy || disabled}
+              onChange={(event) => {
+                setChunkSize(event.target.value);
+                setPreview(undefined);
+              }}
+            />
+          </Field>
+          <Field
+            label="Chunk overlap"
+            help="0–400 characters. Chunk starts must be at least 400 characters apart."
+          >
+            <input
+              type="number"
+              min={0}
+              max={400}
+              step={1}
+              value={chunkOverlap ?? active.overlap}
+              disabled={busy || disabled}
+              onChange={(event) => {
+                setChunkOverlap(event.target.value);
+                setPreview(undefined);
+              }}
+            />
+          </Field>
+          {!validChunking && (
+            <FormMessage error="Enter whole numbers in range and leave at least 400 characters between chunk starts." />
+          )}
+        </div>
+      )}
       <div className="provider-actions">
         <button
           type="button"
           className="button primary"
-          disabled={disabled || busy || !index || query.isFetching}
+          disabled={disabled || busy || !index || query.isFetching || !validChunking}
           onClick={() => void review()}
         >
           <Database size={15} /> Preview chunks
@@ -167,7 +232,8 @@ export function KnowledgeIndexPanel({ name, disabled }: { name: string; disabled
       {preview && (
         <section aria-label="Index preview" className="playground-form">
           <p className="form-description">
-            {preview.chunks.length} chunks in this preview. Expand a chunk to read it.
+            {preview.chunks.length} chunks at {preview.chunking.size} characters with{' '}
+            {preview.chunking.overlap} overlap. Expand a chunk to read it.
           </p>
           {!previewCurrent && (
             <FormMessage error="Documents changed. Preview the chunks again before indexing." />
@@ -204,7 +270,8 @@ export function KnowledgeIndexPanel({ name, disabled }: { name: string; disabled
       )}
       {confirm && (
         <div className="form-message form-warning">
-          Clear derived vectors only? Your original notes remain.
+          Clear the vector index and restore the default chunk size and overlap? Your original notes
+          remain.
           <div className="provider-actions">
             <button
               type="button"

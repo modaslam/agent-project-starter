@@ -187,6 +187,8 @@ describe('Knowledge', () => {
     ]);
     vi.mocked(previewKnowledgeIndex).mockResolvedValue({
       revision,
+      chunking: { size: 600, overlap: 100 },
+      preview_token: 'b'.repeat(64),
       chunks: [
         {
           id: 'a'.repeat(32),
@@ -202,8 +204,11 @@ describe('Knowledge', () => {
       name: 'Preview chunks',
     });
     await waitFor(() => expect(previewButton.disabled).toBe(false));
+    fireEvent.change(screen.getByLabelText('Chunk size'), { target: { value: '600' } });
+    fireEvent.change(screen.getByLabelText('Chunk overlap'), { target: { value: '100' } });
     fireEvent.click(previewButton);
     expect(await screen.findByText('Product guide · Fixture · Character 1')).toBeTruthy();
+    expect(previewKnowledgeIndex).toHaveBeenCalledWith('diagnostics', { size: 600, overlap: 100 });
     expect(changeKnowledgeIndex).not.toHaveBeenCalled();
     const approve = screen.getByRole<HTMLButtonElement>('button', {
       name: 'Approve and build index',
@@ -211,7 +216,10 @@ describe('Knowledge', () => {
     await waitFor(() => expect(approve.disabled).toBe(false));
     fireEvent.click(approve);
     expect(await screen.findByText('ready')).toBeTruthy();
-    expect(changeKnowledgeIndex).toHaveBeenCalledWith('diagnostics', revision, 'rebuild');
+    expect(changeKnowledgeIndex).toHaveBeenCalledWith('diagnostics', revision, 'rebuild', {
+      chunking: { size: 600, overlap: 100 },
+      preview_token: 'b'.repeat(64),
+    });
     fireEvent.change(screen.getByLabelText('Search mode'), { target: { value: 'hybrid' } });
     fireEvent.change(screen.getByLabelText('Search collection'), { target: { value: 'Support' } });
     fireEvent.change(screen.getByLabelText('Maximum excerpts'), { target: { value: '2' } });

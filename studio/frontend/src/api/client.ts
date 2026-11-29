@@ -52,6 +52,7 @@ export type KnowledgeEdit = components['schemas']['KnowledgeEdit'];
 export type KnowledgeHit = components['schemas']['KnowledgeHit'];
 export type KnowledgeIndex = components['schemas']['KnowledgeIndex'];
 export type KnowledgeIndexPreview = components['schemas']['KnowledgeIndexPreview'];
+export type ChunkingSettings = components['schemas']['ChunkingSettings'];
 export type RetrievalHit = components['schemas']['RetrievalHit'];
 export type RetrievalMode = components['schemas']['KnowledgeRetrieval']['mode'];
 export type RetrievalPreferences = components['schemas']['RetrievalPreferences'];
@@ -405,9 +406,12 @@ export async function getKnowledgeIndex(
   return result.data;
 }
 
-export async function previewKnowledgeIndex(name: string): Promise<KnowledgeIndexPreview> {
+export async function previewKnowledgeIndex(
+  name: string,
+  chunking: ChunkingSettings,
+): Promise<KnowledgeIndexPreview> {
   const result = await api.GET('/api/v1/agents/{name}/knowledge/index/preview', {
-    params: { path: { name } },
+    params: { path: { name }, query: chunking },
     headers: await sessionHeaders(),
   });
   if (!result.data) throw apiError(result.error, 'Could not preview knowledge chunks.');
@@ -428,10 +432,11 @@ export async function changeKnowledgeIndex(
   name: string,
   revision: string,
   action: 'rebuild' | 'clear',
+  approval?: Pick<KnowledgeIndexPreview, 'chunking' | 'preview_token'>,
 ): Promise<KnowledgeIndex> {
   const result = await api.POST('/api/v1/agents/{name}/knowledge/index', {
     params: { path: { name } },
-    body: { revision, action },
+    body: { revision, action, ...approval },
     headers: await sessionHeaders(),
   });
   if (!result.data) throw apiError(result.error, 'Could not change vector index.');

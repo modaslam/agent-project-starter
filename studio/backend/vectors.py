@@ -18,6 +18,7 @@ from runtime.storage import SQLiteStore
 from . import knowledge
 from .management import ManagementError, reject_credentials
 from .models import (
+    ChunkingSettings,
     KnowledgeChunkPreview,
     KnowledgeCollection,
     KnowledgeIndex,
@@ -33,7 +34,7 @@ from .models import (
 
 DIMENSIONS = 256
 ALGORITHM = "corpus-context-v1"
-MAX_CHUNKS = knowledge.MAX_DOCUMENTS * 15
+MAX_CHUNKS = knowledge.MAX_DOCUMENTS * 30
 KEY = "index"
 PREFERENCES_KEY = "retrieval-preferences"
 TTL = 253402300799.0
@@ -58,6 +59,7 @@ class Snapshot(BaseModel):
     indexed_at: str = Field(max_length=40)
     document_count: int = Field(ge=0, le=knowledge.MAX_DOCUMENTS)
     chunks: list[Chunk] = Field(max_length=MAX_CHUNKS)
+    chunking: ChunkingSettings = Field(default_factory=ChunkingSettings)
 
     @field_validator("indexed_at")
     @classmethod
@@ -72,12 +74,14 @@ def words(text: str) -> set[str]:
     return knowledge.terms(text) - STOP
 
 
-def windows(collection: KnowledgeCollection) -> list[tuple[str, int, str]]:
+def windows(
+    collection: KnowledgeCollection, chunking: ChunkingSettings | None = None
+) -> list[tuple[str, int, str]]:
+    settings = chunking or ChunkingSettings()
     return [
-        (doc.id, offset, doc.text[offset : offset + 1000])
+        (doc.id, offset, text)
         for doc in collection.documents
-        for offset in range(0, len(doc.text), 800)
-        if doc.text[offset : offset + 1000].strip()
+        for offset, text in knowledge.document_windows(doc.text, settings)
     ]
 
 
@@ -86,11 +90,22 @@ def normalize(vector: list[float]) -> list[float]:
     return [value / norm for value in vector] if norm else vector
 
 
-def preview(root: Path, name: str) -> KnowledgeIndexPreview:
+def preview_token(source_revision: str, settings: ChunkingSettings) -> str:
+    return hashlib.sha256(
+        f"{ALGORITHM}:{source_revision}:{settings.size}:{settings.overlap}".encode()
+    ).hexdigest()
+
+
+def preview(
+    root: Path, name: str, chunking: ChunkingSettings | None = None
+) -> KnowledgeIndexPreview:
     collection = knowledge.collection(root, name)
+    settings = chunking or keyword_settings(root, name)[1]
     documents = {doc.id: doc for doc in collection.documents}
     return KnowledgeIndexPreview(
         revision=collection.revision,
+        chunking=settings,
+        preview_token=preview_token(collection.revision, settings),
         chunks=[
             KnowledgeChunkPreview(
                 id=ident,
@@ -99,7 +114,7 @@ def preview(root: Path, name: str) -> KnowledgeIndexPreview:
                 offset=offset,
                 text=text,
             )
-            for ident, offset, text in windows(collection)
+            for ident, offset, text in windows(collection, settings)
         ],
     )
 
@@ -147,13 +162,24 @@ def preferences(db: SQLiteStore | None) -> RetrievalPreferences:
     )
 
 
-def get_preferences(root: Path, name: str) -> RetrievalPreferences:
+def stored_chunking(db: SQLiteStore | None) -> ChunkingSettings:
+    row = db.get(KEY) if db else None
+    return (
+        ChunkingSettings.model_validate(row[1].get("chunking", {})) if row else ChunkingSettings()
+    )
+
+
+def keyword_settings(root: Path, name: str) -> tuple[RetrievalPreferences, ChunkingSettings]:
     """Keep keyword search available when the vector database cannot be read."""
     try:
         with store(root, name) as db:
-            return preferences(db)
+            retrieval = preferences(db)
+            try:
+                return retrieval, stored_chunking(db)
+            except (ValueError, AttributeError, sqlite3.Error):
+                return retrieval, ChunkingSettings()
     except (OSError, ValueError, RuntimeError, sqlite3.Error):
-        return preferences(None)
+        return preferences(None), ChunkingSettings()
 
 
 def save_preferences(root: Path, name: str, edit: RetrievalPreferencesEdit) -> RetrievalPreferences:
@@ -192,6 +218,7 @@ def describe(
             knowledge.collection_names(collection.documents).values(), key=str.casefold
         ),
         retrieval_preferences=settings,
+        chunking=index.chunking if index else ChunkingSettings(),
     )
 
 
@@ -211,7 +238,12 @@ def change(root: Path, name: str, request: KnowledgeIndexChange) -> KnowledgeInd
         raise ManagementError("Knowledge changed; refresh before changing the index", 409)
     index = None
     if request.action == "rebuild":
-        chunks = windows(collection)
+        chunking = request.chunking or keyword_settings(root, name)[1]
+        if (
+            request.chunking is not None or request.preview_token is not None
+        ) and request.preview_token != preview_token(collection.revision, chunking):
+            raise ManagementError("Preview the selected chunking settings before rebuilding", 409)
+        chunks = windows(collection, chunking)
         corpus = [words(text) for _, _, text in chunks]
         idf = weights(corpus)
         index = Snapshot(
@@ -219,6 +251,7 @@ def change(root: Path, name: str, request: KnowledgeIndexChange) -> KnowledgeInd
             revision=collection.revision,
             indexed_at=datetime.now(timezone.utc).isoformat(),
             document_count=len(collection.documents),
+            chunking=chunking,
             chunks=[
                 Chunk(id=ident, offset=offset, vector=embed(terms, idf))
                 for (ident, offset, _), terms in zip(chunks, corpus, strict=True)
@@ -245,7 +278,7 @@ def search(root: Path, name: str, request: KnowledgeRetrieval) -> RetrievalResul
         settings = preferences(db).settings
     if not index or index.revision != collection.revision or index.algorithm != ALGORITHM:
         raise ManagementError("Build or rebuild the local vector index before searching", 409)
-    chunks = windows(collection)
+    chunks = windows(collection, index.chunking)
     if [(chunk.id, chunk.offset) for chunk in index.chunks] != [
         (ident, offset) for ident, offset, _ in chunks
     ]:

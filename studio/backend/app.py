@@ -26,6 +26,7 @@ from .models import (
     AgentEditor,
     ArchiveBundle,
     ArchiveSelection,
+    ChunkingSettings,
     ConfigEdit,
     ConversationChange,
     ConversationChanged,
@@ -347,8 +348,11 @@ def create_app(root: Path = ROOT, *, serve_frontend: bool = True) -> FastAPI:
         require_token(http_request, mutation=True)
         try:
             with edits:
-                limit = request.limit or vectors.get_preferences(root, name).settings.limit
-                return knowledge.search(root, name, request.query, request.collection_name, limit)
+                preferences, chunking = vectors.keyword_settings(root, name)
+                limit = request.limit or preferences.settings.limit
+                return knowledge.search(
+                    root, name, request.query, request.collection_name, limit, chunking
+                )
         except ManagementError:
             raise
         except (OSError, ValueError, RuntimeError):
@@ -375,11 +379,25 @@ def create_app(root: Path = ROOT, *, serve_frontend: bool = True) -> FastAPI:
         "/api/v1/agents/{name}/knowledge/index/preview",
         operation_id="previewKnowledgeIndex",
     )
-    def preview_knowledge_index(name: str, request: Request) -> KnowledgeIndexPreview:
+    def preview_knowledge_index(
+        name: str, request: Request, size: int | None = None, overlap: int | None = None
+    ) -> KnowledgeIndexPreview:
         require_token(request)
         try:
+            chunking = (
+                ChunkingSettings(size=size, overlap=overlap)
+                if size is not None and overlap is not None
+                else None
+            )
+        except ValueError:
+            raise ManagementError(
+                "Choose a size of 400–2,000 and overlap of 0–400 with at least 400 characters between chunk starts"
+            ) from None
+        if (size is None) != (overlap is None):
+            raise ManagementError("Provide both chunk size and overlap")
+        try:
             with edits:
-                return vectors.preview(root, name)
+                return vectors.preview(root, name, chunking)
         except ManagementError:
             raise
         except (OSError, ValueError, RuntimeError):

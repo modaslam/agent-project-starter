@@ -2,7 +2,7 @@
 
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, SecretStr, StringConstraints
+from pydantic import BaseModel, ConfigDict, Field, SecretStr, StringConstraints, model_validator
 
 
 class AgentSummary(BaseModel):
@@ -159,6 +159,18 @@ class RetrievalPreferencesEdit(RetrievalPreferences):
     model_config = ConfigDict(extra="forbid", strict=True)
 
 
+class ChunkingSettings(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    size: int = Field(default=1000, ge=400, le=2000)
+    overlap: int = Field(default=200, ge=0, le=400)
+
+    @model_validator(mode="after")
+    def validate_stride(self) -> "ChunkingSettings":
+        if self.size - self.overlap < 400:
+            raise ValueError("Chunk size minus overlap must be at least 400 characters")
+        return self
+
+
 class KnowledgeIndex(BaseModel):
     status: Literal["missing", "ready", "stale", "invalid"]
     revision: str
@@ -169,6 +181,7 @@ class KnowledgeIndex(BaseModel):
     dimensions: int
     algorithm: str
     collections: list[str] = Field(default_factory=list)
+    chunking: ChunkingSettings = Field(default_factory=ChunkingSettings)
     retrieval_preferences: RetrievalPreferences = Field(
         default_factory=lambda: RetrievalPreferences(revision=None, settings=RetrievalSettings())
     )
@@ -178,6 +191,8 @@ class KnowledgeIndexChange(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
     revision: str = Field(pattern=r"^[a-f0-9]{64}$")
     action: Literal["rebuild", "clear"]
+    chunking: ChunkingSettings | None = None
+    preview_token: str | None = Field(default=None, pattern=r"^[a-f0-9]{64}$")
 
 
 class KnowledgeChunkPreview(BaseModel):
@@ -190,6 +205,8 @@ class KnowledgeChunkPreview(BaseModel):
 
 class KnowledgeIndexPreview(BaseModel):
     revision: str
+    chunking: ChunkingSettings
+    preview_token: str
     chunks: list[KnowledgeChunkPreview]
 
 

@@ -911,6 +911,19 @@ export interface components {
             /** Run Ids */
             run_ids: string[];
         };
+        /** ChunkingSettings */
+        ChunkingSettings: {
+            /**
+             * Overlap
+             * @default 200
+             */
+            overlap: number;
+            /**
+             * Size
+             * @default 1000
+             */
+            size: number;
+        };
         /** CollaborationAssignment */
         CollaborationAssignment: {
             /** Agent */
@@ -1459,6 +1472,7 @@ export interface components {
             algorithm: string;
             /** Chunk Count */
             chunk_count: number;
+            chunking?: components["schemas"]["ChunkingSettings"];
             /** Collections */
             collections?: string[];
             /** Dimensions */
@@ -1485,13 +1499,19 @@ export interface components {
              * @enum {string}
              */
             action: "rebuild" | "clear";
+            chunking?: components["schemas"]["ChunkingSettings"] | null;
+            /** Preview Token */
+            preview_token?: string | null;
             /** Revision */
             revision: string;
         };
         /** KnowledgeIndexPreview */
         KnowledgeIndexPreview: {
+            chunking: components["schemas"]["ChunkingSettings"];
             /** Chunks */
             chunks: components["schemas"]["KnowledgeChunkPreview"][];
+            /** Preview Token */
+            preview_token: string;
             /** Revision */
             revision: string;
         };
@@ -2346,7 +2366,10 @@ export interface operations {
     };
     previewKnowledgeIndex: {
         parameters: {
-            query?: never;
+            query?: {
+                size?: number | null;
+                overlap?: number | null;
+            };
             header?: never;
             path: {
                 name: string;

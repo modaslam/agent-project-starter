@@ -13,6 +13,7 @@ from runtime.environment import environment
 
 from .management import ManagementError, atomic_replace, bounded, reject_credentials, revision
 from .models import (
+    ChunkingSettings,
     KnowledgeCollection,
     KnowledgeDocument,
     KnowledgeEdit,
@@ -134,21 +135,32 @@ def terms(text: str) -> set[str]:
     return set(re.findall(r"[^\W_]+", text.casefold()))
 
 
+def document_windows(text: str, settings: ChunkingSettings):
+    for offset in range(0, len(text), settings.size - settings.overlap):
+        excerpt = text[offset : offset + settings.size]
+        if excerpt.strip():
+            yield offset, excerpt
+
+
 def search(
-    root: Path, name: str, query: str, collection_name: str | None = None, limit: int = 8
+    root: Path,
+    name: str,
+    query: str,
+    collection_name: str | None = None,
+    limit: int = 8,
+    chunking: ChunkingSettings | None = None,
 ) -> KnowledgeResults:
     reject_credentials("\n".join((query, collection_name or "")), environment(root))
     wanted = terms(query)
     if not wanted:
         raise ManagementError("Enter a search term")
     hits = []
+    settings = chunking or ChunkingSettings()
     for doc in collection(root, name).documents:
         if not matches_collection(doc, collection_name):
             continue
-        # Fixed bounded windows, with overlap for phrases straddling boundaries.
         best = None
-        for offset in range(0, len(doc.text), 800):
-            excerpt = doc.text[offset : offset + 1000]
+        for _, excerpt in document_windows(doc.text, settings):
             score = len(wanted & terms(excerpt))
             if score and (best is None or score > best[0]):
                 best = (score, excerpt)

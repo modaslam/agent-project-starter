@@ -4,6 +4,55 @@ from studio.tests.api_test_case import StudioApiTestCase
 
 
 class KnowledgeApiTests(StudioApiTestCase):
+    async def test_reviewed_chunking_is_saved_with_the_index(self):
+        headers = await self.headers()
+        endpoint = "/api/v1/agents/my-test-agent/knowledge"
+        base = (await self.client.get(endpoint, headers=headers)).json()
+        text = "alpha " * 90 + "warranty exchange " + "beta " * 80 + "policy"
+        saved = await self.client.put(
+            endpoint,
+            headers=headers,
+            json={
+                "revision": base["revision"],
+                "title": "Guide",
+                "source": "Synthetic",
+                "text": text,
+            },
+        )
+        self.assertEqual(saved.status_code, 200)
+        url = endpoint + "/index/preview"
+        invalid = await self.client.get(url, headers=headers, params={"size": 400, "overlap": 1})
+        self.assertEqual(invalid.status_code, 422)
+        draft = await self.client.get(url, headers=headers, params={"size": 600, "overlap": 100})
+        self.assertEqual(draft.status_code, 200)
+        reviewed = draft.json()
+        pairs = {chunk["offset"]: chunk["text"] for chunk in reviewed["chunks"]}
+        self.assertEqual(pairs, {0: text[:600], 500: text[500:1100]})
+        self.assertFalse((self.root / ".agent-state/studio-vectors").exists())
+        body = {
+            "action": "rebuild",
+            **{key: reviewed[key] for key in ("revision", "chunking", "preview_token")},
+        }
+        mismatch = await self.client.post(
+            endpoint + "/index",
+            headers=headers,
+            json={**body, "chunking": {"size": 700, "overlap": 100}},
+        )
+        self.assertEqual(mismatch.status_code, 409)
+        ready = await self.client.post(endpoint + "/index", headers=headers, json=body)
+        self.assertEqual(ready.status_code, 200)
+        status = (await self.client.get(endpoint + "/index", headers=headers)).json()
+        self.assertEqual(status["chunking"], {"size": 600, "overlap": 100})
+        result = await self.client.post(
+            endpoint + "/retrieve", headers=headers, json={"query": "warranty", "mode": "hybrid"}
+        )
+        hit = result.json()["hits"][0]
+        self.assertEqual(hit["excerpt"], pairs[hit["offset"]])
+        keyword = await self.client.post(
+            endpoint + "/search", headers=headers, json={"query": "warranty"}
+        )
+        self.assertIn(keyword.json()["hits"][0]["excerpt"], pairs.values())
+
     async def test_search_collection_filters_every_mode_and_preserves_unassigned_documents(self):
         headers = await self.headers()
         endpoint = "/api/v1/agents/my-test-agent/knowledge"

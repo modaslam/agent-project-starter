@@ -278,6 +278,27 @@
         "title": "ArchiveSelection",
         "type": "object"
       },
+      "ChunkingSettings": {
+        "additionalProperties": false,
+        "properties": {
+          "overlap": {
+            "default": 200,
+            "maximum": 400.0,
+            "minimum": 0.0,
+            "title": "Overlap",
+            "type": "integer"
+          },
+          "size": {
+            "default": 1000,
+            "maximum": 2000.0,
+            "minimum": 400.0,
+            "title": "Size",
+            "type": "integer"
+          }
+        },
+        "title": "ChunkingSettings",
+        "type": "object"
+      },
       "CollaborationAssignment": {
         "additionalProperties": false,
         "properties": {
@@ -1918,6 +1939,9 @@
             "title": "Chunk Count",
             "type": "integer"
           },
+          "chunking": {
+            "$ref": "#/components/schemas/ChunkingSettings"
+          },
           "collections": {
             "items": {
               "type": "string"
@@ -1997,6 +2021,28 @@
             "title": "Action",
             "type": "string"
           },
+          "chunking": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ChunkingSettings"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "preview_token": {
+            "anyOf": [
+              {
+                "pattern": "^[a-f0-9]{64}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Preview Token"
+          },
           "revision": {
             "pattern": "^[a-f0-9]{64}$",
             "title": "Revision",
@@ -2012,12 +2058,19 @@
       },
       "KnowledgeIndexPreview": {
         "properties": {
+          "chunking": {
+            "$ref": "#/components/schemas/ChunkingSettings"
+          },
           "chunks": {
             "items": {
               "$ref": "#/components/schemas/KnowledgeChunkPreview"
             },
             "title": "Chunks",
             "type": "array"
+          },
+          "preview_token": {
+            "title": "Preview Token",
+            "type": "string"
           },
           "revision": {
             "title": "Revision",
@@ -2026,6 +2079,8 @@
         },
         "required": [
           "revision",
+          "chunking",
+          "preview_token",
           "chunks"
         ],
         "title": "KnowledgeIndexPreview",
@@ -4069,6 +4124,38 @@
             "schema": {
               "title": "Name",
               "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "size",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Size"
+            }
+          },
+          {
+            "in": "query",
+            "name": "overlap",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Overlap"
             }
           }
         ],
