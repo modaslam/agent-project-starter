@@ -106,4 +106,42 @@ describe('Native OpenUI presentation', () => {
     fireEvent.mouseDown(screen.getByRole('tab', { name: 'Second' }), { button: 0, ctrlKey: false });
     expect(await screen.findByText('Other view')).toBeTruthy();
   });
+
+  it('preserves valid components and stages a correction only on explicit click', async () => {
+    const onDraft = vi.fn();
+    const response = 'root = Card([TextContent("Valid content"), Unknown("broken")])';
+    const { rerender } = render(
+      <AgentResponse response={response} format="openui" streaming onDraft={onDraft} />,
+    );
+    await screen.findByText('Valid content');
+    expect(screen.queryByRole('button', { name: 'Prepare correction request' })).toBeNull();
+    rerender(<AgentResponse response={response} format="openui" onDraft={onDraft} />);
+    expect(await screen.findByText(/Some OpenUI components could not be rendered/)).toBeTruthy();
+    expect(onDraft).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Prepare correction request' }));
+    expect(onDraft).toHaveBeenCalledWith(expect.stringContaining(JSON.stringify(response)));
+    rerender(<AgentResponse response={response} format="openui" />);
+    expect(screen.queryByRole('button', { name: 'Prepare correction request' })).toBeNull();
+  });
+
+  it('offers no correction for rejected tool programs or oversized drafts', async () => {
+    const onDraft = vi.fn();
+    const { rerender } = render(
+      <AgentResponse
+        response={'root = Card([TextContent("Example")])\nq = Query("remote")'}
+        format="openui"
+        onDraft={onDraft}
+      />,
+    );
+    expect(await screen.findByText(/OpenUI response unavailable/)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Prepare correction request' })).toBeNull();
+    rerender(
+      <AgentResponse
+        response={'root = Card([missing])\nunused = "' + 'a'.repeat(17000) + '"'}
+        format="openui"
+        onDraft={onDraft}
+      />,
+    );
+    expect(screen.queryByRole('button', { name: 'Prepare correction request' })).toBeNull();
+  });
 });

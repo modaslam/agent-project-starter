@@ -1,4 +1,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { IconButton } from '@openuidev/react-ui/IconButton';
+import { TextArea } from '@openuidev/react-ui/TextArea';
+import '@openuidev/react-ui/index.css';
 import {
   Archive,
   ArrowLeft,
@@ -574,7 +577,7 @@ function Thread({
               </p>
             )}
             <div className="chat-input-row">
-              <textarea
+              <TextArea
                 ref={composer}
                 aria-label="Message"
                 placeholder={`Message ${thread.agent}…`}
@@ -593,15 +596,15 @@ function Thread({
                   }
                 }}
               />
-              <button
+              <IconButton
                 type="submit"
                 className="chat-send-button"
                 disabled={!canSend}
                 aria-label="Send message"
                 title="Send message"
-              >
-                <ArrowUp size={22} />
-              </button>
+                icon={<ArrowUp size={18} aria-hidden="true" />}
+                size="large"
+              />
             </div>
             {plan.data && paid && (
               <label className="chat-paid-approval">

@@ -642,6 +642,10 @@ describe('Studio workspace', () => {
     fireEvent.change(search, { target: { value: 'Resume' } });
     expect(screen.queryByRole('button', { name: /Other chat/ })).toBeNull();
     const input = screen.getByLabelText('Message');
+    expect(input.classList.contains('openui-textarea')).toBe(true);
+    expect(
+      screen.getByRole('button', { name: 'Send message' }).classList.contains('openui-icon-button'),
+    ).toBe(true);
     fireEvent.change(input, { target: { value: 'Hello again' } });
     await waitFor(() =>
       expect(

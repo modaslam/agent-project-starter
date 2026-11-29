@@ -176,7 +176,7 @@ As of this guide's update:
 | Surface | State |
 | --- | --- |
 | Offline tests | 182 core tests passed locally on Linux in Phase 10; automated live acceptance and remote OS jobs pending |
-| Optional Studio | Phase 17.1 uses the official OpenUI chat component library, native streaming parser and generated prompt over the Phase 16 streaming model. Remote Studio matrix and live-provider verification pending. |
+| Optional Studio | Phase 17.2 uses official OpenUI components, development guidance, native prompt/spec generation, composer controls and reviewed correction drafts over the Phase 16 streaming model. Remote Studio matrix and live-provider verification pending. |
 | Extracted archive | Successfully checked after packaging the preceding readiness changes; rechecked when this guide is packaged |
 | Remote CI | 12 jobs configured: Linux/macOS/Windows × Python 3.11/3.12/3.13/3.14; execution pending upload |
 | Codex native test | CLI 0.167.0-alpha.4 available; initialization failed due to read-only harness state location, before discovery |
@@ -272,9 +272,11 @@ Phase 16 adds a bounded text-only SSE adapter (`studio/backend/streaming.py`) fo
 
 Phase 17 introduces `openui` as a third response format. Phase 17.1 replaces its original custom Zod components and literal parser with the pinned official `openuiChatLibrary` from `@openuidev/react-ui` and the OpenUI Lang React renderer's native parser (`OpenUIResponse.tsx`). The generated `studio/backend/openui_prompt.txt` is synchronized with `library.prompt()` through an offline generator and drift check. Native components, expressions and bindings render progressively; conversational actions stage editable drafts only when settled. No external tool provider, Query/Mutation, Cloud bundle or URL action dispatch is enabled. The renderer remains lazy-loaded, observability is disabled, and installation telemetry is denied. Existing provider adapters, streaming limits, original response persistence and approval controls are reused. See [OpenUI generative responses](studio/README.md#phase-17--openui-generative-responses).
 
+Phase 17.2 vendors the official OpenUI coding skill, generates the official spec and prompt with `@openuidev/lang-core` and compatible upstream examples, and adopts native composer controls. The complete Agent Interface and external Autofix API were evaluated and deferred: keeping Studio's conversation owner and explicit provider approval avoids duplicating lifecycle state or adding cloud data transfers. Native parsing reports partial rendering errors and supports a user-reviewed correction draft without automatic inference. See [ADR 0002](docs/decisions/0002-agent-studio.md).
+
 ## Planned development roadmap
 
-Status: Phase 17.1 implements the official native OpenUI component library and prompt generation. Phase 18–24 are proposed follow-up milestones requiring separate design and verification.
+Status: Phase 17.2 implements official OpenUI developer tooling, native chat controls and manual recovery. Phase 18–24 are proposed follow-up milestones requiring separate design and verification.
 
 | Phase | Goal | Planned scope |
 | --- | --- | --- |
@@ -285,6 +287,7 @@ Status: Phase 17.1 implements the official native OpenUI component library and p
 | 16 | Streaming and execution controls (implemented) | Provider SSE text streaming, incremental Markdown, inert structured previews, execution progress, cooperative cancellation and interrupted-request recovery. |
 | 17 | OpenUI integration (implemented) | Native OpenUI renderer, progressive component composition, grids, tabs, expandable groups, rich local interactions and safe fallback. |
 | 17.1 | Native OpenUI integration (implemented) | Official chat library and styles, native parser, generated prompt with drift check, local-only draft actions and no custom DSL restrictions. |
+| 17.2 | Official tooling and chat integration (implemented) | Upstream coding skill, official spec/prompt generator and examples, native composer controls, reviewed correction drafts; retain Studio's direct provider and persisted conversation lifecycle. |
 | 18 | Agent organizations (proposed) | Persistent specialist teams, reusable roles and team configurations for benign tasks. |
 | 19 | Workflow improvements (proposed) | Visual configuration, drag-and-drop layout, reusable templates and execution inspection without autonomous dispatch. |
 | 20 | Advanced knowledge management (proposed) | Document uploads, reviewed chunk inspection, retrieval configuration and knowledge collections. |

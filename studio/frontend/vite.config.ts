@@ -17,5 +17,11 @@ export default defineConfig({
       },
     },
   },
-  test: { environment: 'jsdom', globals: false },
+  test: {
+    environment: 'jsdom',
+    globals: false,
+    // OpenUI component subpath exports use extensionless ESM imports; let Vite
+    // resolve these during tests just as it does for the production build.
+    server: { deps: { inline: ['@openuidev/react-ui'] } },
+  },
 });

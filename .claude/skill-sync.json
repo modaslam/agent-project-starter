@@ -1,6 +1,23 @@
 {
   "files": {
     "investigate-service/SKILL.md": "afea09a1556714ba84187df692d1bfad7248c9e0c9b10504a64cbe16615c6195",
+    "openui/SKILL.md": "dc2b2e5846704d54d97c0dddedd70a43d7f60bf89d95f01fd67d7c3cf4f23964",
+    "openui/references/agent-interface.md": "d9bd22cfce723b2d1ba0d0796337229e453c0601dd73015d2ed5c068a251fdcf",
+    "openui/references/artifacts.md": "c11946f76ea316100fcb216e536d1371d99f35b9d26b2aaf3ea46c236c18a9a7",
+    "openui/references/autofix.md": "dc75810f52dd3dc5cfb901e3b0f42c7c9e9b6e66c0fec52dfc721e69685d4caa",
+    "openui/references/component-library.md": "0b3fc54ec13056aaeeea19440079033c6b3e174d563b685ad2222c557de9a70a",
+    "openui/references/dashboards.md": "dc2df6632337c8731e92e3679357017a87f2b457d6b257c790b9030f565d7ba1",
+    "openui/references/deploy.md": "f08dd57451948e177ae545722621e9dc558e55d4496498efc7d991c4f95812d1",
+    "openui/references/direct-provider.md": "fd1d261fcecfb95948476b9a0f9f520f57a53cd8fc85fdae366627b20636da27",
+    "openui/references/examples.md": "39e5aef121efa5dc78ef7d979c1301d984aaa3139b432a8e352a40dbb3b1e875",
+    "openui/references/existing-app.md": "ed96d304f40eaac283992e6e4d36dac5234b8cca2a2b1ee7ea484a0aafa6f7c5",
+    "openui/references/gateway-responses.md": "967d069372a1fed0051667a51c17b649a9f29bca79c42fa8ab632948f0ca6ef9",
+    "openui/references/gateway.md": "4d95f2a515acf38b83338ee2498fc716716436cdf13acbf47f421a3242786ef7",
+    "openui/references/new-app.md": "d00f85cd857e28363c7d04468e1aa131b223d506159336b41019bb5f62a79759",
+    "openui/references/openui-lang.md": "185d9823a8f5b58c514948cee76fe23d34dcb5c38307528660410a50dc28986d",
+    "openui/references/reliability.md": "19f1a49ead2b9ca56c1121e5d0313292932d51e1696e3ec3cd9e846ce39cff49",
+    "openui/references/search.md": "4d6d42427a11be33b15c97046184b5c321b5be659b19972b32df4944189d8ba2",
+    "openui/references/theming.md": "cd0480e8e6f22677dc98cdd99d8b6b6d8d997d3adfd67006820704db016ea6ba",
     "update-knowledge/SKILL.md": "e2531f3991566698ce7857a43fd28278f21cc94cbd121d057ae0197bdcdc22c1"
   },
   "version": 1

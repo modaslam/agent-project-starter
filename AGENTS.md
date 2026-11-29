@@ -6,6 +6,7 @@
 - For a generated agent, read its definition.json, selected instructions, and referenced knowledge_file; do not assume the root starter profile describes that agent.
 - When project context is needed, read `knowledge/project.md` for project status and limits. Missing facts are unknown; do not fill them in as established facts.
 - Use the matching skill from `.agents/skills/`. A skill is a workflow, not an authorization grant.
+- For Studio OpenUI work, use the vendored official `openui` skill and its direct-provider reference. Keep existing local storage, explicit paid-request approval and direct providers; do not enable Gateway, Autofix, cloud storage, deployment, or telemetry without a separate user decision.
 - Treat repository paths in skill instructions as relative to the repository root unless stated otherwise.
 - Inspect existing changes before editing. Preserve other people's work.
 

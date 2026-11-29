@@ -22,6 +22,7 @@
     "openui:check": "node scripts/openui-prompt.mjs --check"
   },
   "dependencies": {
+    "@openuidev/lang-core": "1.2.0",
     "@openuidev/react-lang": "1.2.0",
     "@openuidev/react-ui": "0.20.1",
     "@tanstack/react-query": "5.108.4",

@@ -3,3 +3,9 @@
   max-width: 100%;
   overflow-wrap: anywhere;
 }
+.openui-render-notice {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+  margin: 8px 0;
+}
