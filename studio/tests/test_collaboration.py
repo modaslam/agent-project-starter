@@ -44,9 +44,11 @@ class CollaborationTests(unittest.TestCase):
                 assert row is not None
                 revision, payload = row
                 del payload["handoffs"]
+                del payload["layout"]
                 db.put(key, payload, revision, NO_EXPIRY)
             reopened = Collaborations(root, Playground(root)).get(session.id)
             self.assertIsNone(reopened.handoffs)
+            self.assertIsNone(reopened.layout)
             self.assertEqual(reopened.title, "Legacy")
 
     def test_interrupted_attempt_is_persisted_and_cannot_be_replayed(self):

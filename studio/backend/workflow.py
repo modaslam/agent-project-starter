@@ -1,7 +1,12 @@
-"""Validate the bounded, manually executed collaboration dependency graph."""
+"""Validate collaboration dependencies and their optional diagram positions."""
 
 from .management import ManagementError
-from .models import WorkflowEdge
+from .models import WorkflowEdge, WorkflowPosition
+
+
+def validate_layout(layout: list[WorkflowPosition | None] | None, count: int) -> None:
+    if layout is not None and len(layout) != count:
+        raise ManagementError("Workflow layout must provide one entry per role slot")
 
 
 def validate_handoffs(edges: list[WorkflowEdge] | None, count: int) -> None:

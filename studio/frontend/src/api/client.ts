@@ -35,6 +35,7 @@ export type OrganizationRoleEdit = components['schemas']['OrganizationRoleEdit']
 export type OrganizationTeamEdit = components['schemas']['OrganizationTeamEdit'];
 export type OrganizationDelete = components['schemas']['OrganizationDelete'];
 export type WorkflowEdge = components['schemas']['WorkflowEdge'];
+export type WorkflowPosition = components['schemas']['WorkflowPosition'];
 export type LiveProgress = components['schemas']['LiveProgress'];
 export type RunSummary = components['schemas']['RunSummary'];
 export type ArchiveBundle = components['schemas']['ArchiveBundle'];

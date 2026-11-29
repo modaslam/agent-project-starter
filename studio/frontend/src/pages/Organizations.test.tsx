@@ -13,7 +13,7 @@ vi.mock('../api/client');
 setupStudioTests();
 
 describe('Organizations', () => {
-  it('saves a team and copies its current roles and handoffs into a collaboration draft', async () => {
+  it('saves and reopens a team layout and copies the workflow into a collaboration draft', async () => {
     const author = {
       id: 'a'.repeat(32),
       agent: 'diagnostics',
@@ -38,6 +38,7 @@ describe('Organizations', () => {
       objective: 'Improve a memo',
       role_ids: [author.id, reviewer.id],
       handoffs: [{ source: 0, target: 1 }],
+      layout: [{ x: 36, y: 34 }, null],
     };
     vi.mocked(getOrganizations).mockResolvedValue(catalog);
     vi.mocked(saveOrganizationTeam).mockResolvedValue({
@@ -55,12 +56,22 @@ describe('Organizations', () => {
     fireEvent.change(screen.getByLabelText('Team role 1'), { target: { value: author.id } });
     fireEvent.change(screen.getByLabelText('Team role 2'), { target: { value: reviewer.id } });
     fireEvent.click(screen.getByRole('button', { name: 'Sequential' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Move role right' }));
     fireEvent.click(screen.getByRole('button', { name: 'Save team' }));
     const link = await screen.findByRole('link', { name: 'Use team' });
     expect(saveOrganizationTeam).toHaveBeenCalledWith({ revision: catalog.revision, team });
+    const firstRole = () =>
+      screen
+        .getByRole('img', { name: 'Workflow dependency diagram' })
+        .querySelector('[data-role-slot="0"]')
+        ?.getAttribute('transform');
+    fireEvent.click(screen.getByRole('button', { name: 'Edit Memo team' }));
+    expect(firstRole()).toBe('translate(36,34)');
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
     fireEvent.click(link);
     expect((await screen.findByLabelText<HTMLInputElement>('Title')).value).toBe(team.title);
     expect(screen.getByLabelText<HTMLInputElement>('Role 1 name').value).toBe(author.role);
+    expect(firstRole()).toBe('translate(36,34)');
     expect(screen.getByLabelText<HTMLTextAreaElement>('Role 2 responsibility').value).toBe(
       reviewer.responsibility,
     );

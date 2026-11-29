@@ -22,7 +22,11 @@ import { LiveResponse } from '../components/LiveResponse';
 import { WorkflowGraph } from '../features/workflows/WorkflowGraph';
 import { WorkflowEditor } from '../features/workflows/WorkflowEditor';
 import '../features/workflows/workflow-forms.css';
-import type { WorkflowRole } from '../features/workflows/graphLayout';
+import {
+  resizeLayout,
+  type WorkflowLayout,
+  type WorkflowRole,
+} from '../features/workflows/graphLayout';
 import { Field, FormMessage } from '../components/forms';
 import { Badge, ErrorPanel, Loading } from '../components/ui';
 import { WorkflowDiagram } from '../features/workflows/WorkflowDiagram';
@@ -55,6 +59,7 @@ function CreateSession({
   const [handoffs, setHandoffs] = useState<WorkflowEdge[]>(
     template ? (template.handoffs ?? []) : [{ source: 0, target: 1 }],
   );
+  const [layout, setLayout] = useState<WorkflowLayout>(template?.layout ?? null);
   const validAgents = assignments.every((assignment) =>
     agents.some((agent) => agent.name === assignment.agent),
   );
@@ -76,7 +81,15 @@ function CreateSession({
         setBusy(true);
         setError(undefined);
         try {
-          onCreated(await createCollaboration({ title, objective, assignments, handoffs }));
+          onCreated(
+            await createCollaboration({
+              title,
+              objective,
+              assignments,
+              handoffs,
+              layout: resizeLayout(layout, assignments.length),
+            }),
+          );
         } catch (cause) {
           setError(message(cause));
         } finally {
@@ -179,6 +192,7 @@ function CreateSession({
             onClick={() => {
               const count = assignments.length - 1;
               setAssignments((previous) => previous.slice(0, -1));
+              setLayout((previous) => resizeLayout(previous, count));
               setHandoffs((previous) =>
                 previous.filter((edge) => edge.source < count && edge.target < count),
               );
@@ -188,7 +202,14 @@ function CreateSession({
           </button>
         )}
       </div>
-      <WorkflowEditor roles={assignments} edges={handoffs} disabled={busy} onChange={setHandoffs} />
+      <WorkflowEditor
+        roles={assignments}
+        edges={handoffs}
+        layout={layout}
+        disabled={busy}
+        onChange={setHandoffs}
+        onLayoutChange={setLayout}
+      />
       {!validAgents && (
         <FormMessage error="Replace unavailable agents before creating this collaboration." />
       )}
@@ -446,6 +467,10 @@ function Draft({
       ) : (
         <div className="playground-limits">
           <div>
+            <small>Agent readiness</small>
+            <strong>{plan.data.ready ? 'Ready' : 'Setup required'}</strong>
+          </div>
+          <div>
             <small>Provider</small>
             <strong>{plan.data.provider}</strong>
           </div>
@@ -587,17 +612,19 @@ function SessionPanel({
           </Badge>
         </div>
         <p className="workflow-objective">{session.objective}</p>
-        {session.handoffs != null ? (
-          <WorkflowGraph
-            roles={session.members.map((role, index) => ({
-              ...role,
-              status: roleStatus(session, index),
-            }))}
-            edges={session.handoffs}
-          />
-        ) : (
+        {session.handoffs == null && (
           <p className="form-description">Legacy session — reviewed handoffs are unrestricted.</p>
         )}
+        <WorkflowGraph
+          roles={session.members.map((role, index) => ({
+            ...role,
+            status: roleStatus(session, index),
+          }))}
+          edges={session.handoffs ?? []}
+          layout={session.layout}
+          selected={selected}
+          onSelect={busy ? undefined : setSelected}
+        />
         <button
           type="button"
           className="button secondary"
@@ -640,9 +667,12 @@ function SessionPanel({
         </fieldset>
       </section>
       {member && (
-        <section className="card workflow-card">
+        <section className="card workflow-card" aria-label="Role details">
           <div>
-            <h2>{member.role}</h2>
+            <div className="workflow-heading">
+              <h2>{member.role}</h2>
+              <Badge>{roleStatus(session, selected)}</Badge>
+            </div>
             <p className="form-description">{member.agent} · Assigned responsibility</p>
             <p className="workflow-objective">{member.responsibility}</p>
           </div>
@@ -807,6 +837,7 @@ export function CollaborationPage() {
                   responsibility,
                 })),
                 handoffs: session.handoffs ?? [],
+                layout: session.layout,
               });
               setDraftVersion((value) => value + 1);
               setParams({});

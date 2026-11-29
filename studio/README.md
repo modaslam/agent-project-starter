@@ -2,6 +2,14 @@
 
 Studio is a local developer UI for the repository's existing Python agent runtime. It is intentionally part of this template so it can evolve alongside the CLI without duplicating configuration and orchestration logic. The core repository has no Studio dependency and works without Node or FastAPI at runtime.
 
+## Phase 19 — Workflow layouts and inspection
+
+In **Organizations** or a new **Collaboration** draft, drag a role in the diagram to position it. You can also choose a role under **Role to move** and use the directional buttons with the keyboard. **Reset layout** restores automatic placement. Handoff links and prerequisites are edited separately.
+
+A saved team retains its custom positions. **Use team** copies the layout and handoffs into an editable Collaboration draft, and creating a collaboration saves that draft's layout with the session. **Reuse workflow configuration** copies the layout into a fresh draft. Existing sessions and teams load with automatic placement.
+
+In a saved collaboration, select a role in the diagram or the role list to inspect its status, any blocking predecessors, and its saved contribution and execution trace. Agent readiness appears with the run plan. Sending a contribution still requires an explicit action and approval for paid requests.
+
 ## Phase 18 — Agent organizations
 
 Open **Organizations** in the Workspace sidebar. In the **Role library**, save a name, registered agent and responsibility for each specialist. Build a **Team** with a shared objective, two to four distinct roles and optional directed handoffs. The workflow editor supports the existing collaboration presets. One role can serve on several teams.

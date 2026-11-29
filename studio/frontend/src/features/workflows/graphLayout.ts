@@ -1,4 +1,23 @@
-import type { CollaborationAssignment, WorkflowEdge } from '../../api/client';
+import type { CollaborationAssignment, WorkflowEdge, WorkflowPosition } from '../../api/client';
+
+export type WorkflowLayout = (WorkflowPosition | null)[] | null;
+export const nodeWidth = 166;
+export const nodeHeight = 78;
+export const canvasPadding = 20;
+
+// Match the coordinate bounds in the Studio API contract.
+export function boundPosition(x: number, y: number): WorkflowPosition {
+  return {
+    x: Math.min(704, Math.max(0, Math.round(x))),
+    y: Math.min(416, Math.max(0, Math.round(y))),
+  };
+}
+
+export function resizeLayout(layout: WorkflowLayout, count: number): WorkflowLayout {
+  if (!layout) return null;
+  const next = Array.from({ length: count }, (_, index) => layout[index] ?? null);
+  return next.some((position) => position !== null) ? next : null;
+}
 
 export type WorkflowRole = Pick<CollaborationAssignment, 'role' | 'agent'> & {
   status?: 'Ready' | 'Blocked' | 'Complete' | 'Attempted';
@@ -44,6 +63,44 @@ export function graphLevels(count: number, edges: WorkflowEdge[]): number[] | nu
     }
   }
   return visited === count ? levels : null;
+}
+
+export function workflowGeometry(
+  count: number,
+  edges: WorkflowEdge[],
+  layout: WorkflowLayout,
+  editable = false,
+) {
+  const levels = graphLevels(count, edges);
+  if (!levels) return null;
+  const columns = Math.max(...levels, 0) + 1;
+  const rows = Array.from({ length: columns }, (_, level) =>
+    levels.flatMap((value, index) => (value === level ? [index] : [])),
+  );
+  const autoHeight = Math.max(...rows.map((row) => row.length), 1) * 108 + 48;
+  const positions = levels.map((level, index) => {
+    const row = rows[level] ?? [];
+    return (
+      layout?.[index] ?? {
+        x: canvasPadding + level * 218,
+        y: (autoHeight - row.length * 108) / 2 + row.indexOf(index) * 108 + 10,
+      }
+    );
+  });
+  return {
+    levels,
+    positions,
+    width: Math.max(
+      columns * 218 + canvasPadding,
+      editable ? 456 : 0,
+      ...positions.map(({ x }) => x + nodeWidth + canvasPadding),
+    ),
+    height: Math.max(
+      autoHeight,
+      editable ? 264 : 0,
+      ...positions.map(({ y }) => y + nodeHeight + canvasPadding),
+    ),
+  };
 }
 
 export function presetEdges(

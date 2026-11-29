@@ -42,6 +42,22 @@
   stroke: var(--amber);
   fill: #fffbeb;
 }
+.graph-role-draggable {
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+.graph-role-draggable:active {
+  cursor: grabbing;
+}
+.graph-role-selectable {
+  cursor: pointer;
+}
+.graph-node-selected,
+.graph-role-selectable:focus-visible .graph-node {
+  stroke: var(--accent);
+  stroke-width: 3;
+}
 .graph-role {
   font-size: 13px;
   font-weight: 600;
@@ -86,6 +102,18 @@
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
+}
+.workflow-editor {
+  background: var(--canvas);
+}
+.graph-position-controls {
+  display: flex;
+  align-items: end;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.graph-position-controls .form-field {
+  min-width: min(180px, 100%);
 }
 .graph-controls {
   display: grid;

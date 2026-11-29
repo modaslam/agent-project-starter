@@ -892,6 +892,8 @@ export interface components {
             assignments: components["schemas"]["CollaborationAssignment"][];
             /** Handoffs */
             handoffs?: components["schemas"]["WorkflowEdge"][] | null;
+            /** Layout */
+            layout?: (components["schemas"]["WorkflowPosition"] | null)[] | null;
             /** Objective */
             objective: string;
             /** Title */
@@ -916,6 +918,8 @@ export interface components {
             handoffs?: components["schemas"]["WorkflowEdge"][] | null;
             /** Id */
             id: string;
+            /** Layout */
+            layout?: (components["schemas"]["WorkflowPosition"] | null)[] | null;
             /** Members */
             members: components["schemas"]["CollaborationMember"][];
             /** Objective */
@@ -1600,6 +1604,8 @@ export interface components {
             handoffs?: components["schemas"]["WorkflowEdge"][];
             /** Id */
             id: string;
+            /** Layout */
+            layout?: (components["schemas"]["WorkflowPosition"] | null)[] | null;
             /** Objective */
             objective: string;
             /** Role Ids */
@@ -1875,6 +1881,8 @@ export interface components {
         TeamConfiguration: {
             /** Handoffs */
             handoffs?: components["schemas"]["WorkflowEdge"][];
+            /** Layout */
+            layout?: (components["schemas"]["WorkflowPosition"] | null)[] | null;
             /** Objective */
             objective: string;
             /** Role Ids */
@@ -1901,6 +1909,13 @@ export interface components {
             source: number;
             /** Target */
             target: number;
+        };
+        /** WorkflowPosition */
+        WorkflowPosition: {
+            /** X */
+            x: number;
+            /** Y */
+            y: number;
         };
         /** Workspace */
         Workspace: {

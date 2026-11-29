@@ -375,12 +375,19 @@ class WorkflowEdge(BaseModel):
     target: int = Field(ge=0, le=3)
 
 
+class WorkflowPosition(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    x: int = Field(ge=0, le=704)
+    y: int = Field(ge=0, le=416)
+
+
 class CollaborationCreate(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
     title: str = Field(min_length=1, max_length=120)
     objective: str = Field(min_length=1, max_length=4000)
     assignments: list[CollaborationAssignment] = Field(min_length=2, max_length=4)
     handoffs: list[WorkflowEdge] | None = Field(default=None, max_length=6)
+    layout: list[WorkflowPosition | None] | None = Field(default=None, max_length=4)
 
 
 class OrganizationRole(CollaborationAssignment):
@@ -393,6 +400,7 @@ class TeamConfiguration(BaseModel):
     objective: str = Field(min_length=1, max_length=4000)
     role_ids: list[str] = Field(min_length=2, max_length=4)
     handoffs: list[WorkflowEdge] = Field(default_factory=list, max_length=6)
+    layout: list[WorkflowPosition | None] | None = Field(default=None, max_length=4)
 
 
 class OrganizationTeam(TeamConfiguration):
@@ -458,6 +466,7 @@ class CollaborationDetail(CollaborationSummary):
     members: list[CollaborationMember]
     revision: str
     handoffs: list[WorkflowEdge] | None = Field(default=None, max_length=6)
+    layout: list[WorkflowPosition | None] | None = Field(default=None, max_length=4)
 
 
 class CollaborationIndex(BaseModel):

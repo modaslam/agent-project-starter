@@ -1,28 +1,56 @@
-import { Plus, X } from 'lucide-react';
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Plus, X } from 'lucide-react';
 import { useState } from 'react';
-import type { WorkflowEdge } from '../../api/client';
+import type { WorkflowEdge, WorkflowPosition } from '../../api/client';
 import { Field, FormMessage } from '../../components/forms';
-import { graphLevels, presetEdges, roleLabel, type WorkflowRole } from './graphLayout';
+import {
+  boundPosition,
+  graphLevels,
+  presetEdges,
+  roleLabel,
+  type WorkflowLayout,
+  type WorkflowRole,
+  workflowGeometry,
+} from './graphLayout';
 import { WorkflowGraph } from './WorkflowGraph';
+
+const layoutDirections = [
+  { label: 'left', icon: ArrowLeft, dx: -16, dy: 0 },
+  { label: 'up', icon: ArrowUp, dx: 0, dy: -16 },
+  { label: 'down', icon: ArrowDown, dx: 0, dy: 16 },
+  { label: 'right', icon: ArrowRight, dx: 16, dy: 0 },
+] as const;
 
 export function WorkflowEditor({
   roles,
   edges,
+  layout,
   disabled,
   onChange,
+  onLayoutChange,
 }: {
   roles: WorkflowRole[];
   edges: WorkflowEdge[];
+  layout: WorkflowLayout;
   disabled: boolean;
   onChange: (edges: WorkflowEdge[]) => void;
+  onLayoutChange: (layout: WorkflowLayout) => void;
 }) {
   const [source, setSource] = useState('0');
   const [target, setTarget] = useState('1');
   const [error, setError] = useState<string>();
+  const [layoutRole, setLayoutRole] = useState(0);
   const validSource = Number(source) < roles.length ? source : '0';
   const validTarget = Number(target) < roles.length ? target : '1';
+  const positionSlot = layoutRole < roles.length ? layoutRole : 0;
+  const position = workflowGeometry(roles.length, edges, layout)?.positions[positionSlot];
+
+  function moveRole(slot: number, next: WorkflowPosition) {
+    setLayoutRole(slot);
+    onLayoutChange(roles.map((_, index) => (slot === index ? next : (layout?.[index] ?? null))));
+  }
+
   return (
-    <section className="collaboration-handoff">
+    <section className="workflow-role workflow-editor">
       <div>
         <h3>Visual workflow</h3>
         <p className="form-description">
@@ -53,7 +81,57 @@ export function WorkflowEditor({
           </button>
         ))}
       </div>
-      <WorkflowGraph roles={roles} edges={edges} />
+      <WorkflowGraph
+        roles={roles}
+        edges={edges}
+        layout={layout}
+        onMove={disabled ? undefined : moveRole}
+      />
+      <p className="form-description">
+        Drag a role or use the position controls to arrange the diagram.
+      </p>
+      <div className="graph-position-controls">
+        <Field label="Role to move">
+          <select
+            value={positionSlot}
+            disabled={disabled}
+            onChange={(event) => setLayoutRole(Number(event.target.value))}
+          >
+            {roles.map((role, index) => (
+              // biome-ignore lint/suspicious/noArrayIndexKey: the layout tracks fixed role slots
+              <option value={index} key={index}>
+                {roleLabel(role, index)}
+              </option>
+            ))}
+          </select>
+        </Field>
+        {layoutDirections.map(({ label, icon: Icon, dx, dy }) => {
+          const next = position && boundPosition(position.x + dx, position.y + dy);
+          const canMove = position && next && (next.x !== position.x || next.y !== position.y);
+          return (
+            <button
+              key={label}
+              type="button"
+              className="button secondary"
+              aria-label={`Move role ${label}`}
+              disabled={disabled || !canMove}
+              onClick={() => {
+                if (next) moveRole(positionSlot, next);
+              }}
+            >
+              <Icon size={16} aria-hidden="true" />
+            </button>
+          );
+        })}
+        <button
+          type="button"
+          className="button secondary"
+          disabled={disabled || !layout}
+          onClick={() => onLayoutChange(null)}
+        >
+          Reset layout
+        </button>
+      </div>
       <div className="graph-controls">
         <Field label="Handoff from">
           <select

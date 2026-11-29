@@ -27,6 +27,7 @@ describe('Collaboration', () => {
       attempted_count: 0,
       completed_count: 0,
       handoffs: [{ source: 0, target: 1 }],
+      layout: [null, { x: 238, y: 50 }],
       members: [
         { role: 'Author', agent: 'diagnostics', responsibility: 'Draft', record: null },
         { role: 'Reviewer', agent: 'test-agent', responsibility: 'Review', record: null },
@@ -54,6 +55,8 @@ describe('Collaboration', () => {
     fireEvent.change(screen.getByLabelText('Shared objective'), {
       target: { value: 'Improve article' },
     });
+    fireEvent.change(screen.getByLabelText('Role to move'), { target: { value: '1' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Move role down' }));
     fireEvent.click(screen.getByRole('button', { name: 'Create collaboration' }));
     await waitFor(() =>
       expect(createCollaboration).toHaveBeenCalledWith(
@@ -61,6 +64,7 @@ describe('Collaboration', () => {
           title: 'Editorial team',
           objective: 'Improve article',
           handoffs: [{ source: 0, target: 1 }],
+          layout: session.layout,
           assignments: expect.arrayContaining([
             expect.objectContaining({ role: 'Author' }),
             expect.objectContaining({ role: 'Reviewer' }),
@@ -69,7 +73,9 @@ describe('Collaboration', () => {
       ),
     );
     expect(await screen.findByRole('heading', { name: 'Editorial team' })).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: /Reviewer.*test-agent/ }));
+    const reviewer = screen.getByRole('button', { name: 'Inspect Reviewer · Blocked' });
+    expect(reviewer.getAttribute('transform')).toBe('translate(238,50)');
+    fireEvent.keyDown(reviewer, { key: 'Enter' });
     expect(await screen.findByText(/Blocked — complete these required roles first/)).toBeTruthy();
     expect(
       (screen.getByRole('button', { name: 'Run this role' }) as HTMLButtonElement).disabled,
@@ -81,6 +87,10 @@ describe('Collaboration', () => {
     expect(
       screen.getByRole('button', { name: 'Remove handoff from Author to Reviewer' }),
     ).toBeTruthy();
+    const diagram = screen.getByRole('img', { name: 'Workflow dependency diagram' });
+    expect(diagram.querySelector('[data-role-slot="1"]')?.getAttribute('transform')).toBe(
+      'translate(238,50)',
+    );
     expect(contributeCollaboration).not.toHaveBeenCalled();
   });
 

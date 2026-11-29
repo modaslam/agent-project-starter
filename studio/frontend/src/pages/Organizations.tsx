@@ -14,6 +14,7 @@ import {
 } from '../api/client';
 import { organizationsKey, useOrganizations, useWorkspace } from '../api/queries';
 import { WorkflowEditor } from '../features/workflows/WorkflowEditor';
+import { resizeLayout, type WorkflowLayout } from '../features/workflows/graphLayout';
 import '../features/workflows/workflow-forms.css';
 import { Field, FormMessage } from '../components/forms';
 import { Badge, ErrorPanel, Loading } from '../components/ui';
@@ -153,6 +154,7 @@ function TeamEditor({
   const [objective, setObjective] = useState(entry?.objective ?? '');
   const [roleIds, setRoleIds] = useState(entry?.role_ids ?? ['', '']);
   const [handoffs, setHandoffs] = useState<WorkflowEdge[]>(entry?.handoffs ?? []);
+  const [layout, setLayout] = useState<WorkflowLayout>(entry?.layout ?? null);
   const graphRoles = roleIds.map(
     (id) => roles.find((role) => role.id === id) ?? { role: '', agent: '' },
   );
@@ -165,7 +167,13 @@ function TeamEditor({
           saveOrganizationTeam({
             revision,
             id: entry?.id,
-            team: { title, objective, role_ids: roleIds, handoffs },
+            team: {
+              title,
+              objective,
+              role_ids: roleIds,
+              handoffs,
+              layout: resizeLayout(layout, roleIds.length),
+            },
           }),
         );
       }}
@@ -236,6 +244,7 @@ function TeamEditor({
             onClick={() => {
               const last = roleIds.length - 1;
               setRoleIds(roleIds.slice(0, last));
+              setLayout(resizeLayout(layout, last));
               setHandoffs(
                 handoffs.filter(({ source, target }) => source !== last && target !== last),
               );
@@ -248,7 +257,9 @@ function TeamEditor({
       <WorkflowEditor
         roles={graphRoles}
         edges={handoffs}
+        layout={layout}
         onChange={setHandoffs}
+        onLayoutChange={setLayout}
         disabled={actions.busy}
       />
       {actions.feedback}
@@ -419,6 +430,7 @@ export function OrganizationsPage() {
                   title: team.title,
                   objective: team.objective,
                   handoffs: team.handoffs ?? [],
+                  layout: team.layout,
                   assignments,
                 };
                 return (

@@ -31,10 +31,11 @@ from .models import (
     PlaygroundRun,
     RunRecord,
     WorkflowEdge,
+    WorkflowPosition,
 )
 from .playground import Playground, prepare, text_turn
 from .service import agent_names
-from .workflow import validate_handoffs
+from .workflow import validate_handoffs, validate_layout
 
 PATH = ".agent-state/studio-collaboration.sqlite3"
 PREFIX = "collaboration:"
@@ -51,6 +52,7 @@ class Session(BaseModel):
     updated_at: str = Field(max_length=40)
     members: list[CollaborationMember] = Field(min_length=2, max_length=4)
     handoffs: list[WorkflowEdge] | None = Field(default=None, max_length=6)
+    layout: list[WorkflowPosition | None] | None = Field(default=None, max_length=4)
 
 
 class Collaborations:
@@ -80,6 +82,7 @@ class Collaborations:
 
     def validate(self, session: Session) -> None:
         validate_handoffs(session.handoffs, len(session.members))
+        validate_layout(session.layout, len(session.members))
         if not session.title.strip() or not session.objective.strip():
             raise ManagementError("Enter a title and shared objective")
         if any(ord(c) < 32 for c in session.title):
@@ -148,6 +151,7 @@ class Collaborations:
             members=session.members,
             revision=revision,
             handoffs=session.handoffs,
+            layout=session.layout,
         )
 
     def list(self) -> CollaborationIndex:
@@ -178,6 +182,7 @@ class Collaborations:
             updated_at=timestamp,
             members=[CollaborationMember(**member.model_dump()) for member in request.assignments],
             handoffs=request.handoffs,
+            layout=request.layout,
         )
         self.validate(session)
         with self.store(create=True) as db:

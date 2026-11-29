@@ -176,7 +176,7 @@ As of this guide's update:
 | Surface | State |
 | --- | --- |
 | Offline tests | 182 core tests passed locally on Linux in Phase 10; automated live acceptance and remote OS jobs pending |
-| Optional Studio | Phase 18 adds a local role library and reusable team configurations for human-directed Collaboration. Remote Studio matrix and live-provider verification pending. |
+| Optional Studio | Phase 19 adds persisted workflow layouts and graph-based role inspection to human-directed Collaboration. Remote Studio matrix and live-provider verification pending. |
 | Extracted archive | Successfully checked after packaging the preceding readiness changes; rechecked when this guide is packaged |
 | Remote CI | 15 starter jobs configured: Linux/macOS/Windows × Python 3.11/3.12/3.13/3.14/3.15; execution pending upload |
 | Codex native test | CLI 0.167.0-alpha.4 available; initialization failed due to read-only harness state location, before discovery |
@@ -278,9 +278,11 @@ Phase 18 adds the Organizations page and `studio/backend/organizations.py`. A si
 
 Studio keeps the Organizations and Collaboration HTTP adapters in `studio/backend/routes/`. The app factory supplies their browser scope guard and shared locks. Workflow views share the graph, editor, and diagram code in `studio/frontend/src/features/workflows/`. Backend HTTP tests share an ASGI fixture, and frontend route tests share a React test harness. See the [Studio layout](studio/README.md#layout).
 
+Phase 19 adds an optional `layout` to the versioned Studio team and collaboration contracts. It stores one bounded position or automatic-placement entry per role slot. The shared graph editor supports dragging, directional controls and reset. Team and session drafts copy layouts, and the saved collaboration graph selects the existing role detail view. Layout does not affect handoff validation, readiness enforcement or provider dispatch. See [workflow layouts](studio/README.md#phase-19--workflow-layouts-and-inspection).
+
 ## Planned development roadmap
 
-Status: Phase 18 implements agent organizations for local Collaboration. Phases 19–24 are proposed follow-up milestones requiring separate design and verification.
+Status: Phase 19 implements workflow layout and inspection for local Collaboration. Phases 20–24 are proposed follow-up milestones requiring separate design and verification.
 
 | Phase | Goal | Planned scope |
 | --- | --- | --- |
@@ -293,13 +295,13 @@ Status: Phase 18 implements agent organizations for local Collaboration. Phases 
 | 17.1 | Native OpenUI integration (implemented) | Official chat library and styles, native parser, generated prompt with drift check, local-only draft actions and no custom DSL restrictions. |
 | 17.2 | Official tooling and chat integration (implemented) | Upstream coding skill, official spec/prompt generator and examples, native composer controls, reviewed correction drafts; retain Studio's direct provider and persisted conversation lifecycle. |
 | 18 | Agent organizations (implemented) | Persistent specialist teams, reusable roles and team configurations for benign tasks. |
-| 19 | Workflow improvements (proposed) | Visual configuration, drag-and-drop layout, reusable templates and execution inspection without autonomous dispatch. |
+| 19 | Workflow improvements (implemented) | Drag-and-drop and keyboard layout, reusable team configurations, and graph-based inspection of role dependencies and saved execution details. |
 | 20 | Advanced knowledge management (proposed) | Document uploads, reviewed chunk inspection, retrieval configuration and knowledge collections. |
 | 21 | Model management (proposed) | Evaluate local model support and additional provider integrations. |
 | 22 | Cost and performance analytics (proposed) | Reported usage, cost estimates, latency and model comparisons. |
 | 23 | Agent versioning (proposed) | Configuration snapshots, instruction history, reviewed rollback and comparisons. |
 | 24 | Import and export (proposed) | Validated portable agents, team configurations, workflows and knowledge bundles. |
 
-Phase 19 is the next proposed milestone. Live-provider/browser acceptance and remote CI verification remain pending. These future milestones do not authorize expansion of execution permissions. See [ADR 0002](docs/decisions/0002-agent-studio.md).
+Phase 20 is the next proposed milestone. Live-provider/browser acceptance and remote CI verification remain pending. These future milestones do not authorize expansion of execution permissions. See [ADR 0002](docs/decisions/0002-agent-studio.md).
 
 Phase 12.1 adds an explicitly triggered single-case judge endpoint and an automated assessment section in Evaluations. The existing CLI judge validates structured scores, with null representing unverified criteria. Immutable review snapshots retain provider, model, rubric identity, threshold, scores and rationales; manual review records remain readable. Demo never scores quality. Live judging requires per-request approval, uses no tools, and evaluates only the selected case and supplied answer. Failed judge responses do not create reviews.

@@ -335,6 +335,28 @@
             ],
             "title": "Handoffs"
           },
+          "layout": {
+            "anyOf": [
+              {
+                "items": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/WorkflowPosition"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "maxItems": 4,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Layout"
+          },
           "objective": {
             "maxLength": 4000,
             "minLength": 1,
@@ -409,6 +431,28 @@
           "id": {
             "title": "Id",
             "type": "string"
+          },
+          "layout": {
+            "anyOf": [
+              {
+                "items": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/WorkflowPosition"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "maxItems": 4,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Layout"
           },
           "members": {
             "items": {
@@ -2390,6 +2434,28 @@
             "title": "Id",
             "type": "string"
           },
+          "layout": {
+            "anyOf": [
+              {
+                "items": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/WorkflowPosition"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "maxItems": 4,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Layout"
+          },
           "objective": {
             "maxLength": 4000,
             "minLength": 1,
@@ -3162,6 +3228,28 @@
             "title": "Handoffs",
             "type": "array"
           },
+          "layout": {
+            "anyOf": [
+              {
+                "items": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/WorkflowPosition"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "maxItems": 4,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Layout"
+          },
           "objective": {
             "maxLength": 4000,
             "minLength": 1,
@@ -3253,6 +3341,29 @@
           "target"
         ],
         "title": "WorkflowEdge",
+        "type": "object"
+      },
+      "WorkflowPosition": {
+        "additionalProperties": false,
+        "properties": {
+          "x": {
+            "maximum": 704.0,
+            "minimum": 0.0,
+            "title": "X",
+            "type": "integer"
+          },
+          "y": {
+            "maximum": 416.0,
+            "minimum": 0.0,
+            "title": "Y",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "x",
+          "y"
+        ],
+        "title": "WorkflowPosition",
         "type": "object"
       },
       "Workspace": {

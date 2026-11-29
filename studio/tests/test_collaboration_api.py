@@ -72,17 +72,23 @@ class CollaborationApiTests(StudioApiTestCase):
             )
             self.assertEqual(rejected.status_code, 422, rejected.text)
         edges = [{"source": 0, "target": 2}, {"source": 1, "target": 2}]
+        layout = [{"x": 400, "y": 80}, None, {"x": 20, "y": 180}]
+        invalid_layout = await self.client.post(
+            endpoint, headers=headers, json={**body, "handoffs": edges, "layout": layout[:2]}
+        )
+        self.assertEqual(invalid_layout.status_code, 422)
         with patch(
             "studio.backend.collaboration.text_turn",
             return_value=("COMPLETED", "Reviewed content", {}),
         ) as execute:
             created = await self.client.post(
-                endpoint, headers=headers, json={**body, "handoffs": edges}
+                endpoint, headers=headers, json={**body, "handoffs": edges, "layout": layout}
             )
             self.assertEqual(created.status_code, 201, created.text)
             execute.assert_not_called()
             session = created.json()
             self.assertEqual(session["handoffs"], edges)
+            self.assertEqual(session["layout"], layout)
             path = endpoint + "/" + session["id"]
             plan = (
                 await self.client.get("/api/v1/agents/text-assistant/playground", headers=headers)
@@ -133,7 +139,9 @@ class CollaborationApiTests(StudioApiTestCase):
         ) as restarted:
             token = (await restarted.get("/api/v1/session")).json()["token"]
             auth = {"Origin": "http://127.0.0.1", "X-Studio-Token": token}
-            self.assertEqual((await restarted.get(path, headers=auth)).json()["handoffs"], edges)
+            persisted = (await restarted.get(path, headers=auth)).json()
+            self.assertEqual(persisted["handoffs"], edges)
+            self.assertEqual(persisted["layout"], layout)
 
     async def test_collaboration_manual_contributions_and_persistence(self):
         headers = await self.headers()

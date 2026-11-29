@@ -4,6 +4,7 @@ __pycache__/
 .env
 .env.*
 !.env.example
+.vscode
 artifacts/
 work/local/
 .claude/settings.local.json

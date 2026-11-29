@@ -23,7 +23,7 @@ from .models import (
     OrganizationTeamEdit,
 )
 from .service import agent_names
-from .workflow import validate_handoffs
+from .workflow import validate_handoffs, validate_layout
 
 PATH = ".agent-state/studio-organizations.sqlite3"
 KEY = "organizations:v1"
@@ -83,6 +83,7 @@ class Organizations:
             if len(set(team.role_ids)) != len(team.role_ids) or not roles.issuperset(team.role_ids):
                 raise ManagementError("Select distinct roles from the role library")
             validate_handoffs(team.handoffs, len(team.role_ids))
+            validate_layout(team.layout, len(team.role_ids))
 
     @staticmethod
     def validate_text(name: str, description: str) -> None:
@@ -136,12 +137,20 @@ class Organizations:
             upsert(catalog.roles, entry, request.id, ROLE_CAPACITY)
         elif isinstance(request, OrganizationTeamEdit):
             team = request.team
+            layout = team.layout
+            if request.id and "layout" not in team.model_fields_set:
+                previous = next((item for item in catalog.teams if item.id == request.id), None)
+                if previous and previous.layout:
+                    count = len(team.role_ids)
+                    positions = (previous.layout + [None] * count)[:count]
+                    layout = positions if any(positions) else None
             entry_team = OrganizationTeam(
                 id=request.id or secrets.token_hex(16),
                 title=team.title.strip(),
                 objective=team.objective.strip(),
                 role_ids=team.role_ids,
                 handoffs=team.handoffs,
+                layout=layout,
             )
             upsert(catalog.teams, entry_team, request.id, TEAM_CAPACITY)
         else:

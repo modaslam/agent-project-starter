@@ -43,9 +43,11 @@ Studio assumes a single trusted local developer and repository. Browser mutation
 
 Phase 18 decision. Store reusable role definitions and named teams in one revisioned catalog record in a dedicated local SQLite database. Teams reference stable role IDs in slot order and store optional DAG edges validated by the collaboration graph rules. Catalog changes are atomic, and deletion of a referenced role is rejected. Agent lifecycle changes may leave a role with an unavailable agent. Preserve the catalog so the role can be reassigned. Starting from a team stages an editable copy whose eventual session uses the existing creation and contribution endpoints. Saved sessions retain their copied roles and run history. The catalog adds configuration only, with provider execution still driven by explicit role contributions.
 
+Phase 19 decision. Store optional bounded integer positions by role slot alongside the existing handoff graph. An absent or null position uses automatic placement. Teams and collaborations save positions through their existing revision and creation APIs. Team edits that omit the new field preserve existing slot positions, and an explicit null resets the layout. Layout is presentation metadata and does not take part in dependency validation or execution gating. The saved collaboration diagram selects the same role detail view as the role list, including blocking predecessors and recorded contribution events.
+
 ## Future milestones (proposed)
 
-The project roadmap is maintained in [PROJECT_CONTEXT.md](../../PROJECT_CONTEXT.md#planned-development-roadmap). Phases 19–24 are proposed and require separate design.
+The project roadmap is maintained in [PROJECT_CONTEXT.md](../../PROJECT_CONTEXT.md#planned-development-roadmap). Phases 20–24 are proposed and require separate design.
 
 - Phase 12.1 (implemented): direct, explicitly approved automated judging of supplied text responses, reusing the existing judge and keeping human reviews independent. One bounded request evaluates a single selected case. Structured results are persisted with optional judge metadata in the existing immutable review store. The demo returns unverified criteria; no agent or tool execution or release approval occurs.
 - Phase 13 (implemented): optional structured presentation with a bounded versioned JSON contract, closed React component library, inert fallback and local form drafts. OpenUI evaluated, not installed.

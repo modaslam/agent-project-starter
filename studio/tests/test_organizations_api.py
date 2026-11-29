@@ -31,9 +31,13 @@ class OrganizationsApiTests(StudioApiTestCase):
         reviewer_id = second["roles"][1]["id"]
         revision = second["revision"]
         team = {"title": "Memo team", "objective": "Improve a short memo"}
+        layout = [None, {"x": 80, "y": 160}]
         for invalid_fields in (
             {"role_ids": [author_id, author_id]},
             {"role_ids": [author_id, "0" * 32]},
+            {"role_ids": [author_id, reviewer_id], "layout": [None]},
+            {"role_ids": [author_id, reviewer_id], "layout": [None, {"x": 705, "y": 160}]},
+            {"role_ids": [author_id, reviewer_id], "layout": [None, {"x": 80, "y": True}]},
             {
                 "role_ids": [author_id, reviewer_id],
                 "handoffs": [{"source": 0, "target": 1}, {"source": 1, "target": 0}],
@@ -49,10 +53,12 @@ class OrganizationsApiTests(StudioApiTestCase):
                 **team,
                 "role_ids": [author_id, reviewer_id],
                 "handoffs": [{"source": 0, "target": 1}],
+                "layout": layout,
             },
         )
         self.assertEqual(saved.status_code, 200)
         catalog = saved.json()
+        self.assertEqual(catalog["teams"][0]["layout"], layout)
         revision = catalog["revision"]
         blocked = await save("delete", revision, kind="role", id=author_id, confirmation="Author")
         self.assertEqual(blocked.status_code, 409)
@@ -75,7 +81,23 @@ class OrganizationsApiTests(StudioApiTestCase):
         self.assertFalse((self.root / ".agent-state/studio-collaboration.sqlite3").exists())
 
         team_id = catalog["teams"][0]["id"]
-        revision = catalog["revision"]
+        edited = await save(
+            "teams",
+            catalog["revision"],
+            id=team_id,
+            team={**team, "role_ids": [author_id, reviewer_id]},
+        )
+        self.assertEqual(edited.status_code, 200)
+        self.assertEqual(edited.json()["teams"][0]["layout"], layout)
+        reset = await save(
+            "teams",
+            edited.json()["revision"],
+            id=team_id,
+            team={**team, "role_ids": [author_id, reviewer_id], "layout": None},
+        )
+        self.assertEqual(reset.status_code, 200)
+        self.assertIsNone(reset.json()["teams"][0]["layout"])
+        revision = reset.json()["revision"]
         self.assertEqual(
             (
                 await save("delete", revision, kind="team", id=team_id, confirmation="wrong")
