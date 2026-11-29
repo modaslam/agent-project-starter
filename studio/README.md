@@ -200,6 +200,8 @@ Use **Show collection** to browse a group in Knowledge, or **Search collection**
 
 Choose **Import file** to open a UTF-8 `.txt`, `.md`, or `.markdown` file in the document editor. Review the text, title, and source filename, then save it as a local note. Studio accepts up to 12,000 characters per document.
 
+For a PDF with selectable text, choose a page and select **Review page**. Each saved page becomes a separate note with the original filename and page number in its source. The same source appears in chunk previews and retrieval. Studio extracts text locally and keeps the upload in memory for the preview. Limits are 2 MiB, 40 pages, and 120,000 extracted characters per PDF. Blank pages and pages over the note limit are skipped. Password-protected PDFs are rejected, and scanned pages require OCR before import.
+
 Choose **Preview chunks** and expand entries to see exactly what Studio would index. Approve the build when satisfied. The approval applies to the previewed revision, so edits require a fresh preview. Retrieval results show the document title and source. Semantic and hybrid results also show the chunk's starting character.
 
 Under **Chunking**, set a size of 400–2,000 characters and overlap of 0–400 characters. Consecutive chunks must start at least 400 characters apart. Preview and approve the rebuild to activate both values together. Older indexes use the defaults of 1,000 characters and 200 overlap. Clearing an index also restores these chunking defaults.

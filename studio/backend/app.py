@@ -14,13 +14,14 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from runtime.definitions import ROOT, toolset_names
 
-from . import evaluation, knowledge, lifecycle, vectors
+from . import evaluation, knowledge, lifecycle, pdf_import, vectors
 from .collaboration import Collaborations
 from .conversations import Conversations
 from .credentials import Provider, inventory, update
 from .discovery import Catalog
 from .management import ManagementError, create_agent, save_config, save_instructions, snapshot
 from .models import (
+    PDF_MAX_BASE64,
     AgentCreate,
     AgentCreated,
     AgentEditor,
@@ -49,6 +50,8 @@ from .models import (
     KnowledgeIndex,
     KnowledgeIndexChange,
     KnowledgeIndexPreview,
+    KnowledgePdfImport,
+    KnowledgePdfPreview,
     KnowledgeRemove,
     KnowledgeResults,
     KnowledgeRetrieval,
@@ -150,7 +153,11 @@ def create_app(root: Path = ROOT, *, serve_frontend: bool = True) -> FastAPI:
                 content_length = int(request.headers.get("content-length", "-1"))
             except ValueError:
                 content_length = -1
-            limit = 1048576 if request.url.path == "/api/v1/playground/history/import" else 262144
+            limit = 262144
+            if request.url.path == "/api/v1/playground/history/import":
+                limit = 1048576
+            elif request.url.path == "/api/v1/knowledge/pdf-preview":
+                limit = PDF_MAX_BASE64 + 32
             if not 0 <= content_length <= limit or request.headers.get("transfer-encoding"):
                 return JSONResponse({"detail": "Request body size is unsupported"}, status_code=413)
             if (
@@ -167,6 +174,16 @@ def create_app(root: Path = ROOT, *, serve_frontend: bool = True) -> FastAPI:
             "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'"
         )
         return response
+
+    @app.post("/api/v1/knowledge/pdf-preview", operation_id="previewKnowledgePdf")
+    def preview_knowledge_pdf(body: KnowledgePdfImport, request: Request) -> KnowledgePdfPreview:
+        require_token(request, mutation=True)
+        try:
+            return pdf_import.preview(root, body.content)
+        except ManagementError:
+            raise
+        except (ValueError, OSError, RuntimeError):
+            raise HTTPException(status_code=409, detail="Unable to prepare PDF preview") from None
 
     @app.get("/api/v1/health", response_model=Health, operation_id="getHealth")
     def health() -> Health:

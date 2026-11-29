@@ -52,6 +52,7 @@ class StudioApiTests(StudioApiTestCase):
             set(schema["paths"]),
             {
                 "/api/v1/health",
+                "/api/v1/knowledge/pdf-preview",
                 "/api/v1/workspace",
                 "/api/v1/agents/{name}/readiness",
                 "/api/v1/session",
@@ -134,6 +135,7 @@ class StudioApiTests(StudioApiTestCase):
                 ("/api/v1/agents/{name}/knowledge", "put"),
                 ("/api/v1/agents/{name}/knowledge/remove", "post"),
                 ("/api/v1/agents/{name}/knowledge/search", "post"),
+                ("/api/v1/knowledge/pdf-preview", "post"),
                 ("/api/v1/agents/{name}/knowledge/index", "post"),
                 ("/api/v1/agents/{name}/knowledge/retrieval-settings", "put"),
                 ("/api/v1/agents/{name}/knowledge/retrieve", "post"),

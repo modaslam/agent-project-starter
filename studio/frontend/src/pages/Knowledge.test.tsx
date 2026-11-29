@@ -10,6 +10,7 @@ import {
   searchKnowledge,
   changeKnowledgeIndex,
   previewKnowledgeIndex,
+  previewKnowledgePdf,
   saveRetrievalPreferences,
   retrieveKnowledge,
   startPlaygroundRun,
@@ -20,6 +21,27 @@ vi.mock('../api/client');
 setupStudioTests();
 
 describe('Knowledge', () => {
+  it('opens a selected PDF page as a draft with its source page number', async () => {
+    vi.mocked(getKnowledge).mockResolvedValue({ revision: 'a'.repeat(64), documents: [] });
+    vi.mocked(previewKnowledgePdf).mockResolvedValue({
+      page_count: 3,
+      pages: [
+        { page: 1, text: 'Introduction' },
+        { page: 3, text: 'Product warranty' },
+      ],
+    });
+    renderStudio('/knowledge');
+    const picker = await screen.findByLabelText('Import text, Markdown or PDF');
+    fireEvent.change(picker, { target: { files: [new File(['%PDF-synthetic'], 'guide.pdf')] } });
+    fireEvent.change(await screen.findByLabelText('PDF page'), { target: { value: '3' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Review page' }));
+    expect(screen.getByLabelText<HTMLInputElement>('Source').value).toBe('guide.pdf (page 3)');
+    expect(screen.getByLabelText<HTMLTextAreaElement>('Document text').value).toBe(
+      'Product warranty',
+    );
+    expect(saveKnowledge).not.toHaveBeenCalled();
+    expect(changeKnowledgeIndex).not.toHaveBeenCalled();
+  });
   it('saves retrieval defaults and shows them in the search controls', async () => {
     vi.mocked(getKnowledge).mockResolvedValue({ revision: 'a'.repeat(64), documents: [] });
     const previous = {
@@ -64,7 +86,7 @@ describe('Knowledge', () => {
   it('loads a UTF-8 Markdown file into an editable draft without saving or indexing', async () => {
     vi.mocked(getKnowledge).mockResolvedValue({ revision: 'a'.repeat(64), documents: [] });
     renderStudio('/knowledge');
-    const picker = await screen.findByLabelText('Import text or Markdown');
+    const picker = await screen.findByLabelText('Import text, Markdown or PDF');
     const openPicker = vi.spyOn(picker, 'click');
     fireEvent.click(screen.getByRole('button', { name: 'Import file' }));
     expect(openPicker).toHaveBeenCalledOnce();

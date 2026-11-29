@@ -112,6 +112,26 @@ class KnowledgeCollection(BaseModel):
     documents: list[KnowledgeDocument]
 
 
+PDF_MAX_BYTES = 2 * 1024 * 1024
+PDF_MAX_BASE64 = 4 * ((PDF_MAX_BYTES + 2) // 3)
+PDF_MAX_PAGES = 40
+
+
+class KnowledgePdfImport(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    content: str = Field(min_length=8, max_length=PDF_MAX_BASE64)
+
+
+class KnowledgePdfPage(BaseModel):
+    page: int = Field(ge=1, le=PDF_MAX_PAGES)
+    text: str = Field(min_length=1, max_length=12000)
+
+
+class KnowledgePdfPreview(BaseModel):
+    page_count: int = Field(ge=1, le=PDF_MAX_PAGES)
+    pages: list[KnowledgePdfPage] = Field(min_length=1, max_length=PDF_MAX_PAGES)
+
+
 class KnowledgeEdit(KnowledgeContent):
     revision: str = Field(pattern=r"^[a-f0-9]{64}$")
     id: str | None = Field(default=None, pattern=r"^[a-f0-9]{32}$")

@@ -2086,6 +2086,69 @@
         "title": "KnowledgeIndexPreview",
         "type": "object"
       },
+      "KnowledgePdfImport": {
+        "additionalProperties": false,
+        "properties": {
+          "content": {
+            "maxLength": 2796204,
+            "minLength": 8,
+            "title": "Content",
+            "type": "string"
+          }
+        },
+        "required": [
+          "content"
+        ],
+        "title": "KnowledgePdfImport",
+        "type": "object"
+      },
+      "KnowledgePdfPage": {
+        "properties": {
+          "page": {
+            "maximum": 40.0,
+            "minimum": 1.0,
+            "title": "Page",
+            "type": "integer"
+          },
+          "text": {
+            "maxLength": 12000,
+            "minLength": 1,
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "page",
+          "text"
+        ],
+        "title": "KnowledgePdfPage",
+        "type": "object"
+      },
+      "KnowledgePdfPreview": {
+        "properties": {
+          "page_count": {
+            "maximum": 40.0,
+            "minimum": 1.0,
+            "title": "Page Count",
+            "type": "integer"
+          },
+          "pages": {
+            "items": {
+              "$ref": "#/components/schemas/KnowledgePdfPage"
+            },
+            "maxItems": 40,
+            "minItems": 1,
+            "title": "Pages",
+            "type": "array"
+          }
+        },
+        "required": [
+          "page_count",
+          "pages"
+        ],
+        "title": "KnowledgePdfPreview",
+        "type": "object"
+      },
       "KnowledgeRemove": {
         "additionalProperties": false,
         "properties": {
@@ -5101,6 +5164,44 @@
           }
         },
         "summary": "Health"
+      }
+    },
+    "/api/v1/knowledge/pdf-preview": {
+      "post": {
+        "operationId": "previewKnowledgePdf",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/KnowledgePdfImport"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KnowledgePdfPreview"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Preview Knowledge Pdf"
       }
     },
     "/api/v1/live": {

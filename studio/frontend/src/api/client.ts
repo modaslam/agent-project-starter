@@ -52,6 +52,7 @@ export type KnowledgeEdit = components['schemas']['KnowledgeEdit'];
 export type KnowledgeHit = components['schemas']['KnowledgeHit'];
 export type KnowledgeIndex = components['schemas']['KnowledgeIndex'];
 export type KnowledgeIndexPreview = components['schemas']['KnowledgeIndexPreview'];
+export type KnowledgePdfPreview = components['schemas']['KnowledgePdfPreview'];
 export type ChunkingSettings = components['schemas']['ChunkingSettings'];
 export type RetrievalHit = components['schemas']['RetrievalHit'];
 export type RetrievalMode = components['schemas']['KnowledgeRetrieval']['mode'];
@@ -403,6 +404,15 @@ export async function getKnowledgeIndex(
     signal,
   });
   if (!result.data) throw apiError(result.error, 'Could not load vector index.');
+  return result.data;
+}
+
+export async function previewKnowledgePdf(content: string): Promise<KnowledgePdfPreview> {
+  const result = await api.POST('/api/v1/knowledge/pdf-preview', {
+    body: { content },
+    headers: await sessionHeaders(),
+  });
+  if (!result.data) throw apiError(result.error, 'Could not read the PDF.');
   return result.data;
 }
 

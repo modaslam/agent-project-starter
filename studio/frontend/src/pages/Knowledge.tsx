@@ -6,6 +6,8 @@ import {
   getKnowledge,
   type KnowledgeDocument,
   type KnowledgeEdit,
+  type KnowledgePdfPreview,
+  previewKnowledgePdf,
   removeKnowledge,
   saveKnowledge,
 } from '../api/client';
@@ -16,6 +18,8 @@ import { Badge, ErrorPanel, Loading } from '../components/ui';
 import { KnowledgeIndexPanel, RetrievalPreview } from '../components/RetrievalPreview';
 
 const documentLimit = 12000;
+const pdfLimit = 2 * 1024 * 1024;
+const shorten = (value: string, length: number) => Array.from(value).slice(0, length).join('');
 
 function Collection({ name, onEditing }: { name: string; onEditing: (editing: boolean) => void }) {
   const client = useQueryClient();
@@ -25,6 +29,8 @@ function Collection({ name, onEditing }: { name: string; onEditing: (editing: bo
     queryFn: ({ signal }) => getKnowledge(name, signal),
   });
   const [draft, setDraft] = useState<KnowledgeEdit>();
+  const [pdf, setPdf] = useState<KnowledgePdfPreview & { filename: string }>();
+  const [pdfPage, setPdfPage] = useState('');
   const [documentCollection, setDocumentCollection] = useState('');
   const collectionOptions = useId();
   const fileInput = useRef<HTMLInputElement>(null);
@@ -48,42 +54,66 @@ function Collection({ name, onEditing }: { name: string; onEditing: (editing: bo
     setError(undefined);
     setSuccess(undefined);
   }
+  function stageImport(filename: string, text: string, page?: number) {
+    if (!query.data) return;
+    setError(undefined);
+    setSuccess(undefined);
+    setRemoving(false);
+    onEditing(true);
+    const title = filename.replace(/\.[^.]+$/, '').trim() || 'Imported document';
+    const suffix = page === undefined ? '' : ` (page ${page})`;
+    setDraft({
+      revision: query.data.revision,
+      id: null,
+      title: shorten(title, 120 - suffix.length) + suffix,
+      source: shorten(filename, 300 - suffix.length) + suffix,
+      text,
+    });
+  }
   async function importDocument(file: File) {
     if (!query.data || busy || draft) return;
     setError(undefined);
     setSuccess(undefined);
-    if (!/\.(txt|md|markdown)$/i.test(file.name) || file.size > documentLimit * 4 + 3) {
-      setError('Choose a text or Markdown file with up to 12,000 characters.');
+    const isPdf = /\.pdf$/i.test(file.name);
+    if (!isPdf && (!/\.(txt|md|markdown)$/i.test(file.name) || file.size > documentLimit * 4 + 3)) {
+      setError('Choose a PDF or a text or Markdown file with up to 12,000 characters.');
       return;
     }
+    if (isPdf && file.size > pdfLimit) {
+      setError('Choose a PDF up to 2 MiB.');
+      return;
+    }
+    setPdf(undefined);
     setBusy(true);
     onEditing(true);
     try {
-      const text = new TextDecoder('utf-8', { fatal: true }).decode(await file.arrayBuffer());
-      if (!text.trim() || Array.from(text).length > documentLimit || text.includes('\0')) {
-        setError('Use nonempty text of up to 12,000 characters.');
-        onEditing(false);
-        return;
-      }
       const filename = Array.from(file.name, (character) => {
         const code = character.charCodeAt(0);
         return code < 32 || code === 127 ? ' ' : character;
       })
         .join('')
         .trim();
-      setRemoving(false);
-      setDraft({
-        revision: query.data.revision,
-        id: null,
-        title:
-          Array.from(filename.replace(/\.[^.]+$/, '').trim())
-            .slice(0, 120)
-            .join('') || 'Imported document',
-        source: Array.from(filename).slice(0, 300).join(''),
-        text,
-      });
-    } catch {
-      setError('Could not read the file as UTF-8 text.');
+      const bytes = await file.arrayBuffer();
+      if (isPdf) {
+        let binary = '';
+        for (const byte of new Uint8Array(bytes)) binary += String.fromCharCode(byte);
+        const result = await previewKnowledgePdf(btoa(binary));
+        setPdf({ ...result, filename });
+        setPdfPage(String(result.pages[0]?.page ?? ''));
+        onEditing(false);
+        return;
+      }
+      const text = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+      if (!text.trim() || Array.from(text).length > documentLimit || text.includes('\0')) {
+        setError('Use nonempty text of up to 12,000 characters.');
+        onEditing(false);
+        return;
+      }
+      stageImport(filename, text);
+    } catch (cause) {
+      setError(
+        isPdf && cause instanceof Error ? cause.message : 'Could not read the file as UTF-8 text.',
+      );
       onEditing(false);
     } finally {
       setBusy(false);
@@ -162,8 +192,8 @@ function Collection({ name, onEditing }: { name: string; onEditing: (editing: bo
             ref={fileInput}
             type="file"
             hidden
-            aria-label="Import text or Markdown"
-            accept=".txt,.md,.markdown"
+            aria-label="Import text, Markdown or PDF"
+            accept=".txt,.md,.markdown,.pdf"
             disabled={busy || !!draft || query.data.documents.length >= 24}
             onChange={(event) => {
               const file = event.currentTarget.files?.[0];
@@ -201,8 +231,54 @@ function Collection({ name, onEditing }: { name: string; onEditing: (editing: bo
             </button>
           </div>
           <p className="form-description">
-            Import a UTF-8 text or Markdown file to review before saving.
+            Import a UTF-8 text file, Markdown, or a PDF with selectable text.
           </p>
+          {pdf && !draft && (
+            <div className="playground-form">
+              <Field
+                label="PDF page"
+                help={
+                  pdf.pages.length +
+                  ' of ' +
+                  pdf.page_count +
+                  ' pages available. Empty pages and pages over 12,000 characters are skipped.'
+                }
+              >
+                <select
+                  value={pdfPage}
+                  disabled={busy}
+                  onChange={(event) => setPdfPage(event.target.value)}
+                >
+                  {pdf.pages.map(({ page }) => (
+                    <option key={page} value={page}>
+                      Page {page}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+              <div className="provider-actions">
+                <button
+                  type="button"
+                  className="button primary"
+                  disabled={busy || query.data.documents.length >= 24}
+                  onClick={() => {
+                    const page = pdf.pages.find((item) => String(item.page) === pdfPage);
+                    if (page) stageImport(pdf.filename, page.text, page.page);
+                  }}
+                >
+                  Review page
+                </button>
+                <button
+                  type="button"
+                  className="button secondary"
+                  disabled={busy}
+                  onClick={() => setPdf(undefined)}
+                >
+                  Close PDF preview
+                </button>
+              </div>
+            </div>
+          )}
           {collections.length > 0 && (
             <Field label="Show collection">
               <select

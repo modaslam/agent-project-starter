@@ -286,6 +286,8 @@ Retrieval preferences use a separate revisioned record in the agent's local vect
 
 Chunking settings are stored in the vector snapshot alongside the derived vectors. The preview identifies the document revision and proposed settings. The rebuild validates both before replacing the snapshot, and search uses the same chunking function to reproduce the reviewed excerpts. Existing snapshots use the original defaults.
 
+PDF text preview uses a bounded local extraction subprocess in `studio/backend/pdf_import.py`. The reader returns original page numbers, and Studio stages a selected page as a note with the filename and page number in its source. The existing save and index approval flow applies to those notes.
+
 ## Planned development roadmap
 
 Status: Phase 19 implements workflow layout and inspection for local Collaboration. Phases 20–24 are proposed follow-up milestones requiring separate design and verification.
@@ -302,12 +304,12 @@ Status: Phase 19 implements workflow layout and inspection for local Collaborati
 | 17.2 | Official tooling and chat integration (implemented) | Upstream coding skill, official spec/prompt generator and examples, native composer controls, reviewed correction drafts; retain Studio's direct provider and persisted conversation lifecycle. |
 | 18 | Agent organizations (implemented) | Persistent specialist teams, reusable roles and team configurations for benign tasks. |
 | 19 | Workflow improvements (implemented) | Drag-and-drop and keyboard layout, reusable team configurations, and graph-based inspection of role dependencies and saved execution details. |
-| 20 | Advanced knowledge management (in progress) | Text and Markdown import, reviewed and configurable chunking, named collections, and retrieval settings are implemented. Additional formats remain proposed. |
+| 20 | Advanced knowledge management (implemented) | Text, Markdown, and selectable-text PDF import, reviewed and configurable chunking, named collections, and retrieval settings. OCR is deferred. |
 | 21 | Model management (proposed) | Evaluate local model support and additional provider integrations. |
 | 22 | Cost and performance analytics (proposed) | Reported usage, cost estimates, latency and model comparisons. |
 | 23 | Agent versioning (proposed) | Configuration snapshots, instruction history, reviewed rollback and comparisons. |
 | 24 | Import and export (proposed) | Validated portable agents, team configurations, workflows and knowledge bundles. |
 
-Phase 20 is in progress. Additional document formats are proposed follow-ups. Live-provider and browser acceptance and remote CI verification remain pending. See [ADR 0002](docs/decisions/0002-agent-studio.md).
+Phase 21 is the next proposed milestone. Live-provider and browser acceptance and remote CI verification remain pending. See [ADR 0002](docs/decisions/0002-agent-studio.md).
 
 Phase 12.1 adds an explicitly triggered single-case judge endpoint and an automated assessment section in Evaluations. The existing CLI judge validates structured scores, with null representing unverified criteria. Immutable review snapshots retain provider, model, rubric identity, threshold, scores and rationales; manual review records remain readable. Demo never scores quality. Live judging requires per-request approval, uses no tools, and evaluates only the selected case and supplied answer. Failed judge responses do not create reviews.
