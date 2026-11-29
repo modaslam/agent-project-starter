@@ -1,4 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { ExternalLink } from 'lucide-react';
 import { useId, useState } from 'react';
 import type {
   AnalyticsPrice,
@@ -9,16 +10,23 @@ import type {
 import { saveAnalyticsPricing } from '../../api/client';
 import { Field, FormMessage } from '../../components/forms';
 import { modelKey, money, providerLabels } from './metrics';
+import { bundledModelIds, type effectivePrices, pricingCheckedOn, pricingPages } from './prices';
 
-const blank = { provider: 'openai' as const, model: '', input: '', output: '' };
-
-export function Pricing({ pricing, runs }: { pricing: AnalyticsPricing; runs: AnalyticsRun[] }) {
+export function Pricing({
+  pricing,
+  runs,
+  prices,
+}: {
+  pricing: AnalyticsPricing;
+  runs: AnalyticsRun[];
+  prices: ReturnType<typeof effectivePrices>;
+}) {
   const client = useQueryClient();
   const list = useId();
-  const [provider, setProvider] = useState<AnalyticsPrice['provider']>(blank.provider);
-  const [model, setModel] = useState(blank.model);
-  const [input, setInput] = useState(blank.input);
-  const [output, setOutput] = useState(blank.output);
+  const [provider, setProvider] = useState<AnalyticsPrice['provider']>('openai');
+  const [model, setModel] = useState('');
+  const [input, setInput] = useState<string>();
+  const [output, setOutput] = useState<string>();
   const [notice, setNotice] = useState<string>();
   const mutation = useMutation({
     mutationFn: (prices: AnalyticsPrice[]) =>
@@ -27,24 +35,40 @@ export function Pricing({ pricing, runs }: { pricing: AnalyticsPricing; runs: An
       client.setQueryData<Awaited<ReturnType<typeof getAnalytics>>>(['analytics'], (snapshot) =>
         snapshot ? { ...snapshot, pricing: updated } : snapshot,
       );
+      setInput(undefined);
+      setOutput(undefined);
       setNotice('Model prices updated.');
     },
   });
-  const suggestions = Array.from(
-    new Set(runs.flatMap((run) => (run.provider === provider && run.model ? [run.model] : []))),
-  ).sort();
+  const bundled = bundledModelIds(provider);
+  const suggestions = [
+    ...new Set([
+      ...bundled,
+      ...runs.flatMap((run) => (run.provider === provider && run.model ? [run.model] : [])),
+    ]),
+  ].sort();
   const selected = model.trim();
-  const exists = pricing.prices.some(
-    (price) => price.provider === provider && price.model === selected,
-  );
+  const modelPrice = prices.get(modelKey({ provider, model: selected }));
+  const inputValue = input ?? modelPrice?.input_per_million.toString() ?? '';
+  const outputValue = output ?? modelPrice?.output_per_million.toString() ?? '';
+
+  function chooseModel(nextProvider: AnalyticsPrice['provider'], nextModel: string) {
+    setProvider(nextProvider);
+    setModel(nextModel);
+    setInput(undefined);
+    setOutput(undefined);
+  }
   return (
     <details className="card analytics-pricing">
       <summary>Model pricing</summary>
       <div className="analytics-pricing-body">
         <p className="form-description">
-          Enter USD per million tokens for each paid model. Current rates apply to all matching runs
-          in this view. Estimates use standard token rates and exclude discounts, other charges, and
-          local compute costs.
+          Studio uses bundled standard rates when available. Enter custom rates in USD per million
+          tokens. The selected rate applies to all matching runs. Estimates exclude discounts, other
+          charges, and local compute costs.
+        </p>
+        <p className="form-description">
+          Bundled rates checked <time dateTime={pricingCheckedOn}>{pricingCheckedOn}</time>.
         </p>
         {pricing.prices.length > 0 && (
           <div className="analytics-table-wrap">
@@ -76,10 +100,7 @@ export function Pricing({ pricing, runs }: { pricing: AnalyticsPricing; runs: An
                           onClick={() => {
                             mutation.reset();
                             setNotice(undefined);
-                            setProvider(price.provider);
-                            setModel(price.model);
-                            setInput(String(price.input_per_million));
-                            setOutput(String(price.output_per_million));
+                            chooseModel(price.provider, price.model);
                           }}
                         >
                           Edit
@@ -87,14 +108,20 @@ export function Pricing({ pricing, runs }: { pricing: AnalyticsPricing; runs: An
                         <button
                           type="button"
                           className="button secondary"
-                          aria-label={`Remove price for ${providerLabels[price.provider]} ${price.model}`}
+                          aria-label={`${
+                            bundledModelIds(price.provider).includes(price.model)
+                              ? 'Use bundled rate'
+                              : 'Remove price'
+                          } for ${providerLabels[price.provider]} ${price.model}`}
                           disabled={mutation.isPending}
                           onClick={() => {
                             setNotice(undefined);
                             mutation.mutate(pricing.prices.filter((entry) => entry !== price));
                           }}
                         >
-                          Remove
+                          {bundledModelIds(price.provider).includes(price.model)
+                            ? 'Use bundled rate'
+                            : 'Remove'}
                         </button>
                       </div>
                     </td>
@@ -108,13 +135,13 @@ export function Pricing({ pricing, runs }: { pricing: AnalyticsPricing; runs: An
           className="analytics-price-form"
           onSubmit={(event) => {
             event.preventDefault();
-            if (mutation.isPending || !selected || !input || !output) return;
+            if (mutation.isPending || !selected || !inputValue || !outputValue) return;
             setNotice(undefined);
             const next: AnalyticsPrice = {
               provider,
               model: selected,
-              input_per_million: Number(input),
-              output_per_million: Number(output),
+              input_per_million: Number(inputValue),
+              output_per_million: Number(outputValue),
             };
             mutation.mutate([
               ...pricing.prices.filter((price) => modelKey(price) !== modelKey(next)),
@@ -127,8 +154,7 @@ export function Pricing({ pricing, runs }: { pricing: AnalyticsPricing; runs: An
               <select
                 value={provider}
                 onChange={(event) => {
-                  setProvider(event.target.value === 'claude' ? 'claude' : 'openai');
-                  setModel('');
+                  chooseModel(event.target.value === 'claude' ? 'claude' : 'openai', '');
                 }}
               >
                 <option value="openai">OpenAI</option>
@@ -141,7 +167,7 @@ export function Pricing({ pricing, runs }: { pricing: AnalyticsPricing; runs: An
                 required
                 maxLength={128}
                 value={model}
-                onChange={(event) => setModel(event.target.value)}
+                onChange={(event) => chooseModel(provider, event.target.value)}
               />
             </Field>
             <datalist id={list}>
@@ -156,7 +182,7 @@ export function Pricing({ pricing, runs }: { pricing: AnalyticsPricing; runs: An
                 max="1000000"
                 step="any"
                 required
-                value={input}
+                value={inputValue}
                 onChange={(event) => setInput(event.target.value)}
               />
             </Field>
@@ -167,14 +193,28 @@ export function Pricing({ pricing, runs }: { pricing: AnalyticsPricing; runs: An
                 max="1000000"
                 step="any"
                 required
-                value={output}
+                value={outputValue}
                 onChange={(event) => setOutput(event.target.value)}
               />
             </Field>
           </fieldset>
-          <button className="button primary" type="submit" disabled={mutation.isPending}>
-            {exists ? 'Update price' : 'Add price'}
-          </button>
+          <div className="provider-actions">
+            <button className="button primary" type="submit" disabled={mutation.isPending}>
+              {modelPrice?.source === 'custom'
+                ? 'Update price'
+                : modelPrice?.source === 'bundled'
+                  ? 'Save custom price'
+                  : 'Add price'}
+            </button>
+            <a
+              className="button secondary"
+              href={pricingPages[provider]}
+              target="_blank"
+              rel="noreferrer"
+            >
+              {providerLabels[provider]} pricing <ExternalLink size={14} aria-hidden="true" />
+            </a>
+          </div>
         </form>
         <FormMessage error={mutation.error?.message} success={notice} />
       </div>

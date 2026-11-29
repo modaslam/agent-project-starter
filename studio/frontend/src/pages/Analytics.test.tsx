@@ -52,3 +52,49 @@ it('filters sources and updates estimated costs after saving model prices', asyn
   expect(await comparison.findByText('$0.012')).toBeTruthy();
   expect(comparison.getByText('1 of 1 covered')).toBeTruthy();
 });
+
+it('estimates from bundled prices and links to the selected provider’s pricing page', async () => {
+  vi.mocked(getAnalytics).mockResolvedValue({
+    runs: [
+      {
+        source: 'playground',
+        saved_at: new Date().toISOString(),
+        provider: 'openai',
+        model: 'gpt-5-mini',
+        status: 'COMPLETED',
+        input_tokens: 1000,
+        output_tokens: 2000,
+      },
+    ],
+    pricing: { revision: '0'.repeat(32), prices: [] },
+  });
+  vi.mocked(saveAnalyticsPricing).mockImplementation(async (body) => ({
+    ...body,
+    revision: 'a'.repeat(32),
+  }));
+  renderStudio('/analytics');
+  const comparison = within(await screen.findByRole('region', { name: 'Model metrics' }));
+  expect(comparison.getByText('$0.00425')).toBeTruthy();
+  expect(comparison.getByText('Bundled rate')).toBeTruthy();
+  fireEvent.click(screen.getByText('Model pricing'));
+  expect(screen.getByRole('link', { name: 'OpenAI pricing' }).getAttribute('href')).toBe(
+    'https://developers.openai.com/api/docs/pricing',
+  );
+  fireEvent.change(screen.getByLabelText('Pricing provider'), { target: { value: 'claude' } });
+  expect(screen.getByRole('link', { name: 'Claude pricing' }).getAttribute('href')).toBe(
+    'https://platform.claude.com/docs/en/about-claude/pricing',
+  );
+  fireEvent.change(screen.getByLabelText('Pricing provider'), { target: { value: 'openai' } });
+  fireEvent.change(screen.getByLabelText('Model identifier'), { target: { value: 'gpt-5-mini' } });
+  const input = screen.getByLabelText<HTMLInputElement>('Input price');
+  const output = screen.getByLabelText<HTMLInputElement>('Output price');
+  expect(input.value).toBe('0.25');
+  expect(output.value).toBe('2');
+  fireEvent.change(input, { target: { value: '0' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Save custom price' }));
+  expect(await comparison.findByText('$0.004')).toBeTruthy();
+  expect(comparison.queryByText('Bundled rate')).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Use bundled rate for OpenAI gpt-5-mini' }));
+  expect(await comparison.findByText('$0.00425')).toBeTruthy();
+  expect(input.value).toBe('0.25');
+});

@@ -16,6 +16,7 @@ import {
   summarize,
 } from '../features/analytics/metrics';
 import { Pricing } from '../features/analytics/Pricing';
+import { effectivePrices } from '../features/analytics/prices';
 import './Analytics.css';
 
 const dayMs = 86_400_000;
@@ -33,7 +34,7 @@ function AnalyticsReport({ data }: { data: Snapshot }) {
   const [sort, setSort] = useState('count');
   const [trend, setTrend] = useState<TrendMetric>('count');
   const cutoff = Math.floor(Date.now() / dayMs) * dayMs + (1 - Number(days)) * dayMs;
-  const prices = new Map(data.pricing.prices.map((price) => [modelKey(price), price]));
+  const prices = effectivePrices(data.pricing.prices);
   const modelOptions = [...groupBy(data.runs, modelKey).values()].flatMap(([run]) =>
     run ? [run] : [],
   );
@@ -120,7 +121,7 @@ function AnalyticsReport({ data }: { data: Snapshot }) {
           </Field>
         </div>
       </section>
-      <Pricing pricing={data.pricing} runs={data.runs} />
+      <Pricing pricing={data.pricing} runs={data.runs} prices={prices} />
       {runs.length === 0 ? (
         <section className="card analytics-panel">
           <p>{data.runs.length ? 'No runs match these filters.' : 'No model runs recorded yet.'}</p>
@@ -210,6 +211,10 @@ function AnalyticsReport({ data }: { data: Snapshot }) {
                         <small>
                           {number(stats.estimated)} of {number(stats.count)} covered
                         </small>
+                        {stats.estimated > 0 &&
+                          prices.get(modelKey(entry))?.source === 'bundled' && (
+                            <small>Bundled rate</small>
+                          )}
                       </td>
                     </tr>
                   ))}
