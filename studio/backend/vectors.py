@@ -17,9 +17,11 @@ from runtime.storage import SQLiteStore
 from . import knowledge
 from .management import ManagementError, reject_credentials
 from .models import (
+    KnowledgeChunkPreview,
     KnowledgeCollection,
     KnowledgeIndex,
     KnowledgeIndexChange,
+    KnowledgeIndexPreview,
     KnowledgeRetrieval,
     RetrievalHit,
     RetrievalResults,
@@ -77,6 +79,24 @@ def windows(collection: KnowledgeCollection) -> list[tuple[str, int, str]]:
 def normalize(vector: list[float]) -> list[float]:
     norm = math.sqrt(sum(value * value for value in vector))
     return [value / norm for value in vector] if norm else vector
+
+
+def preview(root: Path, name: str) -> KnowledgeIndexPreview:
+    collection = knowledge.collection(root, name)
+    documents = {doc.id: doc for doc in collection.documents}
+    return KnowledgeIndexPreview(
+        revision=collection.revision,
+        chunks=[
+            KnowledgeChunkPreview(
+                id=ident,
+                title=documents[ident].title,
+                source=documents[ident].source,
+                offset=offset,
+                text=text,
+            )
+            for ident, offset, text in windows(collection)
+        ],
+    )
 
 
 def weights(corpus: list[set[str]]) -> dict[str, float]:

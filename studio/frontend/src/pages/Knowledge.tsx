@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { BookOpen, Plus, RefreshCw, Trash2 } from 'lucide-react';
-import { type FormEvent, useState } from 'react';
+import { BookOpen, Plus, RefreshCw, Trash2, Upload } from 'lucide-react';
+import { type FormEvent, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
 import {
   getKnowledge,
@@ -14,6 +14,8 @@ import { Field, FormMessage, useUnsavedWarning } from '../components/forms';
 import { Badge, ErrorPanel, Loading } from '../components/ui';
 import { KnowledgeIndexPanel, RetrievalPreview } from '../components/RetrievalPreview';
 
+const documentLimit = 12000;
+
 function Collection({ name, onEditing }: { name: string; onEditing: (editing: boolean) => void }) {
   const client = useQueryClient();
   const navigate = useNavigate();
@@ -22,6 +24,7 @@ function Collection({ name, onEditing }: { name: string; onEditing: (editing: bo
     queryFn: ({ signal }) => getKnowledge(name, signal),
   });
   const [draft, setDraft] = useState<KnowledgeEdit>();
+  const fileInput = useRef<HTMLInputElement>(null);
   const [removing, setRemoving] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
@@ -40,6 +43,47 @@ function Collection({ name, onEditing }: { name: string; onEditing: (editing: bo
     });
     setError(undefined);
     setSuccess(undefined);
+  }
+  async function importDocument(file: File) {
+    if (!query.data || busy || draft) return;
+    setError(undefined);
+    setSuccess(undefined);
+    if (!/\.(txt|md|markdown)$/i.test(file.name) || file.size > documentLimit * 4 + 3) {
+      setError('Choose a text or Markdown file with up to 12,000 characters.');
+      return;
+    }
+    setBusy(true);
+    onEditing(true);
+    try {
+      const text = new TextDecoder('utf-8', { fatal: true }).decode(await file.arrayBuffer());
+      if (!text.trim() || Array.from(text).length > documentLimit || text.includes('\0')) {
+        setError('Use nonempty text of up to 12,000 characters.');
+        onEditing(false);
+        return;
+      }
+      const filename = Array.from(file.name, (character) => {
+        const code = character.charCodeAt(0);
+        return code < 32 || code === 127 ? ' ' : character;
+      })
+        .join('')
+        .trim();
+      setRemoving(false);
+      setDraft({
+        revision: query.data.revision,
+        id: null,
+        title:
+          Array.from(filename.replace(/\.[^.]+$/, '').trim())
+            .slice(0, 120)
+            .join('') || 'Imported document',
+        source: Array.from(filename).slice(0, 300).join(''),
+        text,
+      });
+    } catch {
+      setError('Could not read the file as UTF-8 text.');
+      onEditing(false);
+    } finally {
+      setBusy(false);
+    }
   }
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -98,6 +142,19 @@ function Collection({ name, onEditing }: { name: string; onEditing: (editing: bo
             <h2>Documents</h2>
             <Badge>{query.data.documents.length} / 24</Badge>
           </div>
+          <input
+            ref={fileInput}
+            type="file"
+            hidden
+            aria-label="Import text or Markdown"
+            accept=".txt,.md,.markdown"
+            disabled={busy || !!draft || query.data.documents.length >= 24}
+            onChange={(event) => {
+              const file = event.currentTarget.files?.[0];
+              event.currentTarget.value = '';
+              if (file) void importDocument(file);
+            }}
+          />
           <div className="provider-actions">
             <button
               type="button"
@@ -106,6 +163,14 @@ function Collection({ name, onEditing }: { name: string; onEditing: (editing: bo
               onClick={() => edit()}
             >
               <Plus size={16} /> Add document
+            </button>
+            <button
+              type="button"
+              className="button secondary"
+              disabled={busy || !!draft || query.data.documents.length >= 24}
+              onClick={() => fileInput.current?.click()}
+            >
+              <Upload size={16} aria-hidden="true" /> Import file
             </button>
             <button
               type="button"
@@ -119,6 +184,9 @@ function Collection({ name, onEditing }: { name: string; onEditing: (editing: bo
               <RefreshCw size={15} /> Refresh
             </button>
           </div>
+          <p className="form-description">
+            Import a UTF-8 text or Markdown file to review before saving.
+          </p>
           {!query.data.documents.length ? (
             <p className="form-description">
               No local notes yet. Add a reference document to get started.
@@ -170,7 +238,7 @@ function Collection({ name, onEditing }: { name: string; onEditing: (editing: bo
                 <textarea
                   required
                   rows={8}
-                  maxLength={12000}
+                  maxLength={documentLimit}
                   value={draft.text}
                   disabled={busy}
                   onChange={(event) => setDraft({ ...draft, text: event.target.value })}

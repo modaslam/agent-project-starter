@@ -67,6 +67,7 @@ class StudioApiTests(StudioApiTestCase):
                 "/api/v1/agents/{name}/knowledge/remove",
                 "/api/v1/agents/{name}/knowledge/search",
                 "/api/v1/agents/{name}/knowledge/index",
+                "/api/v1/agents/{name}/knowledge/index/preview",
                 "/api/v1/agents/{name}/knowledge/retrieve",
                 "/api/v1/playground/run",
                 "/api/v1/live",

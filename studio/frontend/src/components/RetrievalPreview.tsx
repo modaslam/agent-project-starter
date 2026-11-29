@@ -4,9 +4,11 @@ import { useState } from 'react';
 import {
   changeKnowledgeIndex,
   getKnowledgeIndex,
+  previewKnowledgeIndex,
   retrieveKnowledge,
   searchKnowledge,
   type KnowledgeHit,
+  type KnowledgeIndexPreview,
   type RetrievalHit,
   type RetrievalMode,
 } from '../api/client';
@@ -27,19 +29,42 @@ export function KnowledgeIndexPanel({ name, disabled }: { name: string; disabled
   const query = useKnowledgeIndex(name);
   const [busy, setBusy] = useState(false);
   const [confirm, setConfirm] = useState(false);
+  const [preview, setPreview] = useState<KnowledgeIndexPreview>();
   const [error, setError] = useState<string>();
+  const previewCurrent = preview && preview.revision === query.data?.revision;
+
+  async function review() {
+    if (busy || disabled) return;
+    setBusy(true);
+    setError(undefined);
+    setPreview(undefined);
+    try {
+      setPreview(await previewKnowledgeIndex(name));
+      await query.refetch();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Could not preview chunks.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function change(action: 'rebuild' | 'clear') {
     if (!query.data || busy || disabled) return;
+    const revision =
+      action === 'rebuild' ? (previewCurrent ? preview.revision : null) : query.data.revision;
+    if (!revision) return;
     setBusy(true);
     setError(undefined);
     try {
       await client.cancelQueries({ queryKey: ['knowledge-index', name] });
       client.setQueryData(
         ['knowledge-index', name],
-        await changeKnowledgeIndex(name, query.data.revision, action),
+        await changeKnowledgeIndex(name, revision, action),
       );
       setConfirm(false);
+      setPreview(undefined);
     } catch (cause) {
+      setPreview(undefined);
       setError(cause instanceof Error ? cause.message : 'Index operation failed.');
       void query.refetch();
     } finally {
@@ -96,9 +121,9 @@ export function KnowledgeIndexPanel({ name, disabled }: { name: string; disabled
           type="button"
           className="button primary"
           disabled={disabled || busy || !index || query.isFetching}
-          onClick={() => void change('rebuild')}
+          onClick={() => void review()}
         >
-          <Database size={15} /> {index?.status === 'missing' ? 'Build index' : 'Rebuild index'}
+          <Database size={15} /> Preview chunks
         </button>
         <button
           type="button"
@@ -117,6 +142,44 @@ export function KnowledgeIndexPanel({ name, disabled }: { name: string; disabled
           <RefreshCw size={15} /> Refresh index
         </button>
       </div>
+      {preview && (
+        <section aria-label="Index preview" className="playground-form">
+          <p className="form-description">
+            {preview.chunks.length} chunks in this preview. Expand a chunk to read it.
+          </p>
+          {!previewCurrent && (
+            <FormMessage error="Documents changed. Preview the chunks again before indexing." />
+          )}
+          {preview.chunks.map((chunk) => (
+            <details key={`${chunk.id}:${chunk.offset}`}>
+              <summary>
+                {chunk.title} · {chunk.source} · Character {chunk.offset + 1}
+              </summary>
+              <pre className="playground-response">{chunk.text}</pre>
+            </details>
+          ))}
+          <div className="provider-actions">
+            <button
+              type="button"
+              className="button secondary"
+              disabled={busy}
+              onClick={() => setPreview(undefined)}
+            >
+              Close preview
+            </button>
+            <button
+              type="button"
+              className="button primary"
+              disabled={disabled || busy || !previewCurrent || query.isFetching || query.isError}
+              onClick={() => void change('rebuild')}
+            >
+              {index?.status === 'missing'
+                ? 'Approve and build index'
+                : 'Approve and rebuild index'}
+            </button>
+          </div>
+        </section>
+      )}
       {confirm && (
         <div className="form-message form-warning">
           Clear derived vectors only? Your original notes remain.
@@ -242,7 +305,7 @@ export function RetrievalPreview({
               <small>
                 Source: {hit.source} · {hit.matched_terms} matching terms
                 {'score' in hit
-                  ? ` · similarity ${Math.round(hit.similarity * 100)}% · rank ${hit.score.toFixed(2)}`
+                  ? ` · Character ${hit.offset + 1} · similarity ${Math.round(hit.similarity * 100)}% · rank ${hit.score.toFixed(2)}`
                   : ''}
               </small>
               <pre className="playground-response">{hit.excerpt}</pre>

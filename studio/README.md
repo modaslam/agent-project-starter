@@ -178,6 +178,12 @@ The backend uses [OpenAI's list models endpoint](https://developers.openai.com/a
 
 ## Manage local knowledge
 
+### Import and review chunks
+
+Choose **Import file** to open a UTF-8 `.txt`, `.md`, or `.markdown` file in the document editor. Review the text, title, and source filename, then save it as a local note. Studio accepts up to 12,000 characters per document.
+
+Choose **Preview chunks** and expand entries to see exactly what Studio would index. Approve the build when satisfied. The approval applies to the previewed revision, so edits require a fresh preview. Retrieval results show the document title and source. Semantic and hybrid results also show the chunk's starting character.
+
 Choose Knowledge and select an agent. Add a title, source description and document text. Notes are stored as private plaintext JSON under `.agent-state/studio-knowledge/NAME.json`, which is gitignored; they are separate from the repository's tracked `knowledge/` profiles and runtime memory. The UI does not import arbitrary paths or fetch source URLs. Each collection supports at most 24 documents and 128 KiB serialized data, with 12,000 characters per document. Save/remove operations use optimistic file revisions and atomic replacement. Protect the local files and backups; removal is not secure erasure.
 
 ### Local vector retrieval (Phase 10)

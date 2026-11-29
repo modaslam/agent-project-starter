@@ -24,6 +24,14 @@ class KnowledgeApiTests(StudioApiTestCase):
             },
         )
         self.assertEqual(saved.status_code, 200)
+        preview_path = endpoint + "/index/preview"
+        self.assertEqual((await self.client.get(preview_path)).status_code, 403)
+        preview = (await self.client.get(preview_path, headers=headers)).json()
+        self.assertEqual(preview["revision"], saved.json()["revision"])
+        self.assertEqual(preview["chunks"][0]["text"], "Return warranty exchange")
+        self.assertEqual(preview["chunks"][0]["source"], "Synthetic")
+        self.assertEqual(preview["chunks"][0]["offset"], 0)
+        self.assertFalse((self.root / ".agent-state/studio-vectors").exists())
         self.assertEqual(
             (await self.client.post(endpoint + "/index", headers=headers, json=body)).status_code,
             409,
@@ -31,7 +39,7 @@ class KnowledgeApiTests(StudioApiTestCase):
         ready = await self.client.post(
             endpoint + "/index",
             headers=headers,
-            json={"revision": saved.json()["revision"], "action": "rebuild"},
+            json={"revision": preview["revision"], "action": "rebuild"},
         )
         self.assertEqual(ready.status_code, 200)
         self.assertEqual(ready.json()["status"], "ready")

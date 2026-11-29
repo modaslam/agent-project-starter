@@ -1690,6 +1690,39 @@
         "title": "JudgeCriterion",
         "type": "object"
       },
+      "KnowledgeChunkPreview": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "offset": {
+            "title": "Offset",
+            "type": "integer"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "source",
+          "offset",
+          "text"
+        ],
+        "title": "KnowledgeChunkPreview",
+        "type": "object"
+      },
       "KnowledgeCollection": {
         "properties": {
           "documents": {
@@ -1923,6 +1956,27 @@
           "action"
         ],
         "title": "KnowledgeIndexChange",
+        "type": "object"
+      },
+      "KnowledgeIndexPreview": {
+        "properties": {
+          "chunks": {
+            "items": {
+              "$ref": "#/components/schemas/KnowledgeChunkPreview"
+            },
+            "title": "Chunks",
+            "type": "array"
+          },
+          "revision": {
+            "title": "Revision",
+            "type": "string"
+          }
+        },
+        "required": [
+          "revision",
+          "chunks"
+        ],
+        "title": "KnowledgeIndexPreview",
         "type": "object"
       },
       "KnowledgeRemove": {
@@ -3787,6 +3841,45 @@
           }
         },
         "summary": "Change Knowledge Index"
+      }
+    },
+    "/api/v1/agents/{name}/knowledge/index/preview": {
+      "get": {
+        "operationId": "previewKnowledgeIndex",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "title": "Name",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KnowledgeIndexPreview"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Preview Knowledge Index"
       }
     },
     "/api/v1/agents/{name}/knowledge/remove": {

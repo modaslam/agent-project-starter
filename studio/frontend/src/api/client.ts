@@ -51,6 +51,7 @@ export type KnowledgeDocument = components['schemas']['KnowledgeDocument'];
 export type KnowledgeEdit = components['schemas']['KnowledgeEdit'];
 export type KnowledgeHit = components['schemas']['KnowledgeHit'];
 export type KnowledgeIndex = components['schemas']['KnowledgeIndex'];
+export type KnowledgeIndexPreview = components['schemas']['KnowledgeIndexPreview'];
 export type RetrievalHit = components['schemas']['RetrievalHit'];
 export type RetrievalMode = components['schemas']['KnowledgeRetrieval']['mode'];
 
@@ -394,6 +395,15 @@ export async function getKnowledgeIndex(
     signal,
   });
   if (!result.data) throw apiError(result.error, 'Could not load vector index.');
+  return result.data;
+}
+
+export async function previewKnowledgeIndex(name: string): Promise<KnowledgeIndexPreview> {
+  const result = await api.GET('/api/v1/agents/{name}/knowledge/index/preview', {
+    params: { path: { name } },
+    headers: await sessionHeaders(),
+  });
+  if (!result.data) throw apiError(result.error, 'Could not preview knowledge chunks.');
   return result.data;
 }
 

@@ -8,6 +8,7 @@ import {
   removeKnowledge,
   searchKnowledge,
   changeKnowledgeIndex,
+  previewKnowledgeIndex,
   retrieveKnowledge,
   startPlaygroundRun,
 } from '../api/client';
@@ -17,6 +18,24 @@ vi.mock('../api/client');
 setupStudioTests();
 
 describe('Knowledge', () => {
+  it('loads a UTF-8 Markdown file into an editable draft without saving or indexing', async () => {
+    vi.mocked(getKnowledge).mockResolvedValue({ revision: 'a'.repeat(64), documents: [] });
+    renderStudio('/knowledge');
+    const picker = await screen.findByLabelText('Import text or Markdown');
+    const openPicker = vi.spyOn(picker, 'click');
+    fireEvent.click(screen.getByRole('button', { name: 'Import file' }));
+    expect(openPicker).toHaveBeenCalledOnce();
+    const file = new File(['# Product guide\nWarranty exchange'], 'guide.md');
+    fireEvent.change(picker, { target: { files: [file] } });
+    expect((await screen.findByLabelText<HTMLInputElement>('Title')).value).toBe('guide');
+    expect(screen.getByLabelText<HTMLInputElement>('Source').value).toBe('guide.md');
+    expect(screen.getByLabelText<HTMLTextAreaElement>('Document text').value).toContain(
+      '# Product guide',
+    );
+    expect(saveKnowledge).not.toHaveBeenCalled();
+    expect(changeKnowledgeIndex).not.toHaveBeenCalled();
+  });
+
   it('creates a local document and explicitly transfers a matching excerpt to Playground', async () => {
     const doc = {
       id: 'a'.repeat(32),
@@ -118,8 +137,31 @@ describe('Knowledge', () => {
         offset: 0,
       },
     ]);
+    vi.mocked(previewKnowledgeIndex).mockResolvedValue({
+      revision,
+      chunks: [
+        {
+          id: 'a'.repeat(32),
+          title: 'Product guide',
+          source: 'Fixture',
+          offset: 0,
+          text: 'Warranty exchange',
+        },
+      ],
+    });
     renderStudio('/knowledge');
-    fireEvent.click(await screen.findByRole('button', { name: 'Build index' }));
+    const previewButton = await screen.findByRole<HTMLButtonElement>('button', {
+      name: 'Preview chunks',
+    });
+    await waitFor(() => expect(previewButton.disabled).toBe(false));
+    fireEvent.click(previewButton);
+    expect(await screen.findByText('Product guide · Fixture · Character 1')).toBeTruthy();
+    expect(changeKnowledgeIndex).not.toHaveBeenCalled();
+    const approve = screen.getByRole<HTMLButtonElement>('button', {
+      name: 'Approve and build index',
+    });
+    await waitFor(() => expect(approve.disabled).toBe(false));
+    fireEvent.click(approve);
     expect(await screen.findByText('ready')).toBeTruthy();
     expect(changeKnowledgeIndex).toHaveBeenCalledWith('diagnostics', revision, 'rebuild');
     fireEvent.change(screen.getByLabelText('Search mode'), { target: { value: 'hybrid' } });

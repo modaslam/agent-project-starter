@@ -148,6 +148,19 @@ class KnowledgeIndexChange(BaseModel):
     action: Literal["rebuild", "clear"]
 
 
+class KnowledgeChunkPreview(BaseModel):
+    id: str
+    title: str
+    source: str
+    offset: int
+    text: str
+
+
+class KnowledgeIndexPreview(BaseModel):
+    revision: str
+    chunks: list[KnowledgeChunkPreview]
+
+
 class KnowledgeRetrieval(KnowledgeSearch):
     mode: Literal["semantic", "hybrid"]
 

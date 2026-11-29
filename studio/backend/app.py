@@ -47,6 +47,7 @@ from .models import (
     KnowledgeEdit,
     KnowledgeIndex,
     KnowledgeIndexChange,
+    KnowledgeIndexPreview,
     KnowledgeRemove,
     KnowledgeResults,
     KnowledgeRetrieval,
@@ -366,6 +367,22 @@ def create_app(root: Path = ROOT, *, serve_frontend: bool = True) -> FastAPI:
             raise
         except (OSError, ValueError, RuntimeError, sqlite3.Error):
             raise HTTPException(status_code=409, detail="Review the local vector index") from None
+
+    @app.get(
+        "/api/v1/agents/{name}/knowledge/index/preview",
+        operation_id="previewKnowledgeIndex",
+    )
+    def preview_knowledge_index(name: str, request: Request) -> KnowledgeIndexPreview:
+        require_token(request)
+        try:
+            with edits:
+                return vectors.preview(root, name)
+        except ManagementError:
+            raise
+        except (OSError, ValueError, RuntimeError):
+            raise HTTPException(
+                status_code=409, detail="Unable to preview knowledge chunks"
+            ) from None
 
     @app.post(
         "/api/v1/agents/{name}/knowledge/index",
