@@ -67,6 +67,7 @@ describe('App', () => {
       'Agents',
       'Organizations',
       'Providers',
+      'Import & export',
       'Conversations',
       'Collaboration',
       'Playground',

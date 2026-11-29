@@ -1,5 +1,6 @@
 import {
   Bot,
+  ArrowLeftRight,
   ChartNoAxesCombined,
   Building2,
   BookOpen,
@@ -38,6 +39,7 @@ const groups = [
       { to: '/agents', label: 'Agents', icon: Bot },
       { to: '/organizations', label: 'Organizations', icon: Building2 },
       { to: '/providers', label: 'Providers', icon: KeyRound },
+      { to: '/bundles', label: 'Import & export', icon: ArrowLeftRight },
     ],
   },
   {
@@ -72,6 +74,9 @@ const HistoryPage = lazy(() =>
 );
 const AnalyticsPage = lazy(() =>
   import('./pages/Analytics').then((module) => ({ default: module.AnalyticsPage })),
+);
+const WorkspaceBundlesPage = lazy(() =>
+  import('./pages/WorkspaceBundles').then((module) => ({ default: module.WorkspaceBundlesPage })),
 );
 const CollaborationPage = lazy(() =>
   import('./pages/Collaboration').then((module) => ({ default: module.CollaborationPage })),
@@ -174,6 +179,14 @@ export function App() {
               }
             />
             <Route path="/providers" element={<ProvidersPage />} />
+            <Route
+              path="/bundles"
+              element={
+                <Suspense fallback={<Loading />}>
+                  <WorkspaceBundlesPage />
+                </Suspense>
+              }
+            />
             <Route
               path="/organizations"
               element={

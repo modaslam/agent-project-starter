@@ -2,6 +2,14 @@
 
 Studio is a local developer UI for the repository's existing Python agent runtime. It is intentionally part of this template so it can evolve alongside the CLI without duplicating configuration and orchestration logic. The core repository has no Studio dependency and works without Node or FastAPI at runtime.
 
+## Phase 24 — Import and export
+
+Open **Workspace → Import & export** to download a portable JSON bundle up to 2 MiB. Select project agents, knowledge documents by agent, roles, teams, or saved Collaboration workflows. Teams include their role definitions. Agent bundles contain the editable settings and canonical instructions. Workflow bundles carry assignments, handoffs and diagram layout. Knowledge bundles carry document text, source labels and collections. Treat downloaded bundles as private plaintext.
+
+Choose a bundle in the destination workspace. Review the contents and preview the proposed additions. Give conflicting entries a fresh destination name or map an agent dependency to an existing destination agent. Matching roles are reused, and identical knowledge documents are skipped. **Preview changes** validates updated choices. **Import reviewed bundle** applies the latest preview to the local workspace. Imported workflows appear as new Collaboration sessions ready for manual use.
+
+Studio generates fresh local IDs and agent paths and applies only the assets in the reviewed bundle. An interruption after confirmation can be continued from **Resume import**. Studio checks each pending destination against the approved state before continuing. The local import journal lives in `.agent-state/studio-bundles.sqlite3`.
+
 ## Phase 23 — Agent versioning
 
 Open a project agent’s editor and expand **Version history**. The first changed save records the previous settings and the saved result. Later saves record changed versions automatically. The history includes the editable configuration and the agent’s own instructions when available.

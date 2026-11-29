@@ -347,6 +347,91 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/bundles/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Export Bundle */
+        post: operations["exportWorkspaceBundle"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/bundles/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Import Bundle */
+        post: operations["importWorkspaceBundle"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/bundles/pending": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Pending Bundle */
+        get: operations["getPendingWorkspaceBundle"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/bundles/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Preview Bundle */
+        post: operations["previewWorkspaceBundle"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/bundles/resume": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Resume Bundle */
+        post: operations["resumeWorkspaceBundle"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/collaborations": {
         parameters: {
             query?: never;
@@ -1160,6 +1245,94 @@ export interface components {
             /** Run Ids */
             run_ids: string[];
         };
+        /** BundleApply */
+        BundleApply: {
+            bundle: components["schemas"]["WorkspaceBundle"];
+            /** Resolutions */
+            resolutions?: components["schemas"]["BundleResolution"][];
+            /** Revision */
+            revision: string;
+        };
+        /** BundlePreview */
+        BundlePreview: {
+            /** Ready */
+            ready: boolean;
+            /** Revision */
+            revision: string;
+            /** Rows */
+            rows: components["schemas"]["BundleRow"][];
+        };
+        /** BundleReceipt */
+        BundleReceipt: {
+            /** Entries */
+            entries: number;
+            /** Revision */
+            revision: string;
+        };
+        /** BundleResolution */
+        BundleResolution: {
+            /** Key */
+            key: string;
+            /**
+             * Reuse
+             * @default false
+             */
+            reuse: boolean;
+            /** Target */
+            target: string;
+        };
+        /** BundleResume */
+        BundleResume: {
+            /** Revision */
+            revision: string;
+        };
+        /** BundleReview */
+        BundleReview: {
+            bundle: components["schemas"]["WorkspaceBundle"];
+            /** Resolutions */
+            resolutions?: components["schemas"]["BundleResolution"][];
+        };
+        /** BundleRow */
+        BundleRow: {
+            /** Detail */
+            detail: string;
+            /**
+             * Editable
+             * @default true
+             */
+            editable: boolean;
+            /** Key */
+            key: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "agent" | "knowledge" | "role" | "team" | "workflow";
+            /** Reuse */
+            reuse?: boolean | null;
+            /** Source */
+            source: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "add" | "reuse" | "skip" | "conflict";
+            /** Target */
+            target: string;
+        };
+        /** BundleSelection */
+        BundleSelection: {
+            /** Agents */
+            agents?: string[];
+            /** Knowledge */
+            knowledge?: string[];
+            /** Roles */
+            roles?: string[];
+            /** Teams */
+            teams?: string[];
+            /** Workflows */
+            workflows?: string[];
+        };
         /** ChunkingSettings */
         ChunkingSettings: {
             /**
@@ -1681,6 +1854,17 @@ export interface components {
             /** Revision */
             revision: string;
         };
+        /** KnowledgeContent */
+        KnowledgeContent: {
+            /** Collection Name */
+            collection_name?: string | null;
+            /** Source */
+            source: string;
+            /** Text */
+            text: string;
+            /** Title */
+            title: string;
+        };
         /** KnowledgeDocument */
         KnowledgeDocument: {
             /** Collection Name */
@@ -2134,6 +2318,36 @@ export interface components {
         PlaygroundState: {
             run: components["schemas"]["PlaygroundRun"] | null;
         };
+        /** PortableAgent */
+        PortableAgent: {
+            /** Instructions */
+            instructions: string;
+            /** Name */
+            name: string;
+            settings: components["schemas"]["EditableSettings"];
+            /** Toolset */
+            toolset: string;
+        };
+        /** PortableKnowledge */
+        PortableKnowledge: {
+            /** Agent */
+            agent: string;
+            /** Documents */
+            documents: components["schemas"]["KnowledgeContent"][];
+        };
+        /** PortableTeam */
+        PortableTeam: {
+            /** Handoffs */
+            handoffs?: components["schemas"]["WorkflowEdge"][];
+            /** Layout */
+            layout?: (components["schemas"]["WorkflowPosition"] | null)[] | null;
+            /** Objective */
+            objective: string;
+            /** Roles */
+            roles: string[];
+            /** Title */
+            title: string;
+        };
         /** ProviderStatus */
         ProviderStatus: {
             /** Configured */
@@ -2392,6 +2606,24 @@ export interface components {
             mode: "local-workspace";
             /** Name */
             name: string;
+        };
+        /** WorkspaceBundle */
+        WorkspaceBundle: {
+            /** Agents */
+            agents?: components["schemas"]["PortableAgent"][];
+            /** Knowledge */
+            knowledge?: components["schemas"]["PortableKnowledge"][];
+            /** Roles */
+            roles?: components["schemas"]["CollaborationAssignment"][];
+            /** Teams */
+            teams?: components["schemas"]["PortableTeam"][];
+            /**
+             * Version
+             * @constant
+             */
+            version: 1;
+            /** Workflows */
+            workflows?: components["schemas"]["CollaborationCreate"][];
         };
     };
     responses: never;
@@ -3132,6 +3364,158 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AnalyticsPricing"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    exportWorkspaceBundle: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BundleSelection"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkspaceBundle"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    importWorkspaceBundle: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BundleApply"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BundleReceipt"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    getPendingWorkspaceBundle: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BundleReceipt"] | null;
+                };
+            };
+        };
+    };
+    previewWorkspaceBundle: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BundleReview"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BundlePreview"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    resumeWorkspaceBundle: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BundleResume"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BundleReceipt"];
                 };
             };
             /** @description Validation Error */

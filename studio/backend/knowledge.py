@@ -66,7 +66,7 @@ def matches_collection(document: KnowledgeDocument, name: str | None) -> bool:
     return name is None or (document.collection_name or "").casefold() == name.casefold()
 
 
-def persist(root: Path, path: Path, raw: bytes | None, docs: list[KnowledgeDocument]) -> None:
+def serialized(docs: list[KnowledgeDocument]) -> bytes:
     content = (
         json.dumps(
             [doc.model_dump(exclude_none=True) for doc in docs], ensure_ascii=False, indent=2
@@ -77,6 +77,11 @@ def persist(root: Path, path: Path, raw: bytes | None, docs: list[KnowledgeDocum
         raise ManagementError(
             "Knowledge collection exceeds local capacity; remove or shorten a document", 409
         )
+    return content
+
+
+def persist(root: Path, path: Path, raw: bytes | None, docs: list[KnowledgeDocument]) -> None:
+    content = serialized(docs)
     if raw is not None:
         atomic_replace(path, content, raw)
         return

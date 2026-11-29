@@ -52,6 +52,11 @@ class StudioApiTests(StudioApiTestCase):
             set(schema["paths"]),
             {
                 "/api/v1/health",
+                "/api/v1/bundles/export",
+                "/api/v1/bundles/preview",
+                "/api/v1/bundles/import",
+                "/api/v1/bundles/pending",
+                "/api/v1/bundles/resume",
                 "/api/v1/knowledge/pdf-preview",
                 "/api/v1/workspace",
                 "/api/v1/agents/{name}/readiness",
@@ -119,6 +124,10 @@ class StudioApiTests(StudioApiTestCase):
             },
             {
                 ("/api/v1/agents", "post"),
+                ("/api/v1/bundles/export", "post"),
+                ("/api/v1/bundles/preview", "post"),
+                ("/api/v1/bundles/import", "post"),
+                ("/api/v1/bundles/resume", "post"),
                 ("/api/v1/evaluations/reviews", "post"),
                 ("/api/v1/evaluations/judge", "post"),
                 ("/api/v1/providers/{provider}", "put"),

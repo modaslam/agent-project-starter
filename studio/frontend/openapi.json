@@ -610,6 +610,262 @@
         "title": "ArchiveSelection",
         "type": "object"
       },
+      "BundleApply": {
+        "additionalProperties": false,
+        "properties": {
+          "bundle": {
+            "$ref": "#/components/schemas/WorkspaceBundle"
+          },
+          "resolutions": {
+            "items": {
+              "$ref": "#/components/schemas/BundleResolution"
+            },
+            "maxItems": 320,
+            "title": "Resolutions",
+            "type": "array"
+          },
+          "revision": {
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Revision",
+            "type": "string"
+          }
+        },
+        "required": [
+          "bundle",
+          "revision"
+        ],
+        "title": "BundleApply",
+        "type": "object"
+      },
+      "BundlePreview": {
+        "properties": {
+          "ready": {
+            "title": "Ready",
+            "type": "boolean"
+          },
+          "revision": {
+            "title": "Revision",
+            "type": "string"
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/BundleRow"
+            },
+            "title": "Rows",
+            "type": "array"
+          }
+        },
+        "required": [
+          "revision",
+          "rows",
+          "ready"
+        ],
+        "title": "BundlePreview",
+        "type": "object"
+      },
+      "BundleReceipt": {
+        "properties": {
+          "entries": {
+            "title": "Entries",
+            "type": "integer"
+          },
+          "revision": {
+            "title": "Revision",
+            "type": "string"
+          }
+        },
+        "required": [
+          "revision",
+          "entries"
+        ],
+        "title": "BundleReceipt",
+        "type": "object"
+      },
+      "BundleResolution": {
+        "additionalProperties": false,
+        "properties": {
+          "key": {
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Key",
+            "type": "string"
+          },
+          "reuse": {
+            "default": false,
+            "title": "Reuse",
+            "type": "boolean"
+          },
+          "target": {
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Target",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "target"
+        ],
+        "title": "BundleResolution",
+        "type": "object"
+      },
+      "BundleResume": {
+        "additionalProperties": false,
+        "properties": {
+          "revision": {
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Revision",
+            "type": "string"
+          }
+        },
+        "required": [
+          "revision"
+        ],
+        "title": "BundleResume",
+        "type": "object"
+      },
+      "BundleReview": {
+        "additionalProperties": false,
+        "properties": {
+          "bundle": {
+            "$ref": "#/components/schemas/WorkspaceBundle"
+          },
+          "resolutions": {
+            "items": {
+              "$ref": "#/components/schemas/BundleResolution"
+            },
+            "maxItems": 320,
+            "title": "Resolutions",
+            "type": "array"
+          }
+        },
+        "required": [
+          "bundle"
+        ],
+        "title": "BundleReview",
+        "type": "object"
+      },
+      "BundleRow": {
+        "properties": {
+          "detail": {
+            "title": "Detail",
+            "type": "string"
+          },
+          "editable": {
+            "default": true,
+            "title": "Editable",
+            "type": "boolean"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "agent",
+              "knowledge",
+              "role",
+              "team",
+              "workflow"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "reuse": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reuse"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "add",
+              "reuse",
+              "skip",
+              "conflict"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "target": {
+            "title": "Target",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "kind",
+          "source",
+          "target",
+          "status",
+          "detail"
+        ],
+        "title": "BundleRow",
+        "type": "object"
+      },
+      "BundleSelection": {
+        "additionalProperties": false,
+        "properties": {
+          "agents": {
+            "items": {
+              "maxLength": 64,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 16,
+            "title": "Agents",
+            "type": "array"
+          },
+          "knowledge": {
+            "items": {
+              "maxLength": 64,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 16,
+            "title": "Knowledge",
+            "type": "array"
+          },
+          "roles": {
+            "items": {
+              "pattern": "^[a-f0-9]{32}$",
+              "type": "string"
+            },
+            "maxItems": 64,
+            "title": "Roles",
+            "type": "array"
+          },
+          "teams": {
+            "items": {
+              "pattern": "^[a-f0-9]{32}$",
+              "type": "string"
+            },
+            "maxItems": 32,
+            "title": "Teams",
+            "type": "array"
+          },
+          "workflows": {
+            "items": {
+              "pattern": "^[a-f0-9]{32}$",
+              "type": "string"
+            },
+            "maxItems": 32,
+            "title": "Workflows",
+            "type": "array"
+          }
+        },
+        "title": "BundleSelection",
+        "type": "object"
+      },
       "ChunkingSettings": {
         "additionalProperties": false,
         "properties": {
@@ -2139,6 +2395,50 @@
         "title": "KnowledgeCollection",
         "type": "object"
       },
+      "KnowledgeContent": {
+        "additionalProperties": false,
+        "properties": {
+          "collection_name": {
+            "anyOf": [
+              {
+                "maxLength": 80,
+                "minLength": 1,
+                "pattern": "^[^\\x00-\\x1f\\x7f]+$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Collection Name"
+          },
+          "source": {
+            "maxLength": 300,
+            "minLength": 1,
+            "title": "Source",
+            "type": "string"
+          },
+          "text": {
+            "maxLength": 12000,
+            "minLength": 1,
+            "title": "Text",
+            "type": "string"
+          },
+          "title": {
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "source",
+          "text"
+        ],
+        "title": "KnowledgeContent",
+        "type": "object"
+      },
       "KnowledgeDocument": {
         "additionalProperties": false,
         "properties": {
@@ -3584,6 +3884,131 @@
         "title": "PlaygroundState",
         "type": "object"
       },
+      "PortableAgent": {
+        "additionalProperties": false,
+        "properties": {
+          "instructions": {
+            "maxLength": 32768,
+            "minLength": 1,
+            "title": "Instructions",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "settings": {
+            "$ref": "#/components/schemas/EditableSettings"
+          },
+          "toolset": {
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Toolset",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "toolset",
+          "settings",
+          "instructions"
+        ],
+        "title": "PortableAgent",
+        "type": "object"
+      },
+      "PortableKnowledge": {
+        "additionalProperties": false,
+        "properties": {
+          "agent": {
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Agent",
+            "type": "string"
+          },
+          "documents": {
+            "items": {
+              "$ref": "#/components/schemas/KnowledgeContent"
+            },
+            "maxItems": 24,
+            "minItems": 1,
+            "title": "Documents",
+            "type": "array"
+          }
+        },
+        "required": [
+          "agent",
+          "documents"
+        ],
+        "title": "PortableKnowledge",
+        "type": "object"
+      },
+      "PortableTeam": {
+        "additionalProperties": false,
+        "properties": {
+          "handoffs": {
+            "items": {
+              "$ref": "#/components/schemas/WorkflowEdge"
+            },
+            "maxItems": 6,
+            "title": "Handoffs",
+            "type": "array"
+          },
+          "layout": {
+            "anyOf": [
+              {
+                "items": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/WorkflowPosition"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "maxItems": 4,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Layout"
+          },
+          "objective": {
+            "maxLength": 4000,
+            "minLength": 1,
+            "title": "Objective",
+            "type": "string"
+          },
+          "roles": {
+            "items": {
+              "maxLength": 80,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 4,
+            "minItems": 2,
+            "title": "Roles",
+            "type": "array"
+          },
+          "title": {
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "objective",
+          "roles"
+        ],
+        "title": "PortableTeam",
+        "type": "object"
+      },
       "ProviderStatus": {
         "properties": {
           "configured": {
@@ -4320,6 +4745,61 @@
           "environment_status"
         ],
         "title": "Workspace",
+        "type": "object"
+      },
+      "WorkspaceBundle": {
+        "additionalProperties": false,
+        "properties": {
+          "agents": {
+            "items": {
+              "$ref": "#/components/schemas/PortableAgent"
+            },
+            "maxItems": 16,
+            "title": "Agents",
+            "type": "array"
+          },
+          "knowledge": {
+            "items": {
+              "$ref": "#/components/schemas/PortableKnowledge"
+            },
+            "maxItems": 16,
+            "title": "Knowledge",
+            "type": "array"
+          },
+          "roles": {
+            "items": {
+              "$ref": "#/components/schemas/CollaborationAssignment"
+            },
+            "maxItems": 64,
+            "title": "Roles",
+            "type": "array"
+          },
+          "teams": {
+            "items": {
+              "$ref": "#/components/schemas/PortableTeam"
+            },
+            "maxItems": 32,
+            "title": "Teams",
+            "type": "array"
+          },
+          "version": {
+            "const": 1,
+            "title": "Version",
+            "type": "integer"
+          },
+          "workflows": {
+            "items": {
+              "$ref": "#/components/schemas/CollaborationCreate"
+            },
+            "maxItems": 32,
+            "title": "Workflows",
+            "type": "array"
+          }
+        },
+        "required": [
+          "version"
+        ],
+        "title": "WorkspaceBundle",
         "type": "object"
       }
     }
@@ -5343,6 +5823,184 @@
           }
         },
         "summary": "Save Analytics Pricing"
+      }
+    },
+    "/api/v1/bundles/export": {
+      "post": {
+        "operationId": "exportWorkspaceBundle",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BundleSelection"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkspaceBundle"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Export Bundle"
+      }
+    },
+    "/api/v1/bundles/import": {
+      "post": {
+        "operationId": "importWorkspaceBundle",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BundleApply"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BundleReceipt"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Import Bundle"
+      }
+    },
+    "/api/v1/bundles/pending": {
+      "get": {
+        "operationId": "getPendingWorkspaceBundle",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/BundleReceipt"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "title": "Response Getpendingworkspacebundle"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Pending Bundle"
+      }
+    },
+    "/api/v1/bundles/preview": {
+      "post": {
+        "operationId": "previewWorkspaceBundle",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BundleReview"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BundlePreview"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Preview Bundle"
+      }
+    },
+    "/api/v1/bundles/resume": {
+      "post": {
+        "operationId": "resumeWorkspaceBundle",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BundleResume"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BundleReceipt"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Resume Bundle"
       }
     },
     "/api/v1/collaborations": {

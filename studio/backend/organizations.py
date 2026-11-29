@@ -156,13 +156,17 @@ class Organizations:
         else:
             self.remove(catalog, request)
         self.validate(catalog)
+        updated = self.save(catalog, revision)
+        return self.index(updated, catalog)
+
+    def save(self, catalog: OrganizationCatalog, revision: str | None) -> str:
         with self.store(create=True) as db:
             assert db is not None
             try:
                 updated = db.put(KEY, catalog.model_dump(mode="json"), revision or 0, NO_EXPIRY)
             except StateError:
                 raise ManagementError("Organizations changed; refresh before saving", 409) from None
-        return self.index(updated, catalog)
+        return updated
 
     @staticmethod
     def remove(catalog: OrganizationCatalog, request: OrganizationDelete) -> None:

@@ -20,12 +20,14 @@ from runtime.telemetry import token_counts
 
 from . import evaluation, knowledge, lifecycle, ollama, pdf_import, vectors
 from .analytics import Analytics
+from .bundles import Bundles
 from .collaboration import Collaborations
 from .conversations import Conversations
 from .credentials import Provider, inventory, update
 from .discovery import Catalog
 from .management import ManagementError, create_agent
 from .models import (
+    BUNDLE_MAX_BYTES,
     LOCAL_MODEL_NAME,
     PDF_MAX_BASE64,
     AgentCreate,
@@ -93,6 +95,7 @@ from .models import (
 )
 from .organizations import Organizations
 from .playground import Playground
+from .routes.bundles import create_router as create_bundles_router
 from .routes.collaborations import create_router as create_collaborations_router
 from .routes.organizations import create_router as create_organizations_router
 from .service import UnknownAgent, readiness, workspace
@@ -180,6 +183,8 @@ def create_app(root: Path = ROOT, *, serve_frontend: bool = True) -> FastAPI:
                 limit = 1048576
             elif request.url.path == "/api/v1/knowledge/pdf-preview":
                 limit = PDF_MAX_BASE64 + 32
+            elif request.url.path in ("/api/v1/bundles/preview", "/api/v1/bundles/import"):
+                limit = BUNDLE_MAX_BYTES + 131072
             if not 0 <= content_length <= limit or request.headers.get("transfer-encoding"):
                 return JSONResponse({"detail": "Request body size is unsupported"}, status_code=413)
             if (
@@ -621,6 +626,9 @@ def create_app(root: Path = ROOT, *, serve_frontend: bool = True) -> FastAPI:
             raise HTTPException(status_code=409, detail="Unable to save local pricing") from None
 
     app.include_router(create_organizations_router(organizations, require_token, edits))
+    app.include_router(
+        create_bundles_router(Bundles(root, organizations, collaborations), require_token, edits)
+    )
     app.include_router(
         create_collaborations_router(collaborations, require_token, edits, playground.lock)
     )

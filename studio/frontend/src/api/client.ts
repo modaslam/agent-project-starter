@@ -61,6 +61,57 @@ export type RetrievalSettings = components['schemas']['RetrievalSettings'];
 
 const api = createClient<paths>({ baseUrl: '' });
 
+export type WorkspaceBundle = components['schemas']['WorkspaceBundle'];
+export type BundleSelection = components['schemas']['BundleSelection'];
+export type BundleReview = components['schemas']['BundleReview'];
+export type BundlePreview = components['schemas']['BundlePreview'];
+export type BundleResolution = components['schemas']['BundleResolution'];
+
+export async function exportWorkspaceBundle(body: BundleSelection) {
+  const result = await api.POST('/api/v1/bundles/export', {
+    body,
+    headers: await sessionHeaders(),
+  });
+  if (!result.data) throw apiError(result.error, 'Could not export the selected assets.');
+  return result.data;
+}
+
+export async function previewWorkspaceBundle(body: BundleReview) {
+  const result = await api.POST('/api/v1/bundles/preview', {
+    body,
+    headers: await sessionHeaders(),
+  });
+  if (!result.data) throw apiError(result.error, 'This workspace bundle could not be validated.');
+  return result.data;
+}
+
+export async function importWorkspaceBundle(body: BundleReview & { revision: string }) {
+  const result = await api.POST('/api/v1/bundles/import', {
+    body,
+    headers: await sessionHeaders(),
+  });
+  if (!result.data) throw apiError(result.error, 'Could not import the workspace bundle.');
+  return result.data;
+}
+
+export async function getPendingWorkspaceBundle(signal?: AbortSignal) {
+  const result = await api.GET('/api/v1/bundles/pending', {
+    signal,
+    headers: await sessionHeaders(signal),
+  });
+  if (!result.response.ok) throw apiError(result.error, 'Could not check for a pending import.');
+  return result.data ?? null;
+}
+
+export async function resumeWorkspaceBundle(revision: string) {
+  const result = await api.POST('/api/v1/bundles/resume', {
+    body: { revision },
+    headers: await sessionHeaders(),
+  });
+  if (!result.data) throw apiError(result.error, 'Could not finish the pending import.');
+  return result.data;
+}
+
 export type AnalyticsRun = components['schemas']['AnalyticsRun'];
 export type AnalyticsPrice = components['schemas']['AnalyticsPrice'];
 export type AnalyticsPricing = components['schemas']['AnalyticsPricing'];

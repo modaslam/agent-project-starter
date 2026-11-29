@@ -178,12 +178,9 @@ class Collaborations:
         with self.store() as db:
             return self.detail(*self.load(db, ident))
 
-    def create(self, request: CollaborationCreate) -> CollaborationDetail:
+    def build_session(self, request: CollaborationCreate) -> Session:
         if not request.title.strip() or not request.objective.strip():
             raise ManagementError("Enter a title and shared objective")
-        agents = agent_names(self.root)
-        if any(member.agent not in agents for member in request.assignments):
-            raise ManagementError("Select registered agents", 404)
         timestamp = now()
         session = Session(
             id=secrets.token_hex(16),
@@ -196,6 +193,13 @@ class Collaborations:
             layout=request.layout,
         )
         self.validate(session)
+        return session
+
+    def create(self, request: CollaborationCreate) -> CollaborationDetail:
+        agents = agent_names(self.root)
+        if any(member.agent not in agents for member in request.assignments):
+            raise ManagementError("Select registered agents", 404)
+        session = self.build_session(request)
         with self.store(create=True) as db:
             assert db is not None
             if len(db.keys(PREFIX)) >= CAPACITY:

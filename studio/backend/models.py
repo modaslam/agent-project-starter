@@ -802,3 +802,98 @@ class AgentVersionRestore(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
     version: str = Field(pattern=r"^[a-f0-9]{32}$")
     revision: str = Field(pattern=r"^[a-f0-9]{64}$")
+
+
+BUNDLE_MAX_BYTES = 2 * 1024 * 1024
+
+
+class PortableAgent(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    name: str = Field(min_length=1, max_length=64)
+    toolset: str = Field(min_length=1, max_length=64)
+    settings: EditableSettings
+    instructions: str = Field(min_length=1, max_length=32768)
+
+
+class PortableKnowledge(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    agent: str = Field(min_length=1, max_length=64)
+    documents: list[KnowledgeContent] = Field(min_length=1, max_length=24)
+
+
+class PortableTeam(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    title: str = Field(min_length=1, max_length=120)
+    objective: str = Field(min_length=1, max_length=4000)
+    roles: list[Annotated[str, StringConstraints(min_length=1, max_length=80)]] = Field(
+        min_length=2, max_length=4
+    )
+    handoffs: list[WorkflowEdge] = Field(default_factory=list, max_length=6)
+    layout: list[WorkflowPosition | None] | None = Field(default=None, max_length=4)
+
+
+class WorkspaceBundle(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    version: Literal[1]
+    agents: list[PortableAgent] = Field(default_factory=list, max_length=16)
+    knowledge: list[PortableKnowledge] = Field(default_factory=list, max_length=16)
+    roles: list[CollaborationAssignment] = Field(default_factory=list, max_length=64)
+    teams: list[PortableTeam] = Field(default_factory=list, max_length=32)
+    workflows: list[CollaborationCreate] = Field(default_factory=list, max_length=32)
+
+
+BundleAgentName = Annotated[str, StringConstraints(min_length=1, max_length=64)]
+BundleEntryID = Annotated[str, StringConstraints(pattern=r"^[a-f0-9]{32}$")]
+
+
+class BundleSelection(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    agents: list[BundleAgentName] = Field(default_factory=list, max_length=16)
+    knowledge: list[BundleAgentName] = Field(default_factory=list, max_length=16)
+    roles: list[BundleEntryID] = Field(default_factory=list, max_length=64)
+    teams: list[BundleEntryID] = Field(default_factory=list, max_length=32)
+    workflows: list[BundleEntryID] = Field(default_factory=list, max_length=32)
+
+
+class BundleResolution(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    key: str = Field(min_length=1, max_length=80)
+    target: str = Field(min_length=1, max_length=120)
+    reuse: bool = False
+
+
+class BundleReview(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    bundle: WorkspaceBundle
+    resolutions: list[BundleResolution] = Field(default_factory=list, max_length=320)
+
+
+class BundleApply(BundleReview):
+    revision: str = Field(pattern=r"^[a-f0-9]{64}$")
+
+
+class BundleRow(BaseModel):
+    key: str
+    kind: Literal["agent", "knowledge", "role", "team", "workflow"]
+    source: str
+    target: str
+    status: Literal["add", "reuse", "skip", "conflict"]
+    detail: str
+    editable: bool = True
+    reuse: bool | None = None
+
+
+class BundlePreview(BaseModel):
+    revision: str
+    rows: list[BundleRow]
+    ready: bool
+
+
+class BundleReceipt(BaseModel):
+    revision: str
+    entries: int
+
+
+class BundleResume(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    revision: str = Field(pattern=r"^[a-f0-9]{64}$")
