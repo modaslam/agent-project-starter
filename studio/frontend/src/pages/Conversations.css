@@ -477,3 +477,7 @@
     animation: none;
   }
 }
+
+.conversation-turn .workflow-layout {
+  grid-template-columns: minmax(0, 1fr);
+}

@@ -13,10 +13,10 @@ import {
   saveOrganizationTeam,
 } from '../api/client';
 import { organizationsKey, useOrganizations, useWorkspace } from '../api/queries';
-import { GraphEditor } from '../components/CollaborationGraph';
+import { WorkflowEditor } from '../features/workflows/WorkflowEditor';
+import '../features/workflows/workflow-forms.css';
 import { Field, FormMessage } from '../components/forms';
 import { Badge, ErrorPanel, Loading } from '../components/ui';
-import './Collaboration.css';
 
 type Editor = { revision: string | null } & (
   | { kind: 'role'; entry?: OrganizationRole }
@@ -47,7 +47,7 @@ function EditorButtons({
   danger?: boolean;
 }) {
   return (
-    <div className="collaboration-actions">
+    <div className="workflow-actions">
       <button type="button" className="button secondary" disabled={busy} onClick={close}>
         Cancel
       </button>
@@ -77,7 +77,7 @@ function RoleEditor({
   const [responsibility, setResponsibility] = useState(entry?.responsibility ?? '');
   return (
     <form
-      className="card collaboration-card"
+      className="card workflow-card"
       onSubmit={(event) => {
         event.preventDefault();
         if (!agents.includes(agent)) return;
@@ -158,7 +158,7 @@ function TeamEditor({
   );
   return (
     <form
-      className="card collaboration-card"
+      className="card workflow-card"
       onSubmit={(event) => {
         event.preventDefault();
         actions.submit(() =>
@@ -192,7 +192,7 @@ function TeamEditor({
           onChange={(event) => setObjective(event.target.value)}
         />
       </Field>
-      <div className="collaboration-assignments">
+      <div className="workflow-assignments">
         {roleIds.map((id, index) => (
           // biome-ignore lint/suspicious/noArrayIndexKey: the graph uses stable numbered slots
           <Field key={index} label={`Team role ${index + 1}`}>
@@ -219,7 +219,7 @@ function TeamEditor({
           </Field>
         ))}
       </div>
-      <div className="collaboration-actions">
+      <div className="workflow-actions">
         <button
           type="button"
           className="button secondary"
@@ -245,7 +245,7 @@ function TeamEditor({
           </button>
         )}
       </div>
-      <GraphEditor
+      <WorkflowEditor
         roles={graphRoles}
         edges={handoffs}
         onChange={setHandoffs}
@@ -267,7 +267,7 @@ function DeleteEntry({
   const [confirmation, setConfirmation] = useState('');
   return (
     <form
-      className="card collaboration-card"
+      className="card workflow-card"
       onSubmit={(event) => {
         event.preventDefault();
         if (editor.revision && confirmation === editor.name) {
@@ -369,7 +369,7 @@ export function OrganizationsPage() {
           <Loading>Loading organizations…</Loading>
         )
       ) : (
-        <div className="collaboration-workspace">
+        <div className="workflow-workspace">
           {workspace.isError && (
             <ErrorPanel message="Could not load agents" onRetry={() => void workspace.refetch()} />
           )}
@@ -381,8 +381,8 @@ export function OrganizationsPage() {
             <TeamEditor editor={editor} roles={catalog.roles} actions={actions} />
           )}
           {editor?.kind === 'delete' && <DeleteEntry editor={editor} actions={actions} />}
-          <section className="card collaboration-card">
-            <div className="collaboration-heading">
+          <section className="card workflow-card">
+            <div className="workflow-heading">
               <h2>Teams</h2>
               <button
                 type="button"
@@ -407,7 +407,7 @@ export function OrganizationsPage() {
             {catalog.teams.length >= catalog.team_capacity && (
               <p className="form-description">Team limit reached ({catalog.team_capacity}).</p>
             )}
-            <div className="collaboration-assignments">
+            <div className="workflow-assignments">
               {catalog.teams.map((team) => {
                 const assignments = team.role_ids.flatMap((id) => {
                   const role = catalog.roles.find((entry) => entry.id === id);
@@ -422,15 +422,15 @@ export function OrganizationsPage() {
                   assignments,
                 };
                 return (
-                  <article key={team.id} className="collaboration-role">
+                  <article key={team.id} className="workflow-role">
                     <h3>{team.title}</h3>
-                    <p className="collaboration-objective">{team.objective}</p>
+                    <p className="workflow-objective">{team.objective}</p>
                     <ul>
                       {assignments.map(({ role }) => (
                         <li key={role}>{role}</li>
                       ))}
                     </ul>
-                    <div className="collaboration-actions">
+                    <div className="workflow-actions">
                       <Link className="button primary" to="/collaboration" state={{ teamDraft }}>
                         Use team
                       </Link>
@@ -468,8 +468,8 @@ export function OrganizationsPage() {
               })}
             </div>
           </section>
-          <section className="card collaboration-card">
-            <div className="collaboration-heading">
+          <section className="card workflow-card">
+            <div className="workflow-heading">
               <h2>Role library</h2>
               <button
                 type="button"
@@ -490,12 +490,12 @@ export function OrganizationsPage() {
             {catalog.roles.length >= catalog.role_capacity && (
               <p className="form-description">Role limit reached ({catalog.role_capacity}).</p>
             )}
-            <div className="collaboration-assignments">
+            <div className="workflow-assignments">
               {catalog.roles.map((role) => {
                 const used = catalog.teams.some((team) => team.role_ids.includes(role.id));
                 return (
-                  <article key={role.id} className="collaboration-role">
-                    <div className="collaboration-heading">
+                  <article key={role.id} className="workflow-role">
+                    <div className="workflow-heading">
                       <h3>{role.role}</h3>
                       <Badge
                         tone={workspace.data && !agents.includes(role.agent) ? 'amber' : 'neutral'}
@@ -504,8 +504,8 @@ export function OrganizationsPage() {
                         {workspace.data && !agents.includes(role.agent) ? ' · Unavailable' : ''}
                       </Badge>
                     </div>
-                    <p className="collaboration-objective">{role.responsibility}</p>
-                    <div className="collaboration-actions">
+                    <p className="workflow-objective">{role.responsibility}</p>
+                    <div className="workflow-actions">
                       <button
                         type="button"
                         className="button secondary"

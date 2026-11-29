@@ -5,57 +5,6 @@
   align-items: start;
   margin-top: 18px;
 }
-.collaboration-workspace,
-.collaboration-card {
-  display: grid;
-  gap: 16px;
-  min-width: 0;
-}
-.card.collaboration-card {
-  padding: 20px;
-}
-.collaboration-heading,
-.collaboration-actions {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  flex-wrap: wrap;
-}
-.collaboration-heading p {
-  color: var(--muted);
-  font-size: 13px;
-  margin-top: 5px;
-}
-.collaboration-assignments {
-  display: grid;
-  gap: 12px;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr));
-}
-.collaboration-role,
-.collaboration-handoff {
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  padding: 14px;
-  margin: 0;
-  min-width: 0;
-  display: grid;
-  gap: 12px;
-}
-.collaboration-role legend {
-  font-weight: 600;
-  font-size: 13px;
-  padding: 0 6px;
-}
-.collaboration-card h3 {
-  margin: 0;
-}
-.collaboration-objective {
-  margin-top: 8px;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-  line-height: 1.6;
-}
 .collaboration-members {
   display: grid;
   border: 0;
@@ -105,7 +54,6 @@
 .collaboration-handoff {
   background: var(--canvas);
 }
-.collaboration-card > .button,
 .collaboration-handoff > .button {
   justify-self: start;
 }

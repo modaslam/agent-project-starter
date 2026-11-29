@@ -19,11 +19,14 @@ import {
 import { useWorkspace } from '../api/queries';
 import { AgentResponse } from '../components/AgentResponse';
 import { LiveResponse } from '../components/LiveResponse';
-import { CollaborationGraph, GraphEditor, type GraphRole } from '../components/CollaborationGraph';
+import { WorkflowGraph } from '../features/workflows/WorkflowGraph';
+import { WorkflowEditor } from '../features/workflows/WorkflowEditor';
+import '../features/workflows/workflow-forms.css';
+import type { WorkflowRole } from '../features/workflows/graphLayout';
 import { Field, FormMessage } from '../components/forms';
 import { Badge, ErrorPanel, Loading } from '../components/ui';
-import { WorkflowDiagram } from '../components/WorkflowDiagram';
-import { runNodes } from './Workflows';
+import { WorkflowDiagram } from '../features/workflows/WorkflowDiagram';
+import { runDiagramNodes } from '../features/workflows/runDiagramNodes';
 import './Collaboration.css';
 
 const message = (error: unknown) => (error instanceof Error ? error.message : 'Operation failed.');
@@ -65,7 +68,7 @@ function CreateSession({
   }
   return (
     <form
-      className="card collaboration-card"
+      className="card workflow-card"
       onSubmit={async (event) => {
         event.preventDefault();
         if (pending.current || !validAgents) return;
@@ -82,7 +85,7 @@ function CreateSession({
         }
       }}
     >
-      <div className="collaboration-heading">
+      <div className="workflow-heading">
         <div>
           <h2>New collaboration</h2>
           <p>Assign up to four specialist roles. Creating a session does not run any agent.</p>
@@ -110,10 +113,10 @@ function CreateSession({
           placeholder="Describe the benign work the team should accomplish."
         />
       </Field>
-      <div className="collaboration-assignments">
+      <div className="workflow-assignments">
         {assignments.map((assignment, index) => (
           // biome-ignore lint/suspicious/noArrayIndexKey: slots are fixed, only appended or removed from the end
-          <fieldset key={index} className="collaboration-role">
+          <fieldset key={index} className="workflow-role">
             <legend>Role {index + 1}</legend>
             <Field label={`Role ${index + 1} name`}>
               <input
@@ -154,7 +157,7 @@ function CreateSession({
           </fieldset>
         ))}
       </div>
-      <div className="collaboration-actions">
+      <div className="workflow-actions">
         <button
           type="button"
           className="button secondary"
@@ -185,7 +188,7 @@ function CreateSession({
           </button>
         )}
       </div>
-      <GraphEditor roles={assignments} edges={handoffs} disabled={busy} onChange={setHandoffs} />
+      <WorkflowEditor roles={assignments} edges={handoffs} disabled={busy} onChange={setHandoffs} />
       {!validAgents && (
         <FormMessage error="Replace unavailable agents before creating this collaboration." />
       )}
@@ -210,7 +213,10 @@ function pendingPredecessors(session: CollaborationDetail, target: number) {
     .map((edge) => session.members[edge.source]?.role ?? 'Unknown role');
 }
 
-function roleStatus(session: CollaborationDetail, index: number): NonNullable<GraphRole['status']> {
+function roleStatus(
+  session: CollaborationDetail,
+  index: number,
+): NonNullable<WorkflowRole['status']> {
   const record = session.members[index]?.record;
   if (record) return record.run.status === 'COMPLETED' ? 'Complete' : 'Attempted';
   return pendingPredecessors(session, index).length ? 'Blocked' : 'Ready';
@@ -242,7 +248,7 @@ function Handoff({
   if (!sources.length)
     return <p className="form-description">No completed eligible peer contributions yet.</p>;
   return (
-    <div className="collaboration-handoff">
+    <div className="workflow-role collaboration-handoff">
       <h3>Reviewed handoff</h3>
       <Field
         label="Source role"
@@ -313,8 +319,8 @@ function Contribution({ record }: { record: RunRecord }) {
   const run = record.run;
   const [trace, setTrace] = useState(false);
   return (
-    <div className="collaboration-card">
-      <div className="collaboration-heading">
+    <div className="workflow-card">
+      <div className="workflow-heading">
         <div>
           <h3>Recorded contribution</h3>
           <p>
@@ -359,7 +365,7 @@ function Contribution({ record }: { record: RunRecord }) {
       </button>
       {trace && (
         <WorkflowDiagram
-          nodes={runNodes(run)}
+          nodes={runDiagramNodes(run)}
           layout="sequence"
           label="Contribution execution trace"
         />
@@ -405,7 +411,7 @@ function Draft({
   const canRun =
     ready && !busy && !blockedBy.length && !!prompt.trim() && (!paid || approval === approvalKey);
   return (
-    <div className="collaboration-card">
+    <div className="workflow-card">
       <div>
         <h3>Prepare contribution</h3>
         <p className="form-description">
@@ -458,7 +464,7 @@ function Draft({
         </div>
       )}
       <form
-        className="collaboration-card"
+        className="workflow-card"
         onSubmit={async (event) => {
           event.preventDefault();
           if (pending.current || !canRun || !plan.data) return;
@@ -569,9 +575,9 @@ function SessionPanel({
   if (!session) return <Loading>Loading collaboration…</Loading>;
   const member = session.members[selected];
   return (
-    <div className="collaboration-workspace">
-      <section className="card collaboration-card">
-        <div className="collaboration-heading">
+    <div className="workflow-workspace">
+      <section className="card workflow-card">
+        <div className="workflow-heading">
           <div>
             <h2>{session.title}</h2>
             <p>Shared objective</p>
@@ -580,9 +586,9 @@ function SessionPanel({
             {session.completed_count}/{session.role_count} complete
           </Badge>
         </div>
-        <p className="collaboration-objective">{session.objective}</p>
+        <p className="workflow-objective">{session.objective}</p>
         {session.handoffs != null ? (
-          <CollaborationGraph
+          <WorkflowGraph
             roles={session.members.map((role, index) => ({
               ...role,
               status: roleStatus(session, index),
@@ -634,11 +640,11 @@ function SessionPanel({
         </fieldset>
       </section>
       {member && (
-        <section className="card collaboration-card">
+        <section className="card workflow-card">
           <div>
             <h2>{member.role}</h2>
             <p className="form-description">{member.agent} · Assigned responsibility</p>
-            <p className="collaboration-objective">{member.responsibility}</p>
+            <p className="workflow-objective">{member.responsibility}</p>
           </div>
           {member.record ? (
             <Contribution key={member.record.run.run_id} record={member.record} />
@@ -657,7 +663,7 @@ function SessionPanel({
           )}
         </section>
       )}
-      <section className="card collaboration-card">
+      <section className="card workflow-card">
         <button
           type="button"
           className="button secondary"
@@ -738,8 +744,8 @@ export function CollaborationPage() {
         share. No background agent communication or parallel provider calls.
       </div>
       <div className="collaboration-layout">
-        <aside className="card collaboration-card">
-          <div className="collaboration-heading">
+        <aside className="card workflow-card">
+          <div className="workflow-heading">
             <h2>Sessions</h2>
             <button
               type="button"

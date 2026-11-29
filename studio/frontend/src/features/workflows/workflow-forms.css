@@ -1,0 +1,53 @@
+.workflow-workspace,
+.workflow-card {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+.card.workflow-card {
+  padding: 20px;
+}
+.workflow-heading,
+.workflow-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.workflow-heading p {
+  color: var(--muted);
+  font-size: 13px;
+  margin-top: 5px;
+}
+.workflow-assignments {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr));
+}
+.workflow-role {
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 14px;
+  margin: 0;
+  min-width: 0;
+  display: grid;
+  gap: 12px;
+}
+.workflow-role legend {
+  font-weight: 600;
+  font-size: 13px;
+  padding: 0 6px;
+}
+.workflow-card h3 {
+  margin: 0;
+}
+.workflow-objective {
+  margin-top: 8px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-height: 1.6;
+}
+.workflow-card > .button {
+  justify-self: start;
+}

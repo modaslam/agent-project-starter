@@ -31,11 +31,11 @@ import {
 import { useWorkspace } from '../api/queries';
 import { Field, FormMessage } from '../components/forms';
 import { Badge, ErrorPanel, Loading } from '../components/ui';
-import { WorkflowDiagram } from '../components/WorkflowDiagram';
+import { WorkflowDiagram } from '../features/workflows/WorkflowDiagram';
 import { AgentResponse } from '../components/AgentResponse';
 import { LiveResponse } from '../components/LiveResponse';
 import './Conversations.css';
-import { runNodes } from './Workflows';
+import { runDiagramNodes } from '../features/workflows/runDiagramNodes';
 
 function UserMessage({ prompt }: { prompt: string }) {
   return (
@@ -119,7 +119,7 @@ function TranscriptRun({
               </div>
               {run.events.length ? (
                 <WorkflowDiagram
-                  nodes={runNodes(run)}
+                  nodes={runDiagramNodes(run)}
                   label="Recorded conversation run diagram"
                   layout="sequence"
                 />

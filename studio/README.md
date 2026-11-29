@@ -16,14 +16,14 @@ Open **Agents → Edit → Response presentation** and select **OpenUI (progress
 
 Phase 17.1 uses the official `openuiChatLibrary` from `@openuidev/react-ui@0.20.1` with the pinned `@openuidev/react-lang@1.2.0` renderer and its native streaming parser. The model can compose the complete official chat component library, including cards, charts, tables, tabs, accordions, forms, input controls and rich Markdown. Inline components, arbitrary reference names, native expressions and local bindings work without Studio's former hand-written grammar. Native components and their CSS are used directly.
 
-System instructions come from the official library's `prompt()` API, with Studio's local-only rules and compact examples. They are generated offline into `studio/backend/openui_prompt.txt`, so Python does not need a Node subprocess at runtime. After updating the library, run `npm run openui:generate --prefix studio/frontend`; `studio.check` rejects prompt drift. The larger prompt counts toward the existing context limit. The native parser progressively resolves incomplete references; missing or incomplete terminal roots fall back to original text, while plain answers use Markdown. Prior Phase 17 `Report(...)` responses remain stored but may fall back to original text. Native ToAssistant callbacks stage an editable draft with the visible message, form state and context, never dispatch inference. Input/action controls are disabled while streaming or when no draft callback exists; tabs remain local. No tool provider, Query/Mutation, Cloud envelopes or URL action dispatch is enabled. Browser CSP restricts external resources. Existing execution limits, approval, cancellation and persistence are unchanged.
+System instructions come from the official library's `prompt()` API, with Studio's local-only rules and compact examples. They are generated offline into `studio/backend/resources/openui/prompt.txt`, so Python does not need a Node subprocess at runtime. After updating the library, run `npm run openui:generate --prefix studio/frontend`; `studio.check` rejects prompt drift. The larger prompt counts toward the existing context limit. The native parser progressively resolves incomplete references; missing or incomplete terminal roots fall back to original text, while plain answers use Markdown. Prior Phase 17 `Report(...)` responses remain stored but may fall back to original text. Native ToAssistant callbacks stage an editable draft with the visible message, form state and context, never dispatch inference. Input/action controls are disabled while streaming or when no draft callback exists; tabs remain local. No tool provider, Query/Mutation, Cloud envelopes or URL action dispatch is enabled. Browser CSP restricts external resources. Existing execution limits, approval, cancellation and persistence are unchanged.
 
 The renderer is lazy-loaded only for OpenUI responses. Renderer observability is disabled, the pinned development inspector auto-mount is suppressed, and the OpenUI Lang Core installation telemetry script is explicitly denied by the npm install-script policy. CI and the documented install command also set `OPENUI_TELEMETRY_DISABLED=1` for compatibility. The package lock pins the new frontend dependency graph; no Python dependencies or database migrations are needed. See [OpenUI component guide](https://www.openui.com/docs/openui-lang/defining-components), [renderer guide](https://www.openui.com/docs/openui-lang/renderer) and [ADR 0002](../docs/decisions/0002-agent-studio.md).
 
 ### Phase 17.2 — Official tooling and chat controls
 
 - The upstream [OpenUI skill](../.agents/skills/openui/SKILL.md) is installed for coding assistants and synchronized to Claude's skill directory. It is development guidance, not an instruction appended to every Studio model request. The pinned upstream revision is documented in the ADR; Studio's direct-provider and local-storage policies take precedence.
-- The offline generator now uses `@openuidev/lang-core`'s `generateSystemPrompt` and serializes the official library spec to `studio/backend/openui_spec.json`. It incorporates compatible upstream chat rules and two official examples (analytics and tables), validates the examples against the native parser, and checks both files for drift. Rules that promote fabricated data or external services are omitted. The prompt remains bounded so it fits the existing context limit, but its larger size leaves less room for previous turns.
+- The offline generator now uses `@openuidev/lang-core`'s `generateSystemPrompt` and serializes the official library spec to `studio/backend/resources/openui/library_spec.json`. It incorporates compatible upstream chat rules and two official examples (analytics and tables), validates the examples against the native parser, and checks both files for drift. Rules that promote fabricated data or external services are omitted. The prompt remains bounded so it fits the existing context limit, but its larger size leaves less room for previous turns.
 - Conversations use the official OpenUI TextArea and IconButton for the composer. The complete Agent Interface was evaluated but is not mounted: it owns chat state, transport and storage, while Studio already owns those responsibilities, including per-turn provenance, archived threads, recovery, revision-bound consent and mixed response formats. The official custom-chat integration is the suitable architecture here.
 - If a completed OpenUI response has parser errors, valid components can still render with a notice. Where an editable draft is available, **Prepare correction request** stages a bounded, quoted copy of the original response for manual correction. The user must review and explicitly send/run it through the existing provider and approval flow. The original result remains in history; invalid tool programs and cloud envelopes cannot be corrected through this control. Autofix was evaluated but not enabled because it requires an additional Thesys account/credential, transfers conversation content and may incur additional charges. No automatic repair, retry, cloud request or Gateway is introduced.
 
@@ -247,15 +247,25 @@ The sidebar groups Workspace, Interact, Analyze and System. Conversations appear
 
 The dependency sets are isolated: `requirements.in` plus hash-locked `requirements.txt` for Studio Python, `package.json` and `package-lock.json` for the frontend (install with npm ci). TypeScript 5.9 is pinned because the chosen OpenAPI client generator requires the TypeScript 5 peer range; avoid forcing unsupported versions. Node 24 is an explicit tested baseline, independent of other repos. Dependencies are open source; offline verification makes no billable requests.
 
-Architecture:
+### Layout
 
 ```text
 studio/
-  backend/       # service adapters and versioned HTTP models/routes
-  frontend/      # React app, generated API types and UI tests
-  tests/         # HTTP-level backend tests
-  check.py       # Studio-only offline verification
+  backend/
+    app.py               # application setup, request guards, and shared locks
+    routes/              # feature routers for Organizations and Collaboration
+    resources/openui/    # generated library spec and provider prompt
+  frontend/src/
+    api/                 # generated API types, transport, and server-state queries
+    pages/               # route entry points and their integration tests
+    features/workflows/  # shared workflow graph, editor, diagrams, and styles
+    components/          # reusable UI shared across features
+    testing/             # shared React test harness
+  tests/                 # backend service and feature-specific HTTP tests
+  check.py               # Studio-only offline verification
 ```
+
+Pages compose features. When several pages need the same workflow rendering or form styles, keep them in `features/workflows/`. Keep route handlers in the corresponding router and domain behavior in the backend service. Router factories receive the app's browser token guard and locks. `tests/test_api.py` covers the shared HTTP boundary and route inventory, while `tests/api_test_case.py` supplies the offline fixture for feature suites.
 
 ## Verification and schema changes
 

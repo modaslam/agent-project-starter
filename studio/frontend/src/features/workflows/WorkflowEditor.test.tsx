@@ -1,15 +1,15 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { useState } from 'react';
 import { afterEach, describe, expect, it } from 'vitest';
-import type { WorkflowEdge } from '../api/client';
-import { GraphEditor } from './CollaborationGraph';
-import { graphLevels, presetEdges } from './workflowGraph';
+import type { WorkflowEdge } from '../../api/client';
+import { WorkflowEditor } from './WorkflowEditor';
+import { graphLevels, presetEdges } from './graphLayout';
 
 afterEach(cleanup);
 const roles = ['Author', 'Reviewer', 'Editor'].map((role) => ({ role, agent: 'text-assistant' }));
 function Editor() {
   const [edges, setEdges] = useState<WorkflowEdge[]>([]);
-  return <GraphEditor roles={roles} edges={edges} disabled={false} onChange={setEdges} />;
+  return <WorkflowEditor roles={roles} edges={edges} disabled={false} onChange={setEdges} />;
 }
 describe('visual handoff configuration', () => {
   it('lays out acyclic graphs and rejects duplicate, self, missing and cyclic links', () => {

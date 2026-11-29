@@ -1,24 +1,14 @@
-import {
-  BookOpen,
-  Bot,
-  AlertCircle,
-  CheckCircle2,
-  Clock,
-  Cpu,
-  Database,
-  GitBranch,
-  Play,
-  RefreshCw,
-  Square,
-} from 'lucide-react';
+import { BookOpen, Bot, Clock, Cpu, Database, GitBranch, RefreshCw } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
-import { getRunRecord, type Agent, type PlaygroundRun } from '../api/client';
+import { getRunRecord, type Agent } from '../api/client';
 import { isActive, usePlaygroundRun, useWorkspace } from '../api/queries';
 import { Field } from '../components/forms';
 import { Badge, ErrorPanel, Loading } from '../components/ui';
-import { type DiagramNode, WorkflowDiagram } from '../components/WorkflowDiagram';
+import { type DiagramNode, WorkflowDiagram } from '../features/workflows/WorkflowDiagram';
+import { runDiagramNodes } from '../features/workflows/runDiagramNodes';
+import './Workflows.css';
 
 function configurationNodes(agent: Agent): DiagramNode[] {
   const known = agent.config_status !== 'invalid';
@@ -88,71 +78,6 @@ function configurationNodes(agent: Agent): DiagramNode[] {
       ],
     },
   ];
-}
-
-export function runNodes(run: PlaygroundRun): DiagramNode[] {
-  return run.events.map((event, index) => {
-    const finished = event.stage === 'finished';
-    const title =
-      event.stage === 'accepted'
-        ? 'Run accepted'
-        : event.stage === 'model_started'
-          ? run.provider === 'demo'
-            ? 'Scripted demo started'
-            : 'Model request started'
-          : event.stage === 'model_finished'
-            ? run.provider === 'demo'
-              ? 'Scripted demo ended'
-              : 'Model request ended'
-            : event.stage === 'cancel_requested'
-              ? 'Cancellation requested'
-              : 'Run finished';
-    const previous = run.events[index - 1];
-    return {
-      id: `${index}-${event.stage}`,
-      title,
-      subtitle: `+${event.elapsed_ms.toFixed(2)} ms`,
-      icon:
-        event.stage === 'cancel_requested'
-          ? Square
-          : finished
-            ? run.status === 'FAILED'
-              ? AlertCircle
-              : run.status === 'CANCELLED'
-                ? Square
-                : CheckCircle2
-            : event.stage === 'model_started'
-              ? Play
-              : Clock,
-      tone:
-        event.stage === 'cancel_requested'
-          ? 'amber'
-          : finished
-            ? run.status === 'COMPLETED'
-              ? 'green'
-              : run.status === 'FAILED'
-                ? 'red'
-                : 'neutral'
-            : index === run.events.length - 1 && isActive(run)
-              ? 'blue'
-              : 'neutral',
-      description:
-        'Recorded Playground event. The diagram only shows events returned by the backend.',
-      fields: [
-        { label: 'Stage', value: event.stage },
-        { label: 'Elapsed since start', value: `${event.elapsed_ms.toFixed(2)} ms` },
-        ...(previous
-          ? [
-              {
-                label: 'Since previous event',
-                value: `${(event.elapsed_ms - previous.elapsed_ms).toFixed(2)} ms`,
-              },
-            ]
-          : []),
-        ...(finished ? [{ label: 'Outcome', value: run.outcome ?? run.status }] : []),
-      ],
-    };
-  });
 }
 
 function ConfigurationView({
@@ -284,7 +209,7 @@ function ExecutionView({ runId }: { runId: string }) {
           {run.events.length ? (
             <WorkflowDiagram
               key={run.run_id}
-              nodes={runNodes(run)}
+              nodes={runDiagramNodes(run)}
               label="Recorded execution diagram"
               layout="sequence"
             />

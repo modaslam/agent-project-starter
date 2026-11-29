@@ -24,7 +24,9 @@ Do not request credentials, secrets, or external actions.
 """
 
 # Generated offline from the same pinned library used by the browser.
-OPENUI_INSTRUCTIONS = Path(__file__).with_name("openui_prompt.txt").read_text(encoding="utf-8")
+OPENUI_INSTRUCTIONS = (Path(__file__).parent / "resources/openui/prompt.txt").read_text(
+    encoding="utf-8"
+)
 
 
 def demo_openui() -> str:

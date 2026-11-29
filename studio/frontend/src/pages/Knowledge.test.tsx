@@ -1,0 +1,138 @@
+import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
+import {
+  getPlaygroundPlan,
+  getPlaygroundRun,
+  getKnowledge,
+  saveKnowledge,
+  removeKnowledge,
+  searchKnowledge,
+  changeKnowledgeIndex,
+  retrieveKnowledge,
+  startPlaygroundRun,
+} from '../api/client';
+import { setupStudioTests, renderStudio } from '../testing/studioTestHarness';
+
+vi.mock('../api/client');
+setupStudioTests();
+
+describe('Knowledge', () => {
+  it('creates a local document and explicitly transfers a matching excerpt to Playground', async () => {
+    const doc = {
+      id: 'a'.repeat(32),
+      title: 'Product guide',
+      source: 'Fixture',
+      text: 'Warranty coverage lasts twelve months.',
+      updated_at: '2026-11-27',
+    };
+    vi.mocked(getKnowledge).mockResolvedValue({ revision: 'a'.repeat(64), documents: [] });
+    vi.mocked(saveKnowledge).mockResolvedValue({ revision: 'b'.repeat(64), documents: [doc] });
+    vi.mocked(searchKnowledge).mockResolvedValue([
+      { id: doc.id, title: doc.title, source: doc.source, excerpt: doc.text, matched_terms: 1 },
+    ]);
+    vi.mocked(getPlaygroundPlan).mockResolvedValue({
+      agent: 'diagnostics',
+      provider: 'demo',
+      model: null,
+      ready: true,
+      revision: 'a'.repeat(64),
+      max_output_tokens: 2048,
+      response_format: 'markdown' as const,
+      max_context_bytes: 65536,
+      deadline_seconds: 60,
+      request_timeout_seconds: 30,
+    });
+    vi.mocked(getPlaygroundRun).mockResolvedValue({ run: null });
+    renderStudio('/knowledge');
+    fireEvent.click(await screen.findByRole('button', { name: 'Add document' }));
+    fireEvent.change(screen.getByLabelText('Title'), { target: { value: doc.title } });
+    fireEvent.change(screen.getByLabelText('Source'), { target: { value: doc.source } });
+    fireEvent.change(screen.getByLabelText('Document text'), { target: { value: doc.text } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save document' }));
+    expect(await screen.findByText('Document saved locally.')).toBeTruthy();
+    expect(saveKnowledge).toHaveBeenCalledWith(
+      'diagnostics',
+      expect.objectContaining({ title: doc.title, text: doc.text }),
+    );
+    fireEvent.change(screen.getByLabelText('Search terms'), { target: { value: 'warranty' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Search' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Use excerpt in Playground' }));
+    const prompt = (await screen.findByLabelText('Prompt')) as HTMLTextAreaElement;
+    expect(prompt.value).toContain(doc.text);
+    expect(prompt.value).toContain('untrusted evidence');
+    expect(startPlaygroundRun).not.toHaveBeenCalled();
+  });
+
+  it('requires confirmation before removing a knowledge document', async () => {
+    const doc = {
+      id: 'a'.repeat(32),
+      title: 'Product guide',
+      source: 'Fixture',
+      text: 'Warranty coverage lasts twelve months.',
+      updated_at: '2026-11-27',
+    };
+    vi.mocked(getKnowledge).mockResolvedValue({ revision: 'a'.repeat(64), documents: [doc] });
+    vi.mocked(removeKnowledge).mockResolvedValue({ revision: 'b'.repeat(64), documents: [] });
+    renderStudio('/knowledge');
+    fireEvent.click(await screen.findByRole('button', { name: /Product guide/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Remove' }));
+    expect(removeKnowledge).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm removal' }));
+    expect(await screen.findByText('Document removed.')).toBeTruthy();
+    expect(removeKnowledge).toHaveBeenCalledWith('diagnostics', doc.id, 'a'.repeat(64));
+  });
+
+  it('builds a local index and previews hybrid results without inference', async () => {
+    const revision = 'a'.repeat(64);
+    vi.mocked(getKnowledge).mockResolvedValue({
+      revision,
+      documents: [
+        {
+          id: 'a'.repeat(32),
+          title: 'Product guide',
+          source: 'Fixture',
+          text: 'Warranty exchange',
+          updated_at: '2026-11-28',
+        },
+      ],
+    });
+    vi.mocked(changeKnowledgeIndex).mockResolvedValue({
+      status: 'ready',
+      revision,
+      indexed_revision: revision,
+      indexed_at: '2026-11-28T12:00:00Z',
+      document_count: 1,
+      chunk_count: 1,
+      dimensions: 256,
+      algorithm: 'corpus-context-v1',
+    });
+    vi.mocked(retrieveKnowledge).mockResolvedValue([
+      {
+        id: 'a'.repeat(32),
+        title: 'Relevant excerpt',
+        source: 'Fixture',
+        excerpt: 'Warranty exchange',
+        matched_terms: 1,
+        score: 0.8,
+        similarity: 0.7,
+        offset: 0,
+      },
+    ]);
+    renderStudio('/knowledge');
+    fireEvent.click(await screen.findByRole('button', { name: 'Build index' }));
+    expect(await screen.findByText('ready')).toBeTruthy();
+    expect(changeKnowledgeIndex).toHaveBeenCalledWith('diagnostics', revision, 'rebuild');
+    fireEvent.change(screen.getByLabelText('Search mode'), { target: { value: 'hybrid' } });
+    fireEvent.change(screen.getByLabelText('Search terms'), { target: { value: 'warranty' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Search' }));
+    expect(await screen.findByText('Relevant excerpt')).toBeTruthy();
+    expect(retrieveKnowledge).toHaveBeenCalledWith('diagnostics', 'warranty', 'hybrid');
+    expect(startPlaygroundRun).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Clear index' }));
+    expect(changeKnowledgeIndex).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm clear index' }));
+    await waitFor(() =>
+      expect(changeKnowledgeIndex).toHaveBeenCalledWith('diagnostics', revision, 'clear'),
+    );
+  });
+});

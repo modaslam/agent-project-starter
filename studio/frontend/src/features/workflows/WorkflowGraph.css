@@ -1,14 +1,14 @@
-.collaboration-graph {
+.workflow-graph {
   margin: 0;
   min-width: 0;
   border: 1px solid var(--line);
   border-radius: 10px;
   background: var(--surface);
 }
-.collaboration-graph-scroll {
+.workflow-graph-scroll {
   overflow-x: auto;
 }
-.collaboration-graph svg {
+.workflow-graph svg {
   display: block;
   min-width: max-content;
   margin: 0 auto;
@@ -52,7 +52,7 @@
   font-size: 11px;
   fill: var(--muted);
 }
-.collaboration-graph figcaption {
+.workflow-graph figcaption {
   padding: 10px 14px;
   border-top: 1px solid var(--line);
   color: var(--muted);

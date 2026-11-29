@@ -1,4 +1,12 @@
-import type { WorkflowEdge } from '../api/client';
+import type { CollaborationAssignment, WorkflowEdge } from '../../api/client';
+
+export type WorkflowRole = Pick<CollaborationAssignment, 'role' | 'agent'> & {
+  status?: 'Ready' | 'Blocked' | 'Complete' | 'Attempted';
+};
+
+export function roleLabel(role: WorkflowRole | undefined, index: number) {
+  return role?.role.trim() || `Role ${index + 1}`;
+}
 
 // Longest-predecessor depth gives a deterministic left-to-right DAG layout.
 export function graphLevels(count: number, edges: WorkflowEdge[]): number[] | null {

@@ -1,7 +1,8 @@
 import type { LucideIcon } from 'lucide-react';
 import { useState } from 'react';
 import { Link } from 'react-router';
-import { Badge } from './ui';
+import { Badge } from '../../components/ui';
+import './WorkflowDiagram.css';
 
 export type DiagramNode = {
   id: string;

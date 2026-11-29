@@ -4,7 +4,6 @@ import re
 import secrets
 import sqlite3
 import threading
-from contextlib import contextmanager
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Request
@@ -27,11 +26,6 @@ from .models import (
     AgentEditor,
     ArchiveBundle,
     ArchiveSelection,
-    CollaborationCreate,
-    CollaborationDelete,
-    CollaborationDetail,
-    CollaborationIndex,
-    CollaborationRun,
     ConfigEdit,
     ConversationChange,
     ConversationChanged,
@@ -62,10 +56,6 @@ from .models import (
     LiveState,
     ModelCatalog,
     ModelDiscovery,
-    OrganizationDelete,
-    OrganizationIndex,
-    OrganizationRoleEdit,
-    OrganizationTeamEdit,
     PlaygroundCancel,
     PlaygroundPlan,
     PlaygroundRun,
@@ -81,6 +71,8 @@ from .models import (
 )
 from .organizations import Organizations
 from .playground import Playground
+from .routes.collaborations import create_router as create_collaborations_router
+from .routes.organizations import create_router as create_organizations_router
 from .service import UnknownAgent, readiness, workspace
 
 
@@ -464,128 +456,10 @@ def create_app(root: Path = ROOT, *, serve_frontend: bool = True) -> FastAPI:
         except (OSError, ValueError, sqlite3.Error, RuntimeError):
             raise HTTPException(status_code=409, detail="Unable to read run history") from None
 
-    @contextmanager
-    def organization_access(request: Request, *, mutation: bool = False):
-        require_token(request, mutation=mutation)
-        try:
-            with edits:
-                yield
-        except ManagementError:
-            raise
-        except (OSError, ValueError, RuntimeError, sqlite3.Error):
-            raise HTTPException(
-                status_code=409, detail="Unable to access local organizations"
-            ) from None
-
-    @app.get("/api/v1/organizations", operation_id="getOrganizations")
-    def get_organizations(request: Request) -> OrganizationIndex:
-        with organization_access(request):
-            return organizations.get()
-
-    @app.post("/api/v1/organizations/roles", operation_id="saveOrganizationRole")
-    def save_organization_role(body: OrganizationRoleEdit, request: Request) -> OrganizationIndex:
-        with organization_access(request, mutation=True):
-            return organizations.change(body)
-
-    @app.post("/api/v1/organizations/teams", operation_id="saveOrganizationTeam")
-    def save_organization_team(body: OrganizationTeamEdit, request: Request) -> OrganizationIndex:
-        with organization_access(request, mutation=True):
-            return organizations.change(body)
-
-    @app.post("/api/v1/organizations/delete", operation_id="deleteOrganizationEntry")
-    def delete_organization_entry(body: OrganizationDelete, request: Request) -> OrganizationIndex:
-        with organization_access(request, mutation=True):
-            return organizations.change(body)
-
-    @app.get(
-        "/api/v1/collaborations",
-        response_model=CollaborationIndex,
-        operation_id="getCollaborations",
+    app.include_router(create_organizations_router(organizations, require_token, edits))
+    app.include_router(
+        create_collaborations_router(collaborations, require_token, edits, playground.lock)
     )
-    def get_collaborations(request: Request) -> CollaborationIndex:
-        require_token(request)
-        try:
-            with edits:
-                return collaborations.list()
-        except ManagementError:
-            raise
-        except (OSError, ValueError, RuntimeError, sqlite3.Error):
-            raise HTTPException(
-                status_code=409, detail="Unable to read local collaborations"
-            ) from None
-
-    @app.post(
-        "/api/v1/collaborations",
-        response_model=CollaborationDetail,
-        status_code=201,
-        operation_id="createCollaboration",
-    )
-    def create_collaboration(body: CollaborationCreate, request: Request) -> CollaborationDetail:
-        require_token(request, mutation=True)
-        try:
-            with edits:
-                return collaborations.create(body)
-        except ManagementError:
-            raise
-        except (OSError, ValueError, RuntimeError, sqlite3.Error):
-            raise HTTPException(
-                status_code=409, detail="Unable to create local collaboration"
-            ) from None
-
-    @app.get(
-        "/api/v1/collaborations/{ident}",
-        response_model=CollaborationDetail,
-        operation_id="getCollaboration",
-    )
-    def get_collaboration(ident: str, request: Request) -> CollaborationDetail:
-        require_token(request)
-        try:
-            with edits:
-                return collaborations.get(ident)
-        except ManagementError:
-            raise
-        except (OSError, ValueError, RuntimeError, sqlite3.Error):
-            raise HTTPException(
-                status_code=409, detail="Unable to read local collaboration"
-            ) from None
-
-    @app.post(
-        "/api/v1/collaborations/{ident}/contribute",
-        response_model=CollaborationDetail,
-        operation_id="contributeCollaboration",
-    )
-    def contribute_collaboration(
-        ident: str, body: CollaborationRun, request: Request
-    ) -> CollaborationDetail:
-        require_token(request, mutation=True)
-        try:
-            with edits, playground.lock:
-                return collaborations.contribute(ident, body)
-        except ManagementError:
-            raise
-        except (OSError, ValueError, RuntimeError, sqlite3.Error):
-            raise HTTPException(
-                status_code=409, detail="Unable to save contribution; refresh before retrying"
-            ) from None
-
-    @app.post(
-        "/api/v1/collaborations/{ident}/delete",
-        response_model=CollaborationIndex,
-        operation_id="deleteCollaboration",
-    )
-    def delete_collaboration(
-        ident: str, body: CollaborationDelete, request: Request
-    ) -> CollaborationIndex:
-        require_token(request, mutation=True)
-        try:
-            with edits:
-                return collaborations.delete(ident, body)
-        except ManagementError:
-            raise
-        except (OSError, ValueError, RuntimeError, sqlite3.Error):
-            raise HTTPException(
-                status_code=409, detail="Unable to delete local collaboration"
-            ) from None
 
     @app.get(
         "/api/v1/conversations", response_model=ConversationIndex, operation_id="getConversations"

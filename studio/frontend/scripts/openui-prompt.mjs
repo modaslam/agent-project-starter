@@ -1,4 +1,4 @@
-import { readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createParser, generateSystemPrompt } from '@openuidev/lang-core';
 import { openuiChatLibrary, openuiChatPromptOptions } from '@openuidev/react-ui/genui-lib';
 
@@ -48,12 +48,15 @@ const prompt = `${generateSystemPrompt({ library, promptOptions }).trim()}\n`;
 if (Buffer.byteLength(prompt) > 45000)
   throw new Error('OpenUI prompt leaves too little room for conversation context');
 const artifacts = {
-  'openui_spec.json': `${JSON.stringify(library)}\n`,
-  'openui_prompt.txt': prompt,
+  'library_spec.json': `${JSON.stringify(library)}\n`,
+  'prompt.txt': prompt,
 };
+const outputDir = new URL('../../backend/resources/openui/', import.meta.url);
+const check = process.argv.includes('--check');
+if (!check) mkdirSync(outputDir, { recursive: true });
 for (const [name, content] of Object.entries(artifacts)) {
-  const target = new URL(`../../backend/${name}`, import.meta.url);
-  if (process.argv.includes('--check')) {
+  const target = new URL(name, outputDir);
+  if (check) {
     if (readFileSync(target, 'utf8') !== content)
       throw new Error(`${name} drift; run npm run openui:generate`);
   } else {
