@@ -244,6 +244,14 @@ class History:
                 archived_runs=self.summaries(self.iterate(store, ARCHIVE)) if store else [],
             )
 
+    def analytics_records(self, *, archived: bool = False) -> Iterator[RunRecord]:
+        with self.store() as store:
+            if store is not None:
+                if archived:
+                    yield from self.iterate(store, ARCHIVE)
+                else:
+                    yield from self.visible(store, self.settings(store))
+
     def key(self, run_id: str) -> str:
         if not re.fullmatch(r"[a-f0-9]{32}", run_id):
             raise ManagementError("Run not found", 404)

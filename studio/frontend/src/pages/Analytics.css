@@ -1,0 +1,141 @@
+.analytics-panel,
+.analytics-pricing-body {
+  display: grid;
+  gap: 16px;
+  padding: 20px;
+}
+
+.analytics-panel h2 {
+  font-size: 17px;
+}
+
+.analytics-filter-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr));
+  align-items: end;
+  gap: 12px;
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+}
+
+.analytics-summary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr));
+  gap: 16px;
+  margin: 0;
+}
+
+.analytics-summary > div {
+  padding: 16px;
+}
+
+.analytics-summary dt,
+.analytics-detail,
+.analytics-table small {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.analytics-summary dd {
+  margin: 4px 0 0;
+  overflow-wrap: anywhere;
+}
+
+.analytics-summary dd:first-of-type {
+  font-size: 19px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.analytics-pricing > summary {
+  cursor: pointer;
+  padding: 14px 20px;
+  font-weight: 650;
+}
+
+.analytics-pricing-body {
+  padding-top: 0;
+}
+
+.analytics-table-wrap {
+  overflow: auto;
+  width: 100%;
+}
+
+.analytics-table {
+  border-collapse: collapse;
+  width: 100%;
+  text-align: left;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.analytics-table :is(th, td) {
+  padding: 9px 12px;
+  border-bottom: 1px solid var(--line);
+  vertical-align: top;
+}
+
+.analytics-table thead {
+  background: var(--canvas);
+  white-space: nowrap;
+}
+
+.analytics-table tbody th {
+  overflow-wrap: anywhere;
+  min-width: 130px;
+}
+
+.analytics-table small {
+  display: block;
+  margin-top: 4px;
+  font-weight: 400;
+  white-space: nowrap;
+}
+
+.analytics-price-form {
+  display: grid;
+  gap: 12px;
+  justify-items: start;
+}
+
+.analytics-price-form > fieldset {
+  width: 100%;
+}
+
+.analytics-trend {
+  display: grid;
+  gap: 8px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.analytics-trend li {
+  display: grid;
+  grid-template-columns: auto minmax(24px, 1fr) minmax(65px, auto);
+  align-items: center;
+  gap: 10px;
+}
+
+.analytics-trend meter {
+  display: block;
+  width: 100%;
+  height: 14px;
+}
+
+.analytics-trend meter::-webkit-meter-optimum-value {
+  background: var(--accent);
+}
+
+.analytics-trend meter::-moz-meter-bar {
+  background: var(--accent);
+}
+
+.analytics-trend li > span {
+  text-align: right;
+}

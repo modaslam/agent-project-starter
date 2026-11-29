@@ -4,6 +4,7 @@ import time
 from collections.abc import Mapping
 
 from runtime import ollama
+from runtime.providers import Turn
 
 from .management import ManagementError, reject_credentials
 from .models import LocalModelRun, LocalModels
@@ -23,7 +24,7 @@ def check(model: str, env: Mapping[str, str]) -> str:
     return ollama.check_model(model, time.monotonic() + 9)
 
 
-def run(body: LocalModelRun, env: Mapping[str, str]) -> str:
+def run(body: LocalModelRun, env: Mapping[str, str]) -> Turn:
     if not body.prompt.strip() or "\0" in body.prompt:
         raise ManagementError("Enter a nonempty text prompt.")
     reject_credentials(body.model, env)
@@ -36,4 +37,4 @@ def run(body: LocalModelRun, env: Mapping[str, str]) -> str:
         expected_digest=body.digest,
     )
     reject_credentials(turn.text, env)
-    return turn.text
+    return turn

@@ -102,6 +102,7 @@ class LocalModelRun(LocalModelReadiness):
 
 class LocalModelAnswer(BaseModel):
     response: str
+    metrics_saved: bool = True
 
 
 class CredentialEdit(BaseModel):
@@ -326,6 +327,9 @@ class JudgeAssessment(BaseModel):
     rubric_version: str
     pass_threshold: float = Field(ge=0, le=1)
     results: list[JudgeCriterion] = Field(min_length=1, max_length=32)
+    elapsed_ms: float | None = Field(default=None, ge=0, allow_inf_nan=False)
+    input_tokens: int | None = Field(default=None, ge=0)
+    output_tokens: int | None = Field(default=None, ge=0)
 
 
 class EvaluationReview(BaseModel):
@@ -631,6 +635,42 @@ class RunHistory(BaseModel):
     archived_runs: list[RunSummary]
     auto_archive: bool
     archive_capacity: int
+
+
+AnalyticsSource = Literal[
+    "playground", "archive", "conversation", "collaboration", "local-test", "evaluation"
+]
+
+
+class AnalyticsRun(BaseModel):
+    source: AnalyticsSource
+    saved_at: str
+    agent: str | None = None
+    provider: AgentProvider
+    model: str | None
+    status: Literal["COMPLETED", "FAILED", "CANCELLED"]
+    elapsed_ms: float | None = Field(default=None, ge=0, allow_inf_nan=False)
+    input_tokens: int | None = Field(default=None, ge=0, le=1_000_000_000)
+    output_tokens: int | None = Field(default=None, ge=0, le=1_000_000_000)
+
+
+class AnalyticsPrice(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    provider: Literal["openai", "claude"]
+    model: str = Field(min_length=1, max_length=128, pattern=r"^[A-Za-z0-9][A-Za-z0-9._:/-]*$")
+    input_per_million: float = Field(ge=0, le=1_000_000, allow_inf_nan=False)
+    output_per_million: float = Field(ge=0, le=1_000_000, allow_inf_nan=False)
+
+
+class AnalyticsPricing(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    revision: str = Field(pattern=r"^[a-f0-9]{32}$")
+    prices: list[AnalyticsPrice] = Field(max_length=128)
+
+
+class AnalyticsSnapshot(BaseModel):
+    runs: list[AnalyticsRun]
+    pricing: AnalyticsPricing
 
 
 class HistorySettings(BaseModel):

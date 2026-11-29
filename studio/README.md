@@ -2,6 +2,14 @@
 
 Studio is a local developer UI for the repository's existing Python agent runtime. It is intentionally part of this template so it can evolve alongside the CLI without duplicating configuration and orchestration logic. The core repository has no Studio dependency and works without Node or FastAPI at runtime.
 
+## Phase 22 — Cost and performance analytics
+
+Open **Analyze → Analytics** to compare model usage and end-to-end run duration. Filter by period, source, model, agent, or outcome. The model table shows run counts, median and p95 duration, reported token totals, and cost coverage. The chart shows the latest 14 days with matching activity in UTC.
+
+In **Model pricing**, enter per-million-token input and output rates in USD for the exact OpenAI or Claude model identifier. Current rates apply to all matching retained runs. A paid run contributes to the estimate when both token counts and a price are available. Demo and Ollama contribute zero provider charges. The estimates exclude local compute, provider discounts, and charges outside the reported input and output token counts.
+
+The dashboard reads retained Playground runs and archives, Conversations, Collaboration contributions, and saved automated evaluations. Studio records usage and end-to-end time for new automated reviews when available. Standalone Ollama tests retain only model, outcome, timing, and reported token counts for up to 90 days and 500 tests. These test metrics and the pricing table are stored in `.agent-state/studio-analytics.sqlite3`. The analytics API returns only execution metadata, and loading it makes no provider requests.
+
 ## Phase 21 — Local model playground
 
 Start a recent Ollama server on `127.0.0.1:11434` with at least one text-generation model installed. Disable Ollama cloud features by setting `"disable_ollama_cloud": true` in the Ollama `server.json` in your home directory (`~/.ollama/server.json` or `%USERPROFILE%\.ollama\server.json` on Windows), or by setting `OLLAMA_NO_CLOUD=1` in the Ollama process environment. Restart Ollama after applying the setting. See the [Ollama cloud settings](https://docs.ollama.com/faq#how-do-i-disable-ollama-cloud-features).

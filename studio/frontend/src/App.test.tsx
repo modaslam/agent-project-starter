@@ -74,6 +74,7 @@ describe('App', () => {
       'Workflows',
       'Evaluations',
       'History',
+      'Analytics',
       'Readiness',
     ]);
     fireEvent.click(await screen.findByRole('button', { name: /Example notebook/ }));

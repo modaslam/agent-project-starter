@@ -141,6 +141,14 @@ class Conversations:
         )
         return ConversationIndex(threads=summaries, capacity=CAPACITY, run_capacity=RUN_CAPACITY)
 
+    def analytics_records(self) -> Iterator[RunRecord]:
+        with self.store() as db:
+            keys = db.keys(PREFIX) if db else []
+            if len(keys) > CAPACITY:
+                raise ManagementError("Conversation database exceeds local capacity", 409)
+            for key in keys:
+                yield from self.load(db, key[len(PREFIX) :])[1].runs
+
     def get(self, ident: str) -> ConversationThread:
         with self.store() as db:
             return self.detail(*self.load(db, ident))

@@ -4,6 +4,7 @@ import re
 import secrets
 import sqlite3
 import threading
+import time
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Query, Request
@@ -15,8 +16,10 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 from runtime.definitions import ROOT, toolset_names
 from runtime.environment import environment
 from runtime.ollama import OllamaError
+from runtime.telemetry import token_counts
 
 from . import evaluation, knowledge, lifecycle, ollama, pdf_import, vectors
+from .analytics import Analytics
 from .collaboration import Collaborations
 from .conversations import Conversations
 from .credentials import Provider, inventory, update
@@ -28,6 +31,8 @@ from .models import (
     AgentCreate,
     AgentCreated,
     AgentEditor,
+    AnalyticsPricing,
+    AnalyticsSnapshot,
     ArchiveBundle,
     ArchiveSelection,
     ChunkingSettings,
@@ -104,6 +109,7 @@ def create_app(root: Path = ROOT, *, serve_frontend: bool = True) -> FastAPI:
     conversations = Conversations(root, playground.history)
     collaborations = Collaborations(root, playground)
     organizations = Organizations(root)
+    analytics = Analytics(root)
 
     @app.exception_handler(RequestValidationError)
     async def invalid_input(request: Request, exc: RequestValidationError):
@@ -567,7 +573,47 @@ def create_app(root: Path = ROOT, *, serve_frontend: bool = True) -> FastAPI:
             with playground.lock:
                 if playground.current and playground.current.status in ("RUNNING", "CANCELLING"):
                     raise ManagementError("A Playground run is already active", 409)
-            return LocalModelAnswer(response=ollama.run(body, ollama_environment()))
+            env = ollama_environment()
+            started = time.monotonic()
+            try:
+                turn = ollama.run(body, env)
+            except OllamaError:
+                save_local_metrics(body.model, started, False, {})
+                raise
+            saved = save_local_metrics(body.model, started, turn.complete, token_counts(turn.usage))
+            return LocalModelAnswer(response=turn.text, metrics_saved=saved)
+
+    def save_local_metrics(model: str, started: float, complete: bool, usage: dict) -> bool:
+        try:
+            analytics.record_test(
+                model,
+                round((time.monotonic() - started) * 1000, 2),
+                "COMPLETED" if complete else "FAILED",
+                usage,
+            )
+        except (OSError, ValueError, sqlite3.Error):
+            return False
+        return True
+
+    @app.get("/api/v1/analytics", operation_id="getAnalytics")
+    def get_analytics(request: Request) -> AnalyticsSnapshot:
+        require_token(request)
+        try:
+            with edits, playground.lock:
+                return analytics.snapshot(playground.history, conversations, collaborations)
+        except (OSError, ValueError, sqlite3.Error):
+            raise HTTPException(status_code=409, detail="Unable to read local analytics") from None
+
+    @app.put("/api/v1/analytics/pricing", operation_id="saveAnalyticsPricing")
+    def save_analytics_pricing(body: AnalyticsPricing, request: Request) -> AnalyticsPricing:
+        require_token(request, mutation=True)
+        try:
+            with edits:
+                return analytics.update(body)
+        except ManagementError:
+            raise
+        except (OSError, ValueError, sqlite3.Error):
+            raise HTTPException(status_code=409, detail="Unable to save local pricing") from None
 
     app.include_router(create_organizations_router(organizations, require_token, edits))
     app.include_router(

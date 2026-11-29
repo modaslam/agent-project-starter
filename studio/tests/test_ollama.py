@@ -29,7 +29,9 @@ class OllamaTests(StudioApiTestCase):
                 json={"model": MODEL, "digest": DIGEST, "prompt": "Sample prompt"},
                 headers=headers,
             )
-            self.assertEqual(response.json(), {"response": "Synthetic answer"})
+            self.assertEqual(
+                response.json(), {"response": "Synthetic answer", "metrics_saved": True}
+            )
             upstream.assert_called_with(
                 "/api/chat",
                 {
@@ -42,6 +44,10 @@ class OllamaTests(StudioApiTestCase):
             )
         history = await self.client.get("/api/v1/playground/history", headers=headers)
         self.assertEqual(history.json()["runs"], [])
+        activity = (await self.client.get("/api/v1/analytics", headers=headers)).json()["runs"]
+        self.assertEqual(len(activity), 1)
+        self.assertEqual(activity[0]["source"], "local-test")
+        self.assertEqual(activity[0]["model"], MODEL)
 
     async def test_run_rechecks_cloud_and_model_before_dispatch(self):
         headers = await self.headers()

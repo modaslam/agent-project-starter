@@ -262,6 +262,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/analytics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Analytics */
+        get: operations["getAnalytics"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/analytics/pricing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Save Analytics Pricing */
+        put: operations["saveAnalyticsPricing"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/collaborations": {
         parameters: {
             query?: never;
@@ -964,6 +998,63 @@ export interface components {
             /** Version */
             version?: string | null;
         };
+        /** AnalyticsPrice */
+        AnalyticsPrice: {
+            /** Input Per Million */
+            input_per_million: number;
+            /** Model */
+            model: string;
+            /** Output Per Million */
+            output_per_million: number;
+            /**
+             * Provider
+             * @enum {string}
+             */
+            provider: "openai" | "claude";
+        };
+        /** AnalyticsPricing */
+        AnalyticsPricing: {
+            /** Prices */
+            prices: components["schemas"]["AnalyticsPrice"][];
+            /** Revision */
+            revision: string;
+        };
+        /** AnalyticsRun */
+        AnalyticsRun: {
+            /** Agent */
+            agent?: string | null;
+            /** Elapsed Ms */
+            elapsed_ms?: number | null;
+            /** Input Tokens */
+            input_tokens?: number | null;
+            /** Model */
+            model: string | null;
+            /** Output Tokens */
+            output_tokens?: number | null;
+            /**
+             * Provider
+             * @enum {string}
+             */
+            provider: "demo" | "openai" | "claude" | "ollama";
+            /** Saved At */
+            saved_at: string;
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "playground" | "archive" | "conversation" | "collaboration" | "local-test" | "evaluation";
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "COMPLETED" | "FAILED" | "CANCELLED";
+        };
+        /** AnalyticsSnapshot */
+        AnalyticsSnapshot: {
+            pricing: components["schemas"]["AnalyticsPricing"];
+            /** Runs */
+            runs: components["schemas"]["AnalyticsRun"][];
+        };
         /** ArchiveBundle */
         ArchiveBundle: {
             /** Records */
@@ -1449,8 +1540,14 @@ export interface components {
         };
         /** JudgeAssessment */
         JudgeAssessment: {
+            /** Elapsed Ms */
+            elapsed_ms?: number | null;
+            /** Input Tokens */
+            input_tokens?: number | null;
             /** Model */
             model: string | null;
+            /** Output Tokens */
+            output_tokens?: number | null;
             /** Pass Threshold */
             pass_threshold: number;
             /**
@@ -1710,6 +1807,11 @@ export interface components {
         };
         /** LocalModelAnswer */
         LocalModelAnswer: {
+            /**
+             * Metrics Saved
+             * @default true
+             */
+            metrics_saved: boolean;
             /** Response */
             response: string;
         };
@@ -2778,6 +2880,59 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Readiness"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    getAnalytics: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnalyticsSnapshot"];
+                };
+            };
+        };
+    };
+    saveAnalyticsPricing: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AnalyticsPricing"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnalyticsPricing"];
                 };
             };
             /** @description Validation Error */

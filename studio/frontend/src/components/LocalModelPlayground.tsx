@@ -9,6 +9,7 @@ export function LocalModelPlayground({ agentRunActive }: { agentRunActive: boole
   const [digest, setDigest] = useState('');
   const [prompt, setPrompt] = useState('');
   const [answer, setAnswer] = useState('');
+  const [metricsSaved, setMetricsSaved] = useState(true);
   const [error, setError] = useState<string>();
   const [pending, setPending] = useState<'discover' | 'check' | 'run'>();
 
@@ -48,9 +49,12 @@ export function LocalModelPlayground({ agentRunActive }: { agentRunActive: boole
     if (!digest || !prompt.trim() || pending || agentRunActive) return;
     setPending('run');
     setAnswer('');
+    setMetricsSaved(true);
     setError(undefined);
     try {
-      setAnswer((await runLocalModel({ model, digest, prompt })).response);
+      const result = await runLocalModel({ model, digest, prompt });
+      setAnswer(result.response);
+      setMetricsSaved(result.metrics_saved);
     } catch (cause) {
       setDigest('');
       setError(cause instanceof Error ? cause.message : 'Could not run the local model test.');
@@ -141,6 +145,9 @@ export function LocalModelPlayground({ agentRunActive }: { agentRunActive: boole
           <>
             <h3>Local model response</h3>
             <pre className="playground-response">{answer}</pre>
+            {!metricsSaved && (
+              <p className="form-description">This run’s metrics could not be saved.</p>
+            )}
           </>
         )}
       </div>

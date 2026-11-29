@@ -284,6 +284,8 @@ Phase 20 adds UTF-8 file import into the existing Knowledge editor, a read-only 
 
 Phase 21 adds the **Local model playground** and Ollama as a saved-agent provider. The shared adapter in `runtime/ollama.py` checks cloud-disabled status, installed models and text-generation capability through loopback. Standalone tests bind readiness to a model digest and keep results in the browser view. Saved agents support Ollama text turns in the CLI, Playground, Conversations and Collaboration. Browser agent runs return text at completion and follow the existing history rules. See [local model playground](studio/README.md#phase-21--local-model-playground).
 
+Phase 22 adds an Analytics view that compares retained Studio execution metadata across sources by provider and model. Current project-local prices produce USD estimates with explicit usage coverage. The analytics SQLite store holds revisioned prices and bounded metadata from standalone Ollama tests. Other execution surfaces use their existing lifecycle and storage. See [cost and performance analytics](studio/README.md#phase-22--cost-and-performance-analytics).
+
 Retrieval preferences use a separate revisioned record in the agent's local vector database. The saved mode initializes the browser search controls. Excerpt limits and hybrid weights apply to the existing search endpoints, with optional request overrides. Saving preferences keeps the current index revision. See [retrieval defaults](studio/README.md#set-retrieval-defaults).
 
 Chunking settings are stored in the vector snapshot alongside the derived vectors. The preview identifies the document revision and proposed settings. The rebuild validates both before replacing the snapshot, and search uses the same chunking function to reproduce the reviewed excerpts. Existing snapshots use the original defaults.
@@ -292,7 +294,7 @@ PDF text preview uses a bounded local extraction subprocess in `studio/backend/p
 
 ## Planned development roadmap
 
-Status: Phase 19 implements workflow layout and inspection for local Collaboration. Phases 20–24 are proposed follow-up milestones requiring separate design and verification.
+Status: Phase 22 adds cost and performance analytics. Phases 23 and 24 remain proposed.
 
 | Phase | Goal | Planned scope |
 | --- | --- | --- |
@@ -308,7 +310,7 @@ Status: Phase 19 implements workflow layout and inspection for local Collaborati
 | 19 | Workflow improvements (implemented) | Drag-and-drop and keyboard layout, reusable team configurations, and graph-based inspection of role dependencies and saved execution details. |
 | 20 | Advanced knowledge management (implemented) | Text, Markdown, and selectable-text PDF import, reviewed and configurable chunking, named collections, and retrieval settings. OCR is deferred. |
 | 21 | Model management | Ollama discovery, readiness, standalone tests and saved-agent configuration. Additional integrations remain proposed. |
-| 22 | Cost and performance analytics (proposed) | Reported usage, cost estimates, latency and model comparisons. |
+| 22 | Cost and performance analytics (implemented) | Reported usage, editable pricing, estimate coverage, latency, model comparisons and trends across Studio. |
 | 23 | Agent versioning (proposed) | Configuration snapshots, instruction history, reviewed rollback and comparisons. |
 | 24 | Import and export (proposed) | Validated portable agents, team configurations, workflows and knowledge bundles. |
 

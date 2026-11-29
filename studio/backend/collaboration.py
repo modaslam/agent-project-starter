@@ -164,6 +164,16 @@ class Collaborations:
         sessions.sort(key=lambda item: (item.updated_at, item.id), reverse=True)
         return CollaborationIndex(sessions=sessions, capacity=CAPACITY)
 
+    def analytics_records(self) -> Iterator[RunRecord]:
+        with self.store() as db:
+            keys = db.keys(PREFIX) if db else []
+            if len(keys) > CAPACITY:
+                raise ManagementError("Collaboration capacity exceeded", 409)
+            for key in keys:
+                for member in self.load(db, key[len(PREFIX) :])[1].members:
+                    if member.record is not None:
+                        yield member.record
+
     def get(self, ident: str) -> CollaborationDetail:
         with self.store() as db:
             return self.detail(*self.load(db, ident))

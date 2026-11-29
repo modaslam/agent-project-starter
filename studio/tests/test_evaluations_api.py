@@ -67,7 +67,9 @@ class EvaluationsApiTests(StudioApiTestCase):
             for i in range(len(case["criteria"]))
         ]
         with patch("evals.judge.OpenAIProvider") as factory:
-            factory.return_value.next.return_value = Turn(text=json.dumps({"results": rows}))
+            factory.return_value.next.return_value = Turn(
+                text=json.dumps({"results": rows}), usage={"input_tokens": 15, "output_tokens": 5}
+            )
             result = await self.client.post("/api/v1/evaluations/judge", headers=headers, json=body)
             self.assertEqual(result.status_code, 201, result.text)
             self.assertEqual(result.json()["judge"]["results"][0]["score"], 1)
@@ -79,6 +81,11 @@ class EvaluationsApiTests(StudioApiTestCase):
             self.assertEqual(invalid.status_code, 502)
         history = (await self.client.get("/api/v1/evaluations/reviews", headers=headers)).json()
         self.assertEqual(len(history["reviews"]), 1)
+        activity = (await self.client.get("/api/v1/analytics", headers=headers)).json()["runs"]
+        self.assertEqual(len(activity), 1)
+        self.assertEqual(activity[0]["source"], "evaluation")
+        self.assertEqual(activity[0]["input_tokens"], 15)
+        self.assertEqual(activity[0]["output_tokens"], 5)
 
     async def test_evaluation_manual_review_and_snapshot(self):
         headers = await self.headers()

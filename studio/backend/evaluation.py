@@ -5,6 +5,7 @@ import os
 import re
 import secrets
 import tempfile
+import time
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Literal, cast
@@ -12,6 +13,7 @@ from typing import Literal, cast
 from evals import judge
 from runtime.definitions import project_file
 from runtime.environment import environment
+from runtime.telemetry import token_counts
 from scripts.validation import outcome
 
 from .management import ManagementError, bounded, reject_credentials, revision, validate_model
@@ -227,7 +229,9 @@ def automated(root: Path, request: EvaluationJudgeRequest) -> EvaluationReview:
             "responses": [{"case_id": case.id, "answer": request.answer.strip(), "evidence": []}],
         },
     )
+    started = time.monotonic()
     report = judge.evaluate(c, jobs, allow_paid=request.approve_paid, env=env)
+    elapsed_ms = round((time.monotonic() - started) * 1000, 2)
     result = report["cases"][0]
     if result["status"] in ("ERROR", "NOT_RUN"):
         raise ManagementError("Judge did not return a valid assessment; no review saved", 502)
@@ -239,6 +243,8 @@ def automated(root: Path, request: EvaluationJudgeRequest) -> EvaluationReview:
         rubric_id=c["rubric_id"],
         rubric_version=c["rubric_version"],
         pass_threshold=c["pass_threshold"],
+        elapsed_ms=elapsed_ms,
+        **token_counts(result.get("usage")),
         results=[
             JudgeCriterion.model_validate(
                 {key: row[key] for key in ("criterion_index", "score", "rationale")}

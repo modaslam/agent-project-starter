@@ -1,5 +1,6 @@
 import {
   Bot,
+  ChartNoAxesCombined,
   Building2,
   BookOpen,
   Box,
@@ -54,6 +55,7 @@ const groups = [
       { to: '/workflows', label: 'Workflows', icon: GitBranch },
       { to: '/evaluations', label: 'Evaluations', icon: ClipboardCheck },
       { to: '/history', label: 'History', icon: History },
+      { to: '/analytics', label: 'Analytics', icon: ChartNoAxesCombined },
     ],
   },
   { label: 'System', links: [{ to: '/readiness', label: 'Readiness', icon: ShieldCheck }] },
@@ -67,6 +69,9 @@ const PlaygroundPage = lazy(() =>
 );
 const HistoryPage = lazy(() =>
   import('./pages/History').then((module) => ({ default: module.HistoryPage })),
+);
+const AnalyticsPage = lazy(() =>
+  import('./pages/Analytics').then((module) => ({ default: module.AnalyticsPage })),
 );
 const CollaborationPage = lazy(() =>
   import('./pages/Collaboration').then((module) => ({ default: module.CollaborationPage })),
@@ -160,6 +165,14 @@ export function App() {
               element={<AgentEditorPage key={location.pathname} />}
             />
             <Route path="/readiness" element={<ReadinessPage />} />
+            <Route
+              path="/analytics"
+              element={
+                <Suspense fallback={<Loading />}>
+                  <AnalyticsPage />
+                </Suspense>
+              }
+            />
             <Route path="/providers" element={<ProvidersPage />} />
             <Route
               path="/organizations"

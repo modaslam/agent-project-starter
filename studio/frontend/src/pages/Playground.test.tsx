@@ -36,7 +36,10 @@ describe('Playground', () => {
       truncated: false,
     });
     vi.mocked(checkLocalModel).mockResolvedValue({ digest: 'a'.repeat(64) });
-    vi.mocked(runLocalModel).mockResolvedValue({ response: 'Synthetic local answer' });
+    vi.mocked(runLocalModel).mockResolvedValue({
+      response: 'Synthetic local answer',
+      metrics_saved: true,
+    });
     renderStudio('/playground');
     expect(discoverLocalModels).not.toHaveBeenCalled();
     fireEvent.click(await screen.findByText('Local model playground'));

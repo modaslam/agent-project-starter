@@ -61,6 +61,28 @@ export type RetrievalSettings = components['schemas']['RetrievalSettings'];
 
 const api = createClient<paths>({ baseUrl: '' });
 
+export type AnalyticsRun = components['schemas']['AnalyticsRun'];
+export type AnalyticsPrice = components['schemas']['AnalyticsPrice'];
+export type AnalyticsPricing = components['schemas']['AnalyticsPricing'];
+
+export async function getAnalytics(signal?: AbortSignal) {
+  const result = await api.GET('/api/v1/analytics', {
+    headers: await sessionHeaders(signal),
+    signal,
+  });
+  if (!result.data) throw apiError(result.error, 'Could not load local analytics.');
+  return result.data;
+}
+
+export async function saveAnalyticsPricing(body: AnalyticsPricing) {
+  const result = await api.PUT('/api/v1/analytics/pricing', {
+    body,
+    headers: await sessionHeaders(),
+  });
+  if (!result.data) throw apiError(result.error, 'Could not save model prices.');
+  return result.data;
+}
+
 export async function discoverLocalModels() {
   const result = await api.GET('/api/v1/playground/local-models', {
     headers: await sessionHeaders(),

@@ -236,6 +236,198 @@
         "title": "AgentSummary",
         "type": "object"
       },
+      "AnalyticsPrice": {
+        "additionalProperties": false,
+        "properties": {
+          "input_per_million": {
+            "maximum": 1000000.0,
+            "minimum": 0.0,
+            "title": "Input Per Million",
+            "type": "number"
+          },
+          "model": {
+            "maxLength": 128,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/-]*$",
+            "title": "Model",
+            "type": "string"
+          },
+          "output_per_million": {
+            "maximum": 1000000.0,
+            "minimum": 0.0,
+            "title": "Output Per Million",
+            "type": "number"
+          },
+          "provider": {
+            "enum": [
+              "openai",
+              "claude"
+            ],
+            "title": "Provider",
+            "type": "string"
+          }
+        },
+        "required": [
+          "provider",
+          "model",
+          "input_per_million",
+          "output_per_million"
+        ],
+        "title": "AnalyticsPrice",
+        "type": "object"
+      },
+      "AnalyticsPricing": {
+        "additionalProperties": false,
+        "properties": {
+          "prices": {
+            "items": {
+              "$ref": "#/components/schemas/AnalyticsPrice"
+            },
+            "maxItems": 128,
+            "title": "Prices",
+            "type": "array"
+          },
+          "revision": {
+            "pattern": "^[a-f0-9]{32}$",
+            "title": "Revision",
+            "type": "string"
+          }
+        },
+        "required": [
+          "revision",
+          "prices"
+        ],
+        "title": "AnalyticsPricing",
+        "type": "object"
+      },
+      "AnalyticsRun": {
+        "properties": {
+          "agent": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Agent"
+          },
+          "elapsed_ms": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Elapsed Ms"
+          },
+          "input_tokens": {
+            "anyOf": [
+              {
+                "maximum": 1000000000.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Input Tokens"
+          },
+          "model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model"
+          },
+          "output_tokens": {
+            "anyOf": [
+              {
+                "maximum": 1000000000.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Output Tokens"
+          },
+          "provider": {
+            "enum": [
+              "demo",
+              "openai",
+              "claude",
+              "ollama"
+            ],
+            "title": "Provider",
+            "type": "string"
+          },
+          "saved_at": {
+            "title": "Saved At",
+            "type": "string"
+          },
+          "source": {
+            "enum": [
+              "playground",
+              "archive",
+              "conversation",
+              "collaboration",
+              "local-test",
+              "evaluation"
+            ],
+            "title": "Source",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "COMPLETED",
+              "FAILED",
+              "CANCELLED"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "source",
+          "saved_at",
+          "provider",
+          "model",
+          "status"
+        ],
+        "title": "AnalyticsRun",
+        "type": "object"
+      },
+      "AnalyticsSnapshot": {
+        "properties": {
+          "pricing": {
+            "$ref": "#/components/schemas/AnalyticsPricing"
+          },
+          "runs": {
+            "items": {
+              "$ref": "#/components/schemas/AnalyticsRun"
+            },
+            "title": "Runs",
+            "type": "array"
+          }
+        },
+        "required": [
+          "runs",
+          "pricing"
+        ],
+        "title": "AnalyticsSnapshot",
+        "type": "object"
+      },
       "ArchiveBundle": {
         "additionalProperties": false,
         "properties": {
@@ -1627,6 +1819,30 @@
       "JudgeAssessment": {
         "additionalProperties": false,
         "properties": {
+          "elapsed_ms": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Elapsed Ms"
+          },
+          "input_tokens": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Input Tokens"
+          },
           "model": {
             "anyOf": [
               {
@@ -1637,6 +1853,18 @@
               }
             ],
             "title": "Model"
+          },
+          "output_tokens": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Output Tokens"
           },
           "pass_threshold": {
             "maximum": 1.0,
@@ -2479,6 +2707,11 @@
       },
       "LocalModelAnswer": {
         "properties": {
+          "metrics_saved": {
+            "default": true,
+            "title": "Metrics Saved",
+            "type": "boolean"
+          },
           "response": {
             "title": "Response",
             "type": "string"
@@ -4708,6 +4941,62 @@
           }
         },
         "summary": "Get Readiness"
+      }
+    },
+    "/api/v1/analytics": {
+      "get": {
+        "operationId": "getAnalytics",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnalyticsSnapshot"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Analytics"
+      }
+    },
+    "/api/v1/analytics/pricing": {
+      "put": {
+        "operationId": "saveAnalyticsPricing",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AnalyticsPricing"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnalyticsPricing"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Save Analytics Pricing"
       }
     },
     "/api/v1/collaborations": {
