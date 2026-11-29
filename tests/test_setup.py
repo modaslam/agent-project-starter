@@ -152,6 +152,16 @@ class DoctorTests(unittest.TestCase):
     def codes(self, report):
         return {row["code"] for row in report["checks"]}
 
+    def test_python_version_support_boundaries(self):
+        for version, code in (
+            ((3, 10), "PYTHON_UNSUPPORTED"),
+            ((3, 11), "PYTHON_SUPPORTED"),
+            ((3, 15), "PYTHON_SUPPORTED"),
+            ((3, 16), "PYTHON_UNSUPPORTED"),
+        ):
+            with self.subTest(version=version), patch("runtime.doctor.sys.version_info", version):
+                self.assertIn(code, self.codes(diagnose(self.config(), environ={})))
+
     def test_default_doctor_never_opens_provider_or_storage(self):
         with (
             patch("runtime.providers.post", side_effect=AssertionError("network")),

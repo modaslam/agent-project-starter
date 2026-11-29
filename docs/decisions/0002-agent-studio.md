@@ -41,9 +41,11 @@ Phase 3 adds scoped, write-only management of the two supported provider credent
 
 Studio assumes a single trusted local developer and repository. Browser mutations require exact same-origin (or fixed local Vite proxy origin) and a process-scoped random token; the token is retrieved over the same local origin, not persisted in browser storage. It is a browser request guard, not OS-user or multi-user authentication. Playground permits a single provider request only after explicit approval of current effective limits and destination. No external tool dispatch or arbitrary shell/network commands are authorized. Hosting outside localhost requires a separate security and deployment design.
 
+Phase 18 decision. Store reusable role definitions and named teams in one revisioned catalog record in a dedicated local SQLite database. Teams reference stable role IDs in slot order and store optional DAG edges validated by the collaboration graph rules. Catalog changes are atomic, and deletion of a referenced role is rejected. Agent lifecycle changes may leave a role with an unavailable agent. Preserve the catalog so the role can be reassigned. Starting from a team stages an editable copy whose eventual session uses the existing creation and contribution endpoints. Saved sessions retain their copied roles and run history. The catalog adds configuration only, with provider execution still driven by explicit role contributions.
+
 ## Future milestones (proposed)
 
-The project roadmap is maintained in [PROJECT_CONTEXT.md](../../PROJECT_CONTEXT.md#planned-development-roadmap). Phase 17 is implemented; Phases 18–24 are proposed and require separate design.
+The project roadmap is maintained in [PROJECT_CONTEXT.md](../../PROJECT_CONTEXT.md#planned-development-roadmap). Phases 19–24 are proposed and require separate design.
 
 - Phase 12.1 (implemented): direct, explicitly approved automated judging of supplied text responses, reusing the existing judge and keeping human reviews independent. One bounded request evaluates a single selected case. Structured results are persisted with optional judge metadata in the existing immutable review store. The demo returns unverified criteria; no agent or tool execution or release approval occurs.
 - Phase 13 (implemented): optional structured presentation with a bounded versioned JSON contract, closed React component library, inert fallback and local form drafts. OpenUI evaluated, not installed.

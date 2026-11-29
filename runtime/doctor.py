@@ -67,10 +67,10 @@ def diagnose(
     def add(code: str, status: Literal["PASS", "WARN", "FAIL"], detail: str) -> None:
         checks.append({"code": code, "status": status, "detail": detail})
 
-    if (3, 11) <= sys.version_info[:2] <= (3, 14):
+    if (3, 11) <= sys.version_info[:2] <= (3, 15):
         add("PYTHON_SUPPORTED", "PASS", "Interpreter is within the supported Python range.")
     else:
-        add("PYTHON_UNSUPPORTED", "FAIL", "Use Python 3.11–3.14 for this starter.")
+        add("PYTHON_UNSUPPORTED", "FAIL", "Use Python 3.11–3.15 for this starter.")
     try:
         definition = get_definition(c["agent_definition"], root)
         context = instructions(

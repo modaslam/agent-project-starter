@@ -1,5 +1,20 @@
 import { useQuery } from '@tanstack/react-query';
-import { getPlaygroundRun, getReadiness, getWorkspace, type PlaygroundRun } from './client';
+import {
+  getOrganizations,
+  getPlaygroundRun,
+  getReadiness,
+  getWorkspace,
+  type PlaygroundRun,
+} from './client';
+
+export const organizationsKey = ['organizations'] as const;
+
+export function useOrganizations() {
+  return useQuery({
+    queryKey: organizationsKey,
+    queryFn: ({ signal }) => getOrganizations(signal),
+  });
+}
 
 export function useWorkspace() {
   return useQuery({ queryKey: ['workspace'], queryFn: ({ signal }) => getWorkspace(signal) });

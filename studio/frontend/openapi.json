@@ -2215,6 +2215,250 @@
         "title": "ModelDiscovery",
         "type": "object"
       },
+      "OrganizationDelete": {
+        "additionalProperties": false,
+        "properties": {
+          "confirmation": {
+            "maxLength": 120,
+            "title": "Confirmation",
+            "type": "string"
+          },
+          "id": {
+            "pattern": "^[a-f0-9]{32}$",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "role",
+              "team"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "revision": {
+            "pattern": "^[a-f0-9]{32}$",
+            "title": "Revision",
+            "type": "string"
+          }
+        },
+        "required": [
+          "revision",
+          "kind",
+          "id",
+          "confirmation"
+        ],
+        "title": "OrganizationDelete",
+        "type": "object"
+      },
+      "OrganizationIndex": {
+        "additionalProperties": false,
+        "properties": {
+          "revision": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Revision"
+          },
+          "role_capacity": {
+            "title": "Role Capacity",
+            "type": "integer"
+          },
+          "roles": {
+            "items": {
+              "$ref": "#/components/schemas/OrganizationRole"
+            },
+            "maxItems": 64,
+            "title": "Roles",
+            "type": "array"
+          },
+          "team_capacity": {
+            "title": "Team Capacity",
+            "type": "integer"
+          },
+          "teams": {
+            "items": {
+              "$ref": "#/components/schemas/OrganizationTeam"
+            },
+            "maxItems": 32,
+            "title": "Teams",
+            "type": "array"
+          }
+        },
+        "required": [
+          "roles",
+          "teams",
+          "revision",
+          "role_capacity",
+          "team_capacity"
+        ],
+        "title": "OrganizationIndex",
+        "type": "object"
+      },
+      "OrganizationRole": {
+        "additionalProperties": false,
+        "properties": {
+          "agent": {
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Agent",
+            "type": "string"
+          },
+          "id": {
+            "pattern": "^[a-f0-9]{32}$",
+            "title": "Id",
+            "type": "string"
+          },
+          "responsibility": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Responsibility",
+            "type": "string"
+          },
+          "role": {
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Role",
+            "type": "string"
+          }
+        },
+        "required": [
+          "agent",
+          "role",
+          "responsibility",
+          "id"
+        ],
+        "title": "OrganizationRole",
+        "type": "object"
+      },
+      "OrganizationRoleEdit": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "anyOf": [
+              {
+                "pattern": "^[a-f0-9]{32}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Id"
+          },
+          "revision": {
+            "anyOf": [
+              {
+                "pattern": "^[a-f0-9]{32}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Revision"
+          },
+          "role": {
+            "$ref": "#/components/schemas/CollaborationAssignment"
+          }
+        },
+        "required": [
+          "revision",
+          "role"
+        ],
+        "title": "OrganizationRoleEdit",
+        "type": "object"
+      },
+      "OrganizationTeam": {
+        "additionalProperties": false,
+        "properties": {
+          "handoffs": {
+            "items": {
+              "$ref": "#/components/schemas/WorkflowEdge"
+            },
+            "maxItems": 6,
+            "title": "Handoffs",
+            "type": "array"
+          },
+          "id": {
+            "pattern": "^[a-f0-9]{32}$",
+            "title": "Id",
+            "type": "string"
+          },
+          "objective": {
+            "maxLength": 4000,
+            "minLength": 1,
+            "title": "Objective",
+            "type": "string"
+          },
+          "role_ids": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 4,
+            "minItems": 2,
+            "title": "Role Ids",
+            "type": "array"
+          },
+          "title": {
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "objective",
+          "role_ids",
+          "id"
+        ],
+        "title": "OrganizationTeam",
+        "type": "object"
+      },
+      "OrganizationTeamEdit": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "anyOf": [
+              {
+                "pattern": "^[a-f0-9]{32}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Id"
+          },
+          "revision": {
+            "anyOf": [
+              {
+                "pattern": "^[a-f0-9]{32}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Revision"
+          },
+          "team": {
+            "$ref": "#/components/schemas/TeamConfiguration"
+          }
+        },
+        "required": [
+          "revision",
+          "team"
+        ],
+        "title": "OrganizationTeamEdit",
+        "type": "object"
+      },
       "PlaygroundCancel": {
         "additionalProperties": false,
         "properties": {
@@ -2905,6 +3149,47 @@
           "token"
         ],
         "title": "Session",
+        "type": "object"
+      },
+      "TeamConfiguration": {
+        "additionalProperties": false,
+        "properties": {
+          "handoffs": {
+            "items": {
+              "$ref": "#/components/schemas/WorkflowEdge"
+            },
+            "maxItems": 6,
+            "title": "Handoffs",
+            "type": "array"
+          },
+          "objective": {
+            "maxLength": 4000,
+            "minLength": 1,
+            "title": "Objective",
+            "type": "string"
+          },
+          "role_ids": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 4,
+            "minItems": 2,
+            "title": "Role Ids",
+            "type": "array"
+          },
+          "title": {
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "objective",
+          "role_ids"
+        ],
+        "title": "TeamConfiguration",
         "type": "object"
       },
       "ValidationError": {
@@ -4317,6 +4602,138 @@
           }
         },
         "summary": "Cancel Live Progress"
+      }
+    },
+    "/api/v1/organizations": {
+      "get": {
+        "operationId": "getOrganizations",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrganizationIndex"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Organizations"
+      }
+    },
+    "/api/v1/organizations/delete": {
+      "post": {
+        "operationId": "deleteOrganizationEntry",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OrganizationDelete"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrganizationIndex"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete Organization Entry"
+      }
+    },
+    "/api/v1/organizations/roles": {
+      "post": {
+        "operationId": "saveOrganizationRole",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OrganizationRoleEdit"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrganizationIndex"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Save Organization Role"
+      }
+    },
+    "/api/v1/organizations/teams": {
+      "post": {
+        "operationId": "saveOrganizationTeam",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OrganizationTeamEdit"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrganizationIndex"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Save Organization Team"
       }
     },
     "/api/v1/playground/cancel": {

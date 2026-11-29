@@ -4,6 +4,7 @@ import re
 import secrets
 import sqlite3
 import threading
+from contextlib import contextmanager
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Request
@@ -61,6 +62,10 @@ from .models import (
     LiveState,
     ModelCatalog,
     ModelDiscovery,
+    OrganizationDelete,
+    OrganizationIndex,
+    OrganizationRoleEdit,
+    OrganizationTeamEdit,
     PlaygroundCancel,
     PlaygroundPlan,
     PlaygroundRun,
@@ -74,6 +79,7 @@ from .models import (
     Session,
     Workspace,
 )
+from .organizations import Organizations
 from .playground import Playground
 from .service import UnknownAgent, readiness, workspace
 
@@ -91,6 +97,7 @@ def create_app(root: Path = ROOT, *, serve_frontend: bool = True) -> FastAPI:
     catalog = Catalog(root)
     conversations = Conversations(root, playground.history)
     collaborations = Collaborations(root, playground)
+    organizations = Organizations(root)
 
     @app.exception_handler(RequestValidationError)
     async def invalid_input(request: Request, exc: RequestValidationError):
@@ -456,6 +463,39 @@ def create_app(root: Path = ROOT, *, serve_frontend: bool = True) -> FastAPI:
             raise
         except (OSError, ValueError, sqlite3.Error, RuntimeError):
             raise HTTPException(status_code=409, detail="Unable to read run history") from None
+
+    @contextmanager
+    def organization_access(request: Request, *, mutation: bool = False):
+        require_token(request, mutation=mutation)
+        try:
+            with edits:
+                yield
+        except ManagementError:
+            raise
+        except (OSError, ValueError, RuntimeError, sqlite3.Error):
+            raise HTTPException(
+                status_code=409, detail="Unable to access local organizations"
+            ) from None
+
+    @app.get("/api/v1/organizations", operation_id="getOrganizations")
+    def get_organizations(request: Request) -> OrganizationIndex:
+        with organization_access(request):
+            return organizations.get()
+
+    @app.post("/api/v1/organizations/roles", operation_id="saveOrganizationRole")
+    def save_organization_role(body: OrganizationRoleEdit, request: Request) -> OrganizationIndex:
+        with organization_access(request, mutation=True):
+            return organizations.change(body)
+
+    @app.post("/api/v1/organizations/teams", operation_id="saveOrganizationTeam")
+    def save_organization_team(body: OrganizationTeamEdit, request: Request) -> OrganizationIndex:
+        with organization_access(request, mutation=True):
+            return organizations.change(body)
+
+    @app.post("/api/v1/organizations/delete", operation_id="deleteOrganizationEntry")
+    def delete_organization_entry(body: OrganizationDelete, request: Request) -> OrganizationIndex:
+        with organization_access(request, mutation=True):
+            return organizations.change(body)
 
     @app.get(
         "/api/v1/collaborations",

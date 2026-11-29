@@ -1,5 +1,6 @@
 import {
   Bot,
+  Building2,
   BookOpen,
   Box,
   ChevronRight,
@@ -34,6 +35,7 @@ const groups = [
     links: [
       { to: '/', label: 'Overview', icon: LayoutDashboard },
       { to: '/agents', label: 'Agents', icon: Bot },
+      { to: '/organizations', label: 'Organizations', icon: Building2 },
       { to: '/providers', label: 'Providers', icon: KeyRound },
     ],
   },
@@ -68,6 +70,9 @@ const HistoryPage = lazy(() =>
 );
 const CollaborationPage = lazy(() =>
   import('./pages/Collaboration').then((module) => ({ default: module.CollaborationPage })),
+);
+const OrganizationsPage = lazy(() =>
+  import('./pages/Organizations').then((module) => ({ default: module.OrganizationsPage })),
 );
 
 export function App() {
@@ -156,6 +161,14 @@ export function App() {
             />
             <Route path="/readiness" element={<ReadinessPage />} />
             <Route path="/providers" element={<ProvidersPage />} />
+            <Route
+              path="/organizations"
+              element={
+                <Suspense fallback={<Loading />}>
+                  <OrganizationsPage />
+                </Suspense>
+              }
+            />
             <Route
               path="/playground"
               element={

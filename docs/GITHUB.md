@@ -15,11 +15,11 @@ These are GitHub settings, not actions performed by this archive:
 - Require the CI checks and review before merging to the default branch where repository settings permit it.
 - Review available secret-scanning and push-protection controls.
 - Enable Dependabot updates and review its PRs. No workflow needs a provider API key.
-- Confirm the 12 OS/Python CI jobs pass before claiming cross-platform verification.
+- Confirm the 15 OS/Python CI jobs pass before claiming cross-platform verification.
 
 ## Acceptance evidence
 
-The matrix is Linux/macOS/Windows × Python 3.11/3.12/3.13/3.14. Configuring that matrix is not evidence that its jobs have run. Local validation covers only the execution environment used.
+The matrix is Linux/macOS/Windows × Python 3.11/3.12/3.13/3.14/3.15. Configuring that matrix is not evidence that its jobs have run. Local validation covers only the execution environment used.
 
 Follow [native testing](NATIVE_TESTING.md) for Codex and Claude Code. Publish exact versions and evaluated outcomes, not broad compatibility promises. Keep application-runtime production readiness separate from starter readiness.
 

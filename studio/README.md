@@ -2,6 +2,14 @@
 
 Studio is a local developer UI for the repository's existing Python agent runtime. It is intentionally part of this template so it can evolve alongside the CLI without duplicating configuration and orchestration logic. The core repository has no Studio dependency and works without Node or FastAPI at runtime.
 
+## Phase 18 — Agent organizations
+
+Open **Organizations** in the Workspace sidebar. In the **Role library**, save a name, registered agent and responsibility for each specialist. Build a **Team** with a shared objective, two to four distinct roles and optional directed handoffs. The workflow editor supports the existing collaboration presets. One role can serve on several teams.
+
+Choose **Use team** to copy its current objective, roles and handoffs into an editable Collaboration draft. Review the draft and select **Create collaboration** to save a session. Each contribution still requires a separate action and explicit approval for a paid request. Role and team edits apply to future drafts. Saved collaborations retain their own assignments and results.
+
+Studio stores up to 64 roles and 32 teams in `.agent-state/studio-organizations.sqlite3`. Changes require the current catalog revision. Deleting an entry requires its exact name or title, and roles in use must be removed from their teams first. If an agent becomes unavailable, reassign its saved role or replace the agent in the Collaboration draft.
+
 ## Phase 17 — OpenUI generative responses
 
 Open **Agents → Edit → Response presentation** and select **OpenUI (progressive generative UI)**. Save the configuration, then send a new message or run a prompt. OpenUI is a third selectable presentation format alongside Markdown and structured JSON; it uses the selected agent's existing provider and model (including an already configured GPT model). No OpenUI account, Gateway, extra credential or inference request is required. Existing conversations can continue normally; their saved runs retain the presentation format recorded at execution time.
@@ -106,7 +114,7 @@ Studio's Playground does not execute tools, perform live evaluation, edit stored
 
 ## Start locally
 
-Use Python 3.11–3.14 and **Node.js 24.15+ within the 24.x series** (Studio only). First create/activate the project Python virtual environment as in [setup](../docs/SETUP.md). From the repository root:
+Use Python 3.11–3.15 and **Node.js 24.15+ within the 24.x series** (Studio only). First create/activate the project Python virtual environment as in [setup](../docs/SETUP.md). From the repository root:
 
 ```sh
 python -m pip install --require-hashes -r requirements-dev.txt -r studio/requirements.txt
@@ -257,7 +265,7 @@ python scripts/project.py check
 python -m studio.check
 ```
 
-The final command checks the API schema and generated client for drift, runs backend and frontend tests, type-checks both stacks, and builds the frontend. It does not start a live server or call models. The [Studio CI workflow](../.github/workflows/studio.yml) covers separate Linux/macOS/Windows jobs; remote results must be checked after pushing.
+The final command checks the API schema and generated client for drift, runs backend and frontend tests, type-checks both stacks, and builds the frontend. It does not start a live server or call models. The [Studio CI workflow](../.github/workflows/studio.yml) covers Python 3.15 on Linux, macOS and Windows alongside the existing older-version jobs; remote results must be checked after pushing.
 
 When modifying the API contract, regenerate its snapshot and types:
 

@@ -383,6 +383,62 @@ class CollaborationCreate(BaseModel):
     handoffs: list[WorkflowEdge] | None = Field(default=None, max_length=6)
 
 
+class OrganizationRole(CollaborationAssignment):
+    id: str = Field(pattern=r"^[a-f0-9]{32}$")
+
+
+class TeamConfiguration(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    title: str = Field(min_length=1, max_length=120)
+    objective: str = Field(min_length=1, max_length=4000)
+    role_ids: list[str] = Field(min_length=2, max_length=4)
+    handoffs: list[WorkflowEdge] = Field(default_factory=list, max_length=6)
+
+
+class OrganizationTeam(TeamConfiguration):
+    id: str = Field(pattern=r"^[a-f0-9]{32}$")
+
+
+ROLE_CAPACITY = 64
+TEAM_CAPACITY = 32
+
+
+class OrganizationCatalog(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    roles: list[OrganizationRole] = Field(default_factory=list, max_length=ROLE_CAPACITY)
+    teams: list[OrganizationTeam] = Field(default_factory=list, max_length=TEAM_CAPACITY)
+
+
+class OrganizationIndex(OrganizationCatalog):
+    roles: list[OrganizationRole] = Field(max_length=ROLE_CAPACITY)
+    teams: list[OrganizationTeam] = Field(max_length=TEAM_CAPACITY)
+    revision: str | None
+    role_capacity: int
+    team_capacity: int
+
+
+class OrganizationEdit(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    revision: str | None = Field(pattern=r"^[a-f0-9]{32}$")
+    id: str | None = Field(default=None, pattern=r"^[a-f0-9]{32}$")
+
+
+class OrganizationRoleEdit(OrganizationEdit):
+    role: CollaborationAssignment
+
+
+class OrganizationTeamEdit(OrganizationEdit):
+    team: TeamConfiguration
+
+
+class OrganizationDelete(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    revision: str = Field(pattern=r"^[a-f0-9]{32}$")
+    kind: Literal["role", "team"]
+    id: str = Field(pattern=r"^[a-f0-9]{32}$")
+    confirmation: str = Field(max_length=120)
+
+
 class CollaborationMember(CollaborationAssignment):
     record: RunRecord | None = None
 

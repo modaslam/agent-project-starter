@@ -6,7 +6,7 @@ Use GitHub’s **Use this template → Create a new repository**, choose your pr
 
 ## First use
 
-Use Python 3.11–3.14. Run commands from the repository root. Development-only tools are hash-locked. Pyright needs Node.js on PATH for quality checks; the agent runtime does not. On Windows use `py -3 -m venv .venv` and `.venv\Scripts\python.exe` in place of `.venv/bin/python`. No activation step or PowerShell execution-policy change is needed.
+Use Python 3.11–3.15. Run commands from the repository root. Development-only tools are hash-locked. Pyright needs Node.js on PATH for quality checks; the agent runtime does not. On Windows use `py -3 -m venv .venv` and `.venv\Scripts\python.exe` in place of `.venv/bin/python`. No activation step or PowerShell execution-policy change is needed.
 
 ```sh
 python3 -m venv .venv
@@ -21,6 +21,8 @@ py -3 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install --require-hashes -r requirements-dev.txt
 .\.venv\Scripts\python.exe scripts/project.py check
 ```
+
+If you use `uv` to manage Python on Windows, `uv venv --python 3.15 --seed .venv` can create the environment in place of `py -3 -m venv .venv`. Start with an empty environment directory when switching Python versions.
 
 Use the virtual-environment interpreter for subsequent commands. No activation is required.
 
@@ -82,7 +84,7 @@ Run sync/check and add positive, negative, and adversarial eval cases. If a gene
 
 ## Dependencies and CI
 
-The provided CI defines 12 jobs: Linux, macOS, and Windows against Python 3.11–3.14. Actions are pinned to reviewed commits; dependencies install with required hashes. Remote CI execution remains pending until upload. Once dependencies are added, use your chosen package manager's lockfile, install from that lock in CI, scan dependencies, and schedule updates. Do not add provider SDKs until the application needs them.
+The provided CI defines 15 jobs: Linux, macOS, and Windows against Python 3.11–3.15. Actions are pinned to reviewed commits; dependencies install with required hashes. Remote CI execution remains pending until upload. Once dependencies are added, use your chosen package manager's lockfile, install from that lock in CI, scan dependencies, and schedule updates. Do not add provider SDKs until the application needs them.
 
 ## Extend to other harnesses
 
@@ -94,7 +96,7 @@ Follow [GitHub readiness](GITHUB.md), [contribution guidance](../CONTRIBUTING.md
 
 ## Source-quality and agent definitions
 
-Run `.venv/bin/python scripts/quality.py` before committing (Windows: `.\.venv\Scripts\python.exe scripts/quality.py`). See [quality gates](QUALITY.md) and [agent definitions](AGENT_DEFINITIONS.md). The existing 12-job test matrix is joined by a separate Linux quality workflow; remote execution must be verified after pushing.
+Run `.venv/bin/python scripts/quality.py` before committing (Windows: `.\.venv\Scripts\python.exe scripts/quality.py`). See [quality gates](QUALITY.md) and [agent definitions](AGENT_DEFINITIONS.md). The existing 15-job test matrix is joined by a separate Linux quality workflow; remote execution must be verified after pushing.
 
 ## Agent scaffolding and readiness
 

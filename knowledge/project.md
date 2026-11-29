@@ -2,8 +2,8 @@
 
 Status: template
 Owner: assign before adopting
-Source: this starter repository
-Last reviewed: 2026-11-13
+Source: this starter repository and .github/workflows/check.yml
+Last reviewed: 2026-11-29
 Review trigger: adoption, runtime or harness change
 
 ## Purpose
@@ -12,7 +12,7 @@ Provide portable repository context and workflows for an AI-assisted project. No
 
 ## Tooling setup
 
-Python 3.11–3.14. Create a virtual environment and install `requirements-dev.txt` with `--require-hashes`; see [setup](../docs/SETUP.md). Validation, lint/format, and type-checking tools are development-only. Quality checks also need Node.js on PATH.
+Python 3.11–3.15. Create a virtual environment and install `requirements-dev.txt` with `--require-hashes`; see [setup](../docs/SETUP.md). Validation, lint/format, and type-checking tools are development-only. Quality checks also need Node.js on PATH.
 
 ## Commands
 

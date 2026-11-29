@@ -28,6 +28,12 @@ export type CollaborationCreate = components['schemas']['CollaborationCreate'];
 export type CollaborationDetail = components['schemas']['CollaborationDetail'];
 export type CollaborationRun = components['schemas']['CollaborationRun'];
 export type CollaborationDelete = components['schemas']['CollaborationDelete'];
+export type OrganizationIndex = components['schemas']['OrganizationIndex'];
+export type OrganizationRole = components['schemas']['OrganizationRole'];
+export type OrganizationTeam = components['schemas']['OrganizationTeam'];
+export type OrganizationRoleEdit = components['schemas']['OrganizationRoleEdit'];
+export type OrganizationTeamEdit = components['schemas']['OrganizationTeamEdit'];
+export type OrganizationDelete = components['schemas']['OrganizationDelete'];
 export type WorkflowEdge = components['schemas']['WorkflowEdge'];
 export type LiveProgress = components['schemas']['LiveProgress'];
 export type RunSummary = components['schemas']['RunSummary'];
@@ -70,6 +76,42 @@ export async function getCollaborations(signal?: AbortSignal) {
     signal,
   });
   if (!result.data) throw apiError(result.error, 'Could not load collaborations.');
+  return result.data;
+}
+
+export async function getOrganizations(signal?: AbortSignal) {
+  const result = await api.GET('/api/v1/organizations', {
+    headers: await sessionHeaders(signal),
+    signal,
+  });
+  if (!result.data) throw apiError(result.error, 'Could not load organizations.');
+  return result.data;
+}
+
+export async function saveOrganizationRole(body: OrganizationRoleEdit) {
+  const result = await api.POST('/api/v1/organizations/roles', {
+    body,
+    headers: await sessionHeaders(),
+  });
+  if (!result.data) throw apiError(result.error, 'Could not save role.');
+  return result.data;
+}
+
+export async function saveOrganizationTeam(body: OrganizationTeamEdit) {
+  const result = await api.POST('/api/v1/organizations/teams', {
+    body,
+    headers: await sessionHeaders(),
+  });
+  if (!result.data) throw apiError(result.error, 'Could not save team.');
+  return result.data;
+}
+
+export async function deleteOrganizationEntry(body: OrganizationDelete) {
+  const result = await api.POST('/api/v1/organizations/delete', {
+    body,
+    headers: await sessionHeaders(),
+  });
+  if (!result.data) throw apiError(result.error, 'Could not delete catalog entry.');
   return result.data;
 }
 

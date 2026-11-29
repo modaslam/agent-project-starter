@@ -1,7 +1,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowRight, Bot, Plus, Trash2, Users } from 'lucide-react';
 import { useRef, useState } from 'react';
-import { useSearchParams } from 'react-router';
+import { Link, useLocation, useSearchParams } from 'react-router';
 import {
   type Agent,
   type CollaborationAssignment,
@@ -713,10 +713,12 @@ function SessionPanel({
 export function CollaborationPage() {
   const workspace = useWorkspace();
   const client = useQueryClient();
+  const location = useLocation();
   const [params, setParams] = useSearchParams();
   const [template, setTemplate] = useState<CollaborationCreate>();
   const [draftVersion, setDraftVersion] = useState(0);
   const id = params.get('session') ?? '';
+  const teamDraft = (location.state as { teamDraft?: CollaborationCreate } | null)?.teamDraft;
   const list = useQuery({
     queryKey: ['collaborations'],
     queryFn: ({ signal }) => getCollaborations(signal),
@@ -751,6 +753,9 @@ export function CollaborationPage() {
               <Plus size={16} /> New
             </button>
           </div>
+          <Link to="/organizations" className="button secondary">
+            Browse teams
+          </Link>
           {list.isError ? (
             <ErrorPanel message="Could not load sessions" onRetry={() => void list.refetch()} />
           ) : !list.data ? (
@@ -809,8 +814,8 @@ export function CollaborationPage() {
           <p>No registered agents are available.</p>
         ) : (
           <CreateSession
-            key={draftVersion}
-            template={template}
+            key={teamDraft ? location.key : draftVersion}
+            template={teamDraft ?? template}
             agents={agents}
             onCreated={(session) => {
               client.setQueryData(['collaboration', session.id], session);

@@ -1,6 +1,6 @@
 # Agent Project Starter — portable project context
 
-Last updated: 2026-11-28
+Last updated: 2026-11-29
 Scope: reusable starter architecture and continuation guide
 License: MIT
 
@@ -135,7 +135,7 @@ Future project-specific reports can live in `evals/reports/` and redacted eviden
 
 ## Environment and commands
 
-The configured Python range is 3.11–3.14. Validation, formatting, linting, and type-checking tools are pinned with hashes. Pyright uses Node.js for development checks; runtime model execution remains Python-only. There is no provider SDK or model credential requirement for offline checks.
+The configured Python range is 3.11–3.15. Validation, formatting, linting, and type-checking tools are pinned with hashes. Pyright uses Node.js for development checks; runtime model execution remains Python-only. There is no provider SDK or model credential requirement for offline checks.
 
 macOS/Linux, from the repository root:
 
@@ -176,9 +176,9 @@ As of this guide's update:
 | Surface | State |
 | --- | --- |
 | Offline tests | 182 core tests passed locally on Linux in Phase 10; automated live acceptance and remote OS jobs pending |
-| Optional Studio | Phase 17.2 uses official OpenUI components, development guidance, native prompt/spec generation, composer controls and reviewed correction drafts over the Phase 16 streaming model. Remote Studio matrix and live-provider verification pending. |
+| Optional Studio | Phase 18 adds a local role library and reusable team configurations for human-directed Collaboration. Remote Studio matrix and live-provider verification pending. |
 | Extracted archive | Successfully checked after packaging the preceding readiness changes; rechecked when this guide is packaged |
-| Remote CI | 12 jobs configured: Linux/macOS/Windows × Python 3.11/3.12/3.13/3.14; execution pending upload |
+| Remote CI | 15 starter jobs configured: Linux/macOS/Windows × Python 3.11/3.12/3.13/3.14/3.15; execution pending upload |
 | Codex native test | CLI 0.167.0-alpha.4 available; initialization failed due to read-only harness state location, before discovery |
 | Claude Code native test | CLI unavailable here; not run |
 | Full native behavioral suite | Not run; no pass claims |
@@ -274,9 +274,11 @@ Phase 17 introduces `openui` as a third response format. Phase 17.1 replaces its
 
 Phase 17.2 vendors the official OpenUI coding skill, generates the official spec and prompt with `@openuidev/lang-core` and compatible upstream examples, and adopts native composer controls. The complete Agent Interface and external Autofix API were evaluated and deferred: keeping Studio's conversation owner and explicit provider approval avoids duplicating lifecycle state or adding cloud data transfers. Native parsing reports partial rendering errors and supports a user-reviewed correction draft without automatic inference. See [ADR 0002](docs/decisions/0002-agent-studio.md).
 
+Phase 18 adds the Organizations page and `studio/backend/organizations.py`. A single revision-checked catalog in `.agent-state/studio-organizations.sqlite3` stores reusable specialist assignments and named teams. Teams reference two to four role IDs and reuse the existing bounded DAG validator and workflow editor. Opening a team stages its current configuration in an editable Collaboration draft. Creating the session copies the configuration into the existing session record. Provider dispatch still requires explicit action for each role, with approval for paid requests. See [agent organizations](studio/README.md#phase-18--agent-organizations).
+
 ## Planned development roadmap
 
-Status: Phase 17.2 implements official OpenUI developer tooling, native chat controls and manual recovery. Phase 18–24 are proposed follow-up milestones requiring separate design and verification.
+Status: Phase 18 implements agent organizations for local Collaboration. Phases 19–24 are proposed follow-up milestones requiring separate design and verification.
 
 | Phase | Goal | Planned scope |
 | --- | --- | --- |
@@ -288,7 +290,7 @@ Status: Phase 17.2 implements official OpenUI developer tooling, native chat con
 | 17 | OpenUI integration (implemented) | Native OpenUI renderer, progressive component composition, grids, tabs, expandable groups, rich local interactions and safe fallback. |
 | 17.1 | Native OpenUI integration (implemented) | Official chat library and styles, native parser, generated prompt with drift check, local-only draft actions and no custom DSL restrictions. |
 | 17.2 | Official tooling and chat integration (implemented) | Upstream coding skill, official spec/prompt generator and examples, native composer controls, reviewed correction drafts; retain Studio's direct provider and persisted conversation lifecycle. |
-| 18 | Agent organizations (proposed) | Persistent specialist teams, reusable roles and team configurations for benign tasks. |
+| 18 | Agent organizations (implemented) | Persistent specialist teams, reusable roles and team configurations for benign tasks. |
 | 19 | Workflow improvements (proposed) | Visual configuration, drag-and-drop layout, reusable templates and execution inspection without autonomous dispatch. |
 | 20 | Advanced knowledge management (proposed) | Document uploads, reviewed chunk inspection, retrieval configuration and knowledge collections. |
 | 21 | Model management (proposed) | Evaluate local model support and additional provider integrations. |
@@ -296,6 +298,6 @@ Status: Phase 17.2 implements official OpenUI developer tooling, native chat con
 | 23 | Agent versioning (proposed) | Configuration snapshots, instruction history, reviewed rollback and comparisons. |
 | 24 | Import and export (proposed) | Validated portable agents, team configurations, workflows and knowledge bundles. |
 
-Phase 18 is the next proposed milestone. Live-provider/browser acceptance and remote CI verification remain pending. These future milestones do not authorize expansion of execution permissions. See [ADR 0002](docs/decisions/0002-agent-studio.md).
+Phase 19 is the next proposed milestone. Live-provider/browser acceptance and remote CI verification remain pending. These future milestones do not authorize expansion of execution permissions. See [ADR 0002](docs/decisions/0002-agent-studio.md).
 
 Phase 12.1 adds an explicitly triggered single-case judge endpoint and an automated assessment section in Evaluations. The existing CLI judge validates structured scores, with null representing unverified criteria. Immutable review snapshots retain provider, model, rubric identity, threshold, scores and rationales; manual review records remain readable. Demo never scores quality. Live judging requires per-request approval, uses no tools, and evaluates only the selected case and supplied answer. Failed judge responses do not create reviews.

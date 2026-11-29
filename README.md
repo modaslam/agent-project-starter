@@ -67,7 +67,7 @@ Share [PROJECT_CONTEXT.md](PROJECT_CONTEXT.md) to explain the architecture, file
 
 ## Development quality checks
 
-Python 3.11–3.14 is the configured tooling range. [requirements-dev.txt](requirements-dev.txt) pins development-only validation, formatting, linting, and type-checking tools, including their explicit transitive requirements. See [quality checks](docs/QUALITY.md). Its SHA-256 hashes allow pip to verify the selected distribution's bytes. Multiple platform/Python distributions are accepted; pip installs the one appropriate for the environment. No model SDK, model calls, or API keys are needed for offline checks.
+Python 3.11–3.15 is the configured tooling range. [requirements-dev.txt](requirements-dev.txt) pins development-only validation, formatting, linting, and type-checking tools, including their explicit transitive requirements. See [quality checks](docs/QUALITY.md). Its SHA-256 hashes allow pip to verify the selected distribution's bytes. Multiple platform/Python distributions are accepted; pip installs the one appropriate for the environment. No model SDK, model calls, or API keys are needed for offline checks.
 
 ## Map
 

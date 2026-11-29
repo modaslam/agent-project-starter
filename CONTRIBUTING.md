@@ -2,7 +2,7 @@
 
 For first-time environment setup and daily application work, start with [the developer guide](docs/SETUP.md). This file covers contributions to the shared skills, context, adapters, and tooling.
 
-Use Python 3.11–3.14. The commands below assume your virtual environment is activated; otherwise use its full interpreter path from the developer guide. Install the hash-locked tooling:
+Use Python 3.11–3.15. The commands below assume your virtual environment is activated; otherwise use its full interpreter path from the developer guide. Install the hash-locked tooling:
 
 ```sh
 python -m pip install --require-hashes -r requirements-dev.txt

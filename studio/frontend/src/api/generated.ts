@@ -486,6 +486,74 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/organizations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Organizations */
+        get: operations["getOrganizations"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizations/delete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Delete Organization Entry */
+        post: operations["deleteOrganizationEntry"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizations/roles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Save Organization Role */
+        post: operations["saveOrganizationRole"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizations/teams": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Save Organization Team */
+        post: operations["saveOrganizationTeam"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/playground/cancel": {
         parameters: {
             query?: never;
@@ -1480,6 +1548,73 @@ export interface components {
              */
             discover: true;
         };
+        /** OrganizationDelete */
+        OrganizationDelete: {
+            /** Confirmation */
+            confirmation: string;
+            /** Id */
+            id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "role" | "team";
+            /** Revision */
+            revision: string;
+        };
+        /** OrganizationIndex */
+        OrganizationIndex: {
+            /** Revision */
+            revision: string | null;
+            /** Role Capacity */
+            role_capacity: number;
+            /** Roles */
+            roles: components["schemas"]["OrganizationRole"][];
+            /** Team Capacity */
+            team_capacity: number;
+            /** Teams */
+            teams: components["schemas"]["OrganizationTeam"][];
+        };
+        /** OrganizationRole */
+        OrganizationRole: {
+            /** Agent */
+            agent: string;
+            /** Id */
+            id: string;
+            /** Responsibility */
+            responsibility: string;
+            /** Role */
+            role: string;
+        };
+        /** OrganizationRoleEdit */
+        OrganizationRoleEdit: {
+            /** Id */
+            id?: string | null;
+            /** Revision */
+            revision: string | null;
+            role: components["schemas"]["CollaborationAssignment"];
+        };
+        /** OrganizationTeam */
+        OrganizationTeam: {
+            /** Handoffs */
+            handoffs?: components["schemas"]["WorkflowEdge"][];
+            /** Id */
+            id: string;
+            /** Objective */
+            objective: string;
+            /** Role Ids */
+            role_ids: string[];
+            /** Title */
+            title: string;
+        };
+        /** OrganizationTeamEdit */
+        OrganizationTeamEdit: {
+            /** Id */
+            id?: string | null;
+            /** Revision */
+            revision: string | null;
+            team: components["schemas"]["TeamConfiguration"];
+        };
         /** PlaygroundCancel */
         PlaygroundCancel: {
             /** Run Id */
@@ -1735,6 +1870,17 @@ export interface components {
         Session: {
             /** Token */
             token: string;
+        };
+        /** TeamConfiguration */
+        TeamConfiguration: {
+            /** Handoffs */
+            handoffs?: components["schemas"]["WorkflowEdge"][];
+            /** Objective */
+            objective: string;
+            /** Role Ids */
+            role_ids: string[];
+            /** Title */
+            title: string;
         };
         /** ValidationError */
         ValidationError: {
@@ -2817,6 +2963,125 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LiveState"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    getOrganizations: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrganizationIndex"];
+                };
+            };
+        };
+    };
+    deleteOrganizationEntry: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OrganizationDelete"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrganizationIndex"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    saveOrganizationRole: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OrganizationRoleEdit"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrganizationIndex"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    saveOrganizationTeam: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OrganizationTeamEdit"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrganizationIndex"];
                 };
             };
             /** @description Validation Error */

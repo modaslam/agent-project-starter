@@ -1,6 +1,6 @@
 # Configurable sessions, checkpoints, and explicit memory
 
-The default is `store: none` and `enable_memory: false`. Existing demo/API commands still work without persistence or scope IDs. Use Python 3.11–3.14; no new dependency is required.
+The default is `store: none` and `enable_memory: false`. Existing demo/API commands still work without persistence or scope IDs. Use Python 3.11–3.15; no new dependency is required.
 
 ## Configuration precedence
 
