@@ -295,7 +295,7 @@ function ImportBundle() {
         <span className="field-label">Workspace JSON file</span>
         <input
           id={fileId}
-          className="bundle-file"
+          className="file-picker"
           type="file"
           accept=".json,application/json"
           disabled={busy || !!pending.data || pending.isError}

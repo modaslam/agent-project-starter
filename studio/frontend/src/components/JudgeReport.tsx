@@ -128,6 +128,7 @@ export function JudgeReportPanel() {
       </p>
       <Field label="Open judge report JSON">
         <input
+          className="file-picker"
           type="file"
           accept=".json,application/json"
           onChange={async (event) => {
