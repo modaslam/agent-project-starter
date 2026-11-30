@@ -157,4 +157,20 @@ Owner: project maintainer. Reviewed 2026-11-30. Source: Windows release smoke te
 | Ollama | Saved-agent Playground run with `qwen2.5:0.5b` completed in local-only mode and saved usage (100 input, 2 output tokens). The first attempt timed out at 30 seconds. The retry used a 60-second timeout and 24-token output cap in the disposable workspace. |
 | Remote CI | Pending. GitHub rejected the matrix before test steps started, citing payment or spending-limit settings. [Actions run](https://github.com/modaslam/agent-project-starter/actions/runs/46308384819) |
 
-Continue with remote CI and release packaging. Reuse the smoke evidence above for this candidate unless relevant code or provider setup changes.
+Reuse the smoke evidence above for this candidate unless relevant code or provider setup changes.
+
+### Build and verify the local release candidate
+
+Use `python scripts/release.py package` from a clean checkout. Use `--ref COMMIT` to build an explicit committed snapshot. The script rebuilds from tracked source, verifies the ZIP in a fresh Python environment, and writes the ZIP, SHA-256 checksum and verification record to `artifacts/`.
+
+Run `python scripts/release.py publish PATH_TO_ZIP --repo OWNER/REPOSITORY` to check publication eligibility. Keep the ZIP and both companion files together. The command checks the candidate checksum and requires successful push runs of all three workflows on the default branch for the exact commit. Add `--yes` to create the versioned GitHub release and upload the verified ZIP and checksum. Increase the Studio version in `studio/frontend/package.json` and synchronize its lockfile before preparing another release.
+
+The Windows release candidate was built from clean commit `9c412f5` on 2026-11-30. The local outputs are `artifacts/agent-studio-0.8.0-rc-9c412f5.zip` and its companion `.sha256` file. Remote CI remains the publication gate.
+
+1. From a clean checkout of the intended commit, install the locked frontend dependencies with `npm ci --prefix studio/frontend` on Node 24, with `OPENUI_TELEMETRY_DISABLED=1` set. Run `npm run build --prefix studio/frontend`. The type check and Vite build produce `studio/frontend/dist/`.
+2. Use `git archive --format=zip HEAD` to capture tracked source, setup docs, and lockfiles. Add the built `studio/frontend/dist/` at its repository-relative path and a `RELEASE_CANDIDATE.md` with the commit, verification status, and launch steps. Put the files under one release-named top-level folder in the final ZIP.
+3. Check archive integrity and confirm that the ZIP contains the built frontend and excludes live `.env` files, `.agent-state/`, virtual environments, and `node_modules/`. Generate a SHA-256 checksum for the final ZIP.
+4. Extract to a fresh folder. From the extracted root, create a Python virtual environment and install dependencies with `python -m pip install --require-hashes -r requirements-dev.txt -r studio/requirements.txt` using that environment. Start Studio with `python -m studio.backend`. The included frontend can be served directly.
+5. Confirm Studio serves `/api/v1/health`, the HTML shell and a bundled JavaScript asset, and `/api/v1/workspace`.
+
+The candidate passed archive integrity, the fresh hash-locked dependency install, and the launch and HTTP checks in step 5 on Windows with Python 3.15.2. The build reused the workspace’s existing locked frontend installation.
