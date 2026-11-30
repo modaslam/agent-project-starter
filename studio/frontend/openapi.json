@@ -38,6 +38,23 @@
             "title": "Purpose",
             "type": "string"
           },
+          "tools": {
+            "anyOf": [
+              {
+                "items": {
+                  "maxLength": 128,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "maxItems": 64,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tools"
+          },
           "toolset": {
             "maxLength": 64,
             "minLength": 1,
@@ -109,6 +126,22 @@
           },
           "settings": {
             "$ref": "#/components/schemas/EditableSettings"
+          },
+          "tools": {
+            "anyOf": [
+              {
+                "items": {
+                  "maxLength": 128,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tools"
           },
           "toolset": {
             "title": "Toolset",
@@ -1556,6 +1589,13 @@
       },
       "CreationOptions": {
         "properties": {
+          "tools": {
+            "items": {
+              "$ref": "#/components/schemas/RegisteredTool"
+            },
+            "title": "Tools",
+            "type": "array"
+          },
           "toolsets": {
             "items": {
               "type": "string"
@@ -3902,6 +3942,23 @@
           "settings": {
             "$ref": "#/components/schemas/EditableSettings"
           },
+          "tools": {
+            "anyOf": [
+              {
+                "items": {
+                  "maxLength": 128,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "maxItems": 64,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tools"
+          },
           "toolset": {
             "maxLength": 64,
             "minLength": 1,
@@ -4164,6 +4221,29 @@
           "detail"
         ],
         "title": "ReadinessCheck",
+        "type": "object"
+      },
+      "RegisteredTool": {
+        "properties": {
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "ref": {
+            "title": "Ref",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ref",
+          "name",
+          "description"
+        ],
+        "title": "RegisteredTool",
         "type": "object"
       },
       "RetrievalHit": {
@@ -4554,6 +4634,46 @@
           "role_ids"
         ],
         "title": "TeamConfiguration",
+        "type": "object"
+      },
+      "ToolSelectionEdit": {
+        "additionalProperties": false,
+        "properties": {
+          "revision": {
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Revision",
+            "type": "string"
+          },
+          "tools": {
+            "anyOf": [
+              {
+                "items": {
+                  "maxLength": 128,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "maxItems": 64,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tools"
+          },
+          "toolset": {
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Toolset",
+            "type": "string"
+          }
+        },
+        "required": [
+          "revision",
+          "toolset",
+          "tools"
+        ],
+        "title": "ToolSelectionEdit",
         "type": "object"
       },
       "ValidationError": {
@@ -5614,6 +5734,55 @@
           }
         },
         "summary": "Get Readiness"
+      }
+    },
+    "/api/v1/agents/{name}/tools": {
+      "put": {
+        "operationId": "saveAgentTools",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "title": "Name",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ToolSelectionEdit"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentEditor"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Tools Edit"
       }
     },
     "/api/v1/agents/{name}/versions": {

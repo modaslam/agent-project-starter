@@ -8,7 +8,7 @@ from pathlib import Path
 
 from .agents.diagnostics import REGISTRY
 from .providers import DemoProvider, Provider, TextDemoProvider
-from .tools import ToolRegistry
+from .tools import Tool, ToolRegistry
 
 
 @dataclass(frozen=True)
@@ -51,6 +51,34 @@ def validate_name(name: str) -> str:
 
 def toolset_names() -> tuple[str, ...]:
     return tuple(sorted(_TOOLSETS))
+
+
+def tool_options() -> list[dict[str, str]]:
+    return [
+        {
+            "ref": f"{preset}/{item['name']}",
+            "name": item["name"],
+            "description": item["description"],
+        }
+        for preset, (registry, _) in sorted(_TOOLSETS.items())
+        for item in registry.schemas()
+    ]
+
+
+def select_tools(refs: list[str]) -> ToolRegistry:
+    if not isinstance(refs, list) or len(refs) > 64:
+        raise ValueError("Tool selections must be a list of up to 64 registered tools")
+    selected: list[Tool] = []
+    for ref in refs:
+        if not isinstance(ref, str) or len(ref) > 128:
+            raise ValueError("Invalid tool reference")
+        preset, _, name = ref.partition("/")
+        entry = _TOOLSETS.get(preset)
+        tool = entry[0].registered(name) if entry else None
+        if tool is None:
+            raise ValueError("Select registered tools")
+        selected.append(tool)
+    return ToolRegistry(tuple(selected))
 
 
 def builtin_definition_names() -> tuple[str, ...]:
@@ -98,8 +126,8 @@ def get_definition(name: str, root: Path = ROOT) -> AgentDefinition:
     required = {"name", "version", "instructions_file", "toolset", "knowledge_file"}
     if (
         not isinstance(data, dict)
-        or set(data) != required
-        or not all(isinstance(v, str) and v.strip() for v in data.values())
+        or set(data) - {"tools"} != required
+        or not all(isinstance(data[k], str) and data[k].strip() for k in required)
     ):
         raise ValueError("Invalid declarative agent definition")
     if data["name"] != name or len(data["version"]) > 64 or data["toolset"] not in _TOOLSETS:
@@ -107,6 +135,8 @@ def get_definition(name: str, root: Path = ROOT) -> AgentDefinition:
     project_file(root, data["instructions_file"])
     project_file(root, data["knowledge_file"])
     tools, demo_factory = _TOOLSETS[data["toolset"]]
+    if "tools" in data:
+        tools, demo_factory = select_tools(data["tools"]), TextDemoProvider
     return AgentDefinition(
         name,
         data["version"],

@@ -9,12 +9,18 @@ from pathlib import Path
 from typing import Any
 
 from runtime.config import settings
-from runtime.definitions import get_definition, project_file, toolset_names, validate_name
+from runtime.definitions import (
+    get_definition,
+    project_file,
+    select_tools,
+    toolset_names,
+    validate_name,
+)
 from runtime.environment import environment, provider_secrets
 from runtime.initializer import SetupError, apply_initialization, plan_initialization
 from runtime.sessions import identifier, namespace
 
-from .models import AgentCreate, AgentEditor, EditableSettings
+from .models import AgentCreate, AgentEditor, EditableSettings, ToolSelectionEdit
 from .service import ARCHIVED_AGENTS, agent_names, safe_label
 
 
@@ -81,6 +87,7 @@ def create_agent(root: Path, request: AgentCreate) -> str:
             root=root,
             purpose=request.purpose,
             toolset=request.toolset,
+            tools=request.tools,
             overrides={"provider": request.provider, "model": request.model},
         )
         apply_initialization(plan)
@@ -143,10 +150,11 @@ def snapshot(root: Path, name: str) -> tuple[AgentEditor, dict[str, Any], bytes,
             raise ManagementError("Instructions exceed Studio editing limit", 409)
         reject_credentials(text, env)
         prompt_revision = revision(manifest, prompt_bytes)
-    toolset = json.loads(manifest)["toolset"]
+    declaration = json.loads(manifest)
     editor = AgentEditor(
         name=name,
-        toolset=toolset,
+        toolset=declaration["toolset"],
+        tools=declaration.get("tools"),
         settings=projected,
         config_revision=revision(manifest, raw_bytes),
         instructions=text,
@@ -154,6 +162,27 @@ def snapshot(root: Path, name: str) -> tuple[AgentEditor, dict[str, Any], bytes,
         environment_overrides=sorted(key for key in c if "AGENT_" + key.upper() in env),
     )
     return editor, raw, manifest, raw_bytes
+
+
+def save_tools(root: Path, name: str, edit: ToolSelectionEdit) -> AgentEditor:
+    editor, _, previous, config = snapshot(root, name)
+    if edit.revision != editor.config_revision:
+        raise ManagementError("Agent changed; reload before saving tools", 409)
+    if edit.toolset not in toolset_names():
+        raise ManagementError("Choose a registered toolset")
+    if edit.tools is not None:
+        select_tools(edit.tools)
+    manifest_path, config_path, _ = paths(root, name)
+    if bounded(config_path) != config:
+        raise ManagementError("Agent changed; reload before saving tools", 409)
+    declaration = json.loads(previous)
+    declaration["toolset"] = edit.toolset
+    if edit.tools is None:
+        declaration.pop("tools", None)
+    else:
+        declaration["tools"] = edit.tools
+    atomic_replace(manifest_path, (json.dumps(declaration, indent=2) + "\n").encode(), previous)
+    return snapshot(root, name)[0]
 
 
 def atomic_replace(path: Path, content: bytes, expected: bytes) -> None:

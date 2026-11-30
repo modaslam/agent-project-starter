@@ -9,6 +9,7 @@ import { Field, FormMessage, FormSection, useUnsavedWarning } from '../component
 import { OllamaModelPicker } from '../components/OllamaModelPicker';
 import { ModelCatalogPanel } from '../components/ModelCatalog';
 import { Badge, ErrorPanel, Loading } from '../components/ui';
+import { ToolPicker } from '../components/ToolPicker';
 
 export function CreateAgentPage() {
   const options = useQuery({
@@ -26,10 +27,19 @@ export function CreateAgentPage() {
     watch,
     setValue,
   } = useForm<AgentCreate>({
-    defaultValues: { name: '', purpose: '', provider: 'demo', model: null, toolset: 'none' },
+    defaultValues: {
+      name: '',
+      purpose: '',
+      provider: 'demo',
+      model: null,
+      toolset: 'none',
+      tools: null,
+    },
   });
   const provider = watch('provider');
   const selectedModel = watch('model');
+  const toolset = watch('toolset');
+  const tools = watch('tools');
   const mutation = useMutation({
     mutationFn: createAgent,
     onSuccess: async (result) => {
@@ -98,15 +108,17 @@ export function CreateAgentPage() {
                 placeholder="research-agent"
               />
             </Field>
-            <Field label="Toolset" help="Only registered Python toolsets are available.">
-              <select {...register('toolset')} required>
-                {options.data.toolsets.map((toolset) => (
-                  <option key={toolset} value={toolset}>
-                    {toolset}
-                  </option>
-                ))}
-              </select>
-            </Field>
+            <div className="form-wide">
+              <ToolPicker
+                options={options.data}
+                toolset={toolset}
+                tools={tools ?? null}
+                onChange={(preset, selection) => {
+                  setValue('toolset', preset, { shouldDirty: true });
+                  setValue('tools', selection, { shouldDirty: true });
+                }}
+              />
+            </div>
             <div className="form-wide">
               <Field
                 label="Purpose"
@@ -180,7 +192,9 @@ export function CreateAgentPage() {
                 <dt>Model</dt>
                 <dd>{review.model ?? 'Unspecified'}</dd>
                 <dt>Toolset</dt>
-                <dd>{review.toolset}</dd>
+                <dd>
+                  {review.tools == null ? review.toolset : review.tools.join(', ') || 'No tools'}
+                </dd>
               </dl>
               <p className="form-description">
                 The scaffold includes definition.json, config.json, instructions.md, README.md and a

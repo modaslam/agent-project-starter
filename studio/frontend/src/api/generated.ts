@@ -262,6 +262,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/agents/{name}/tools": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Tools Edit */
+        put: operations["saveAgentTools"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/agents/{name}/versions": {
         parameters: {
             query?: never;
@@ -1083,6 +1100,8 @@ export interface components {
             provider: "demo" | "openai" | "claude" | "ollama";
             /** Purpose */
             purpose: string;
+            /** Tools */
+            tools?: string[] | null;
             /** Toolset */
             toolset: string;
         };
@@ -1104,6 +1123,8 @@ export interface components {
             /** Name */
             name: string;
             settings: components["schemas"]["EditableSettings"];
+            /** Tools */
+            tools?: string[] | null;
             /** Toolset */
             toolset: string;
         };
@@ -1554,6 +1575,8 @@ export interface components {
         };
         /** CreationOptions */
         CreationOptions: {
+            /** Tools */
+            tools?: components["schemas"]["RegisteredTool"][];
             /** Toolsets */
             toolsets: string[];
         };
@@ -2325,6 +2348,8 @@ export interface components {
             /** Name */
             name: string;
             settings: components["schemas"]["EditableSettings"];
+            /** Tools */
+            tools?: string[] | null;
             /** Toolset */
             toolset: string;
         };
@@ -2419,6 +2444,15 @@ export interface components {
              * @enum {string}
              */
             status: "PASS" | "WARN" | "FAIL";
+        };
+        /** RegisteredTool */
+        RegisteredTool: {
+            /** Description */
+            description: string;
+            /** Name */
+            name: string;
+            /** Ref */
+            ref: string;
         };
         /** RetrievalHit */
         RetrievalHit: {
@@ -2544,6 +2578,15 @@ export interface components {
             role_ids: string[];
             /** Title */
             title: string;
+        };
+        /** ToolSelectionEdit */
+        ToolSelectionEdit: {
+            /** Revision */
+            revision: string;
+            /** Tools */
+            tools: string[] | null;
+            /** Toolset */
+            toolset: string;
         };
         /** ValidationError */
         ValidationError: {
@@ -3211,6 +3254,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Readiness"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    saveAgentTools: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ToolSelectionEdit"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentEditor"];
                 };
             };
             /** @description Validation Error */

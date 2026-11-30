@@ -61,6 +61,21 @@ export type RetrievalSettings = components['schemas']['RetrievalSettings'];
 
 const api = createClient<paths>({ baseUrl: '' });
 
+export type CreationOptions = components['schemas']['CreationOptions'];
+
+export async function saveAgentTools(
+  name: string,
+  body: components['schemas']['ToolSelectionEdit'],
+) {
+  const result = await api.PUT('/api/v1/agents/{name}/tools', {
+    params: { path: { name } },
+    headers: await sessionHeaders(),
+    body,
+  });
+  if (!result.data) throw apiError(result.error, 'Could not save the tool selection.');
+  return result.data;
+}
+
 export type WorkspaceBundle = components['schemas']['WorkspaceBundle'];
 export type BundleSelection = components['schemas']['BundleSelection'];
 export type BundleReview = components['schemas']['BundleReview'];

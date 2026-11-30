@@ -6,7 +6,13 @@ from pathlib import Path
 from typing import Any
 
 from runtime.config import settings
-from runtime.definitions import builtin_definition_names, project_file, toolset_names, validate_name
+from runtime.definitions import (
+    builtin_definition_names,
+    project_file,
+    select_tools,
+    toolset_names,
+    validate_name,
+)
 from runtime.environment import environment
 from runtime.initializer import apply_initialization, plan_initialization
 
@@ -49,7 +55,8 @@ def contents(root: Path, folder: Path, name: str) -> dict[str, bytes]:
     manifest = json.loads(data["definition.json"])
     if (
         not isinstance(manifest, dict)
-        or set(manifest) != {"name", "version", "instructions_file", "toolset", "knowledge_file"}
+        or set(manifest) - {"tools"}
+        != {"name", "version", "instructions_file", "toolset", "knowledge_file"}
         or manifest["name"] != name
         or manifest["instructions_file"] != f"runtime/agents/{name}/instructions.md"
         or manifest["knowledge_file"] != f"knowledge/projects/{name}.md"
@@ -60,6 +67,8 @@ def contents(root: Path, folder: Path, name: str) -> dict[str, bytes]:
         or manifest["toolset"] not in toolset_names()
     ):
         raise ManagementError("Agent declaration is not a canonical generated scaffold", 409)
+    if "tools" in manifest:
+        select_tools(manifest["tools"])
     return data
 
 
@@ -159,11 +168,13 @@ def change(root: Path, name: str, request: LifecycleChange, active_run: bool) ->
             raise ManagementError("Target name has preserved local data; choose a fresh name", 409)
         reject_credentials(request.new_name, environment(root))
         overrides = duplication_settings(root, name, data)
+        manifest = json.loads(data["definition.json"])
         plan = plan_initialization(
             request.new_name,
             root=root,
             purpose=f"Duplicated from {name}; review before use.",
-            toolset=json.loads(data["definition.json"])["toolset"],
+            toolset=manifest["toolset"],
+            tools=manifest.get("tools"),
             overrides=overrides,
         )
         prompt = project_file(root, f"runtime/agents/{request.new_name}/instructions.md")

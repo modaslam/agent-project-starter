@@ -926,6 +926,26 @@ button.text-link {
   resize: vertical;
   line-height: 1.65;
 }
+.tool-picker-list {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.tool-picker-choice {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.tool-picker-choice small {
+  display: block;
+  color: var(--muted);
+}
 .form-field :is(input, select, textarea):focus-visible {
   outline: 3px solid #dce7ff;
   outline-offset: 0;

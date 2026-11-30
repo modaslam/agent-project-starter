@@ -4,12 +4,19 @@ import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { Link, useLocation, useParams } from 'react-router';
 import type { AgentEditor, EditableSettings } from '../api/client';
-import { getAgentEditor, saveAgentConfig, saveAgentInstructions } from '../api/client';
+import {
+  getAgentEditor,
+  getCreationOptions,
+  saveAgentConfig,
+  saveAgentInstructions,
+  saveAgentTools,
+} from '../api/client';
 import { Field, FormMessage, FormSection, useUnsavedWarning } from '../components/forms';
 import { OllamaModelPicker } from '../components/OllamaModelPicker';
 import { ModelCatalogPanel } from '../components/ModelCatalog';
 import { Badge, ErrorPanel, Loading } from '../components/ui';
 import { AgentVersions } from './AgentVersions';
+import { ToolPicker } from '../components/ToolPicker';
 
 type NumericKey = NonNullable<
   {
@@ -326,6 +333,71 @@ function InstructionsForm({
   );
 }
 
+function ToolsForm({
+  editor,
+  onSaved,
+}: {
+  editor: AgentEditor;
+  onSaved: (value: AgentEditor) => void;
+}) {
+  const savedTools = editor.tools ?? null;
+  const [selection, setSelection] = useState({ toolset: editor.toolset, tools: savedTools });
+  const options = useQuery({
+    queryKey: ['creation-options'],
+    queryFn: ({ signal }) => getCreationOptions(signal),
+  });
+  const mutation = useMutation({
+    mutationKey: ['agent-save', editor.name],
+    mutationFn: () =>
+      saveAgentTools(editor.name, { ...selection, revision: editor.config_revision }),
+    onSuccess: onSaved,
+  });
+  const busy = useIsMutating({ mutationKey: ['agent-save', editor.name] }) > 0;
+  const dirty =
+    selection.toolset !== editor.toolset ||
+    JSON.stringify(selection.tools) !== JSON.stringify(savedTools);
+  useUnsavedWarning(dirty);
+  return (
+    <form
+      className="card editor-card"
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (dirty && !busy) mutation.mutate();
+      }}
+    >
+      <div className="card-heading editor-title">
+        <div>
+          <h2>Tools</h2>
+          <p>Set the agent’s tool access for CLI runs.</p>
+        </div>
+        {dirty && <Badge tone="amber">Unsaved changes</Badge>}
+      </div>
+      <fieldset className="editor-body" disabled={busy}>
+        {options.isError ? (
+          <ErrorPanel
+            message="Could not load registered tools"
+            onRetry={() => void options.refetch()}
+          />
+        ) : options.data ? (
+          <ToolPicker
+            options={options.data}
+            {...selection}
+            onChange={(toolset, tools) => setSelection({ toolset, tools })}
+          />
+        ) : (
+          <Loading>Loading registered tools…</Loading>
+        )}
+      </fieldset>
+      <FormMessage error={mutation.error?.message} />
+      <div className="editor-actions">
+        <button className="button primary" type="submit" disabled={!dirty || busy || !options.data}>
+          <Save size={17} /> Save tools
+        </button>
+      </div>
+    </form>
+  );
+}
+
 export function AgentEditorPage() {
   const { name = '' } = useParams();
   const location = useLocation();
@@ -372,7 +444,12 @@ export function AgentEditorPage() {
             <ArrowLeft size={16} /> All agents
           </Link>
           <h1>{editor.name}</h1>
-          <p>Project agent · Registered toolset: {editor.toolset}</p>
+          <p>
+            Project agent ·{' '}
+            {editor.tools == null
+              ? `Toolset: ${editor.toolset}`
+              : `${editor.tools.length} selected tools`}
+          </p>
         </div>
         <div className="heading-actions">
           <button
@@ -411,20 +488,25 @@ export function AgentEditorPage() {
       )}
       <div className="editor-grid">
         <ConfigForm
-          key={`${editor.config_revision}:${reloadVersion}`}
+          key={`${JSON.stringify(editor.settings)}:${reloadVersion}`}
           editor={editor}
           onSaved={(value) =>
             updated(value, 'Configuration saved. Run readiness to verify effective settings.')
           }
         />
         <InstructionsForm
-          key={`${editor.instructions_revision ?? 'external'}:${reloadVersion}`}
+          key={`${editor.instructions ?? 'external'}:${reloadVersion}`}
           editor={editor}
           onSaved={(value) =>
             updated(value, 'Instructions saved. Run readiness to verify effective settings.')
           }
         />
       </div>
+      <ToolsForm
+        key={`${editor.toolset}:${JSON.stringify(editor.tools)}:${reloadVersion}`}
+        editor={editor}
+        onSaved={(value) => updated(value, 'Tool selection saved.')}
+      />
       <AgentVersions
         editor={editor}
         busy={busy || query.isFetching}

@@ -50,6 +50,7 @@ export const workspace: Workspace = {
 export const editor: AgentEditor = {
   name: 'test-agent',
   toolset: 'diagnostics',
+  tools: null,
   config_revision: 'a'.repeat(64),
   instructions_revision: 'b'.repeat(64),
   instructions: '# Test prompt',
@@ -111,7 +112,16 @@ export function setupStudioTests() {
       truncated: false,
       error_code: null,
     }));
-    vi.mocked(getCreationOptions).mockResolvedValue({ toolsets: ['none', 'diagnostics'] });
+    vi.mocked(getCreationOptions).mockResolvedValue({
+      toolsets: ['none', 'diagnostics'],
+      tools: [
+        {
+          ref: 'diagnostics/get_service_status',
+          name: 'get_service_status',
+          description: 'Read synthetic status',
+        },
+      ],
+    });
     vi.mocked(createAgent).mockImplementation(async (data) => ({ name: data.name }));
     vi.mocked(getAgentEditor).mockImplementation(async (name) => ({ ...editor, name }));
     vi.mocked(saveAgentConfig).mockImplementation(async (name, _revision, settings) => ({

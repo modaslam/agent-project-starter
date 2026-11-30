@@ -157,6 +157,7 @@ class Bundles:
                 PortableAgent(
                     name=name,
                     toolset=editor.toolset,
+                    tools=editor.tools,
                     settings=editor.settings,
                     instructions=editor.instructions,
                 )
@@ -230,6 +231,7 @@ class Bundles:
             root=self.root,
             purpose=f"Imported agent {name}; review before use.",
             toolset=item.toolset,
+            tools=item.tools,
             overrides=item.settings.model_dump(),
         )
         config = project_file(self.root, f"runtime/agents/{name}/config.json")

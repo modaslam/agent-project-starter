@@ -691,8 +691,18 @@ class ArchiveBundle(BaseModel):
     records: list[RunRecord] = Field(min_length=1, max_length=2000)
 
 
+class RegisteredTool(BaseModel):
+    ref: str
+    name: str
+    description: str
+
+
 class CreationOptions(BaseModel):
     toolsets: list[str]
+    tools: list[RegisteredTool] = Field(default_factory=list)
+
+
+ToolReference = Annotated[str, StringConstraints(min_length=1, max_length=128)]
 
 
 class AgentCreate(BaseModel):
@@ -702,6 +712,7 @@ class AgentCreate(BaseModel):
     provider: AgentProvider
     model: str | None = Field(max_length=128)
     toolset: str = Field(min_length=1, max_length=64)
+    tools: list[ToolReference] | None = Field(default=None, max_length=64)
 
 
 class AgentCreated(BaseModel):
@@ -765,11 +776,19 @@ class InstructionsEdit(BaseModel):
 class AgentEditor(BaseModel):
     name: str
     toolset: str
+    tools: list[ToolReference] | None = None
     settings: EditableSettings
     config_revision: str
     instructions: str | None
     instructions_revision: str | None
     environment_overrides: list[str]
+
+
+class ToolSelectionEdit(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    revision: str = Field(pattern=r"^[a-f0-9]{64}$")
+    toolset: str = Field(min_length=1, max_length=64)
+    tools: list[ToolReference] | None = Field(max_length=64)
 
 
 class AgentVersionSummary(BaseModel):
@@ -811,6 +830,7 @@ class PortableAgent(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
     name: str = Field(min_length=1, max_length=64)
     toolset: str = Field(min_length=1, max_length=64)
+    tools: list[ToolReference] | None = Field(default=None, max_length=64)
     settings: EditableSettings
     instructions: str = Field(min_length=1, max_length=32768)
 

@@ -13,7 +13,7 @@ from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from runtime.definitions import ROOT, toolset_names
+from runtime.definitions import ROOT, tool_options, toolset_names
 from runtime.environment import environment
 from runtime.ollama import OllamaError
 from runtime.telemetry import token_counts
@@ -25,7 +25,7 @@ from .collaboration import Collaborations
 from .conversations import Conversations
 from .credentials import Provider, inventory, update
 from .discovery import Catalog
-from .management import ManagementError, create_agent
+from .management import ManagementError, create_agent, save_tools
 from .models import (
     BUNDLE_MAX_BYTES,
     LOCAL_MODEL_NAME,
@@ -91,6 +91,7 @@ from .models import (
     RunHistory,
     RunRecord,
     Session,
+    ToolSelectionEdit,
     Workspace,
 )
 from .organizations import Organizations
@@ -926,7 +927,9 @@ def create_app(root: Path = ROOT, *, serve_frontend: bool = True) -> FastAPI:
         "/api/v1/agents/options", response_model=CreationOptions, operation_id="getCreationOptions"
     )
     def options() -> CreationOptions:
-        return CreationOptions(toolsets=list(toolset_names()))
+        return CreationOptions.model_validate(
+            {"toolsets": list(toolset_names()), "tools": tool_options()}
+        )
 
     @app.post(
         "/api/v1/agents", response_model=AgentCreated, status_code=201, operation_id="createAgent"
@@ -1004,6 +1007,22 @@ def create_app(root: Path = ROOT, *, serve_frontend: bool = True) -> FastAPI:
             raise HTTPException(
                 status_code=409,
                 detail="Agent files cannot be safely edited in Studio; review them locally",
+            ) from None
+
+    @app.put("/api/v1/agents/{name}/tools", operation_id="saveAgentTools")
+    def tools_edit(name: str, body: ToolSelectionEdit, request: Request) -> AgentEditor:
+        require_token(request, mutation=True)
+        try:
+            with edits, playground.lock:
+                agent_versions.require_settled(name)
+                if has_active_run(name):
+                    raise ManagementError("Wait for the active run to finish", 409)
+                return save_tools(root, name, body)
+        except ManagementError:
+            raise
+        except (OSError, ValueError):
+            raise HTTPException(
+                status_code=422, detail="Choose distinct registered tools with unique names"
             ) from None
 
     @app.put(

@@ -38,6 +38,9 @@ class ToolRegistry:
     def replay_safe_names(self) -> list[str]:
         return [t.name for t in self._tools.values() if t.read_only and t.idempotent]
 
+    def registered(self, name: str) -> Tool | None:
+        return self._tools.get(name)
+
     def dispatch(self, name: str, arguments: object) -> Payload:
         if not isinstance(name, str):
             return {"ok": False, "error": "TOOL_NOT_ALLOWED"}

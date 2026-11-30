@@ -7,7 +7,14 @@ from pathlib import Path
 from typing import Any
 
 from .config import settings
-from .definitions import ROOT, get_definition, project_file, toolset_names, validate_name
+from .definitions import (
+    ROOT,
+    get_definition,
+    project_file,
+    select_tools,
+    toolset_names,
+    validate_name,
+)
 from .sessions import namespace
 
 
@@ -25,6 +32,7 @@ def plan_initialization(
     agent: str | None = None,
     session: str = "default",
     toolset: str = "none",
+    tools: list[str] | None = None,
     config_template: str | None = None,
     overrides: dict[str, Any] | None = None,
 ) -> dict[Path, bytes]:
@@ -32,6 +40,8 @@ def plan_initialization(
     validate_name(name)
     if toolset not in toolset_names():
         raise SetupError("UNREGISTERED_TOOLSET")
+    if tools is not None:
+        select_tools(tools)
     if (
         not (root / "runtime/definitions.py").is_file()
         or not (root / "knowledge/index.md").is_file()
@@ -92,6 +102,8 @@ def plan_initialization(
     manifest = dict(
         name=name, version="1", instructions_file=prompt, toolset=toolset, knowledge_file=profile
     )
+    if tools is not None:
+        manifest = {**manifest, "tools": tools}
     text = f"""# {name}
 
 Purpose: {purpose}
