@@ -105,4 +105,8 @@ Use the separate [LLM judge](evals/LLM_JUDGE.md) to assess supplied answers agai
 
 ## Optional Agent Studio
 
+See [Studio developer setup](studio/README.md#development) for dependency installation, the two-terminal development server, and verification commands.
+
+See the [Studio release guide](docs/RELEASE.md) for the tools, setup, and commands to package and publish a versioned release.
+
 Use the [local Studio UI](studio/README.md) for workspace overview, agent creation, configuration/instructions editing and lifecycle management, provider credential management and explicit model discovery, readiness checks, persistent multi-turn text conversations, single-turn text Playground, local knowledge notes with keyword and corpus-context vector retrieval, read-only configuration and execution diagrams, manual evaluation reviews, and persistent local run history, monitoring and archival with configurable retention and JSON portability. It has a separate locked dependency set. Live inference requests require explicit approval; the CLI remains available.

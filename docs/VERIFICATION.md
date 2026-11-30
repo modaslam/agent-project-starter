@@ -161,9 +161,7 @@ Reuse the smoke evidence above for this candidate unless relevant code or provid
 
 ### Build and verify the local release candidate
 
-Use `python scripts/release.py package` from a clean checkout. Use `--ref COMMIT` to build an explicit committed snapshot. The script rebuilds from tracked source, verifies the ZIP in a fresh Python environment, and writes the ZIP, SHA-256 checksum and verification record to `artifacts/`.
-
-Run `python scripts/release.py publish PATH_TO_ZIP --repo OWNER/REPOSITORY` to check publication eligibility. Keep the ZIP and both companion files together. The command checks the candidate checksum and requires successful push runs of all three workflows on the default branch for the exact commit. Add `--yes` to create the versioned GitHub release and upload the verified ZIP and checksum. Increase the Studio version in `studio/frontend/package.json` and synchronize its lockfile before preparing another release.
+See the [Studio release guide](RELEASE.md) for current setup, packaging, and publication commands. The steps below record how the first candidate was assembled manually.
 
 The Windows release candidate was built from clean commit `9c412f5` on 2026-11-30. The local outputs are `artifacts/agent-studio-0.8.0-rc-9c412f5.zip` and its companion `.sha256` file. Remote CI remains the publication gate.
 

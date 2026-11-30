@@ -2,6 +2,8 @@
 
 Studio is a local developer UI for the repository's existing Python agent runtime. It is intentionally part of this template so it can evolve alongside the CLI without duplicating configuration and orchestration logic. The core repository has no Studio dependency and works without Node or FastAPI at runtime.
 
+See the [Studio release guide](../docs/RELEASE.md) to build a ZIP, verify the extracted app, and publish a versioned release.
+
 ## Phase 24 — Import and export
 
 Open **Workspace → Import & export** to download a portable JSON bundle up to 2 MiB. Select project agents, knowledge documents by agent, roles, teams, or saved Collaboration workflows. Teams include their role definitions. Agent bundles contain the editable settings and canonical instructions. Workflow bundles carry assignments, handoffs and diagram layout. Knowledge bundles carry document text, source labels and collections. Treat downloaded bundles as private plaintext.
@@ -169,7 +171,54 @@ The backend binds to `127.0.0.1` only; `--port PORT` selects an alternative loca
 
 ## Development
 
-Run `python -m studio.backend` in one terminal and `npm run dev --prefix studio/frontend` in another. Open [Vite development UI](http://127.0.0.1:5173/) (the exact development origin matters for writes). Vite proxies `/api` to the backend at `127.0.0.1:8765`. Both listeners are loopback-only; built assets are served by FastAPI at the same origin for regular use. There is no configured CORS and no SDK or provider secret access from JavaScript. The browser receives restricted metadata, a local scope token, and the editable settings/instructions for the specifically selected project agent, not raw environment files, keys, provider history, or arbitrary paths. Treat agent names and model identifiers as shareable metadata; do not use secrets in names, configuration or instructions.
+### Install development dependencies
+
+From the repository root, use Python 3.11–3.15 and Node.js 24.15 or later within the 24.x series. Create `.venv` once and reuse it in later sessions.
+
+Windows PowerShell:
+
+```powershell
+py -3 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install --require-hashes -r requirements-dev.txt -r studio/requirements.txt
+$env:OPENUI_TELEMETRY_DISABLED = "1"
+npm.cmd ci --prefix studio/frontend
+```
+
+macOS or Linux:
+
+```sh
+python3 -m venv .venv
+.venv/bin/python -m pip install --require-hashes -r requirements-dev.txt -r studio/requirements.txt
+OPENUI_TELEMETRY_DISABLED=1 npm ci --prefix studio/frontend
+```
+
+If you already have a project virtual environment, use its Python executable in the commands below.
+
+### Run Studio in development mode
+
+Open two terminals at the repository root. On Windows, run these in separate PowerShell tabs:
+
+```powershell
+.\.venv\Scripts\python.exe -m studio.backend
+```
+
+```powershell
+npm.cmd run dev --prefix studio/frontend
+```
+
+On macOS or Linux, use `.venv/bin/python` and `npm` in the same commands. Open [the Vite development UI](http://127.0.0.1:5173/), using this exact address for writes to work. Vite reloads frontend changes as you edit. Restart the Python server after backend changes. You can use the Demo provider to develop without a provider key.
+
+Vite proxies `/api` to the backend at `127.0.0.1:8765`. Both listeners are loopback-only. For the production build and packaging commands, see the [Studio release guide](../docs/RELEASE.md).
+
+### Run checks before committing
+
+```powershell
+.\.venv\Scripts\python.exe scripts/project.py check
+.\.venv\Scripts\python.exe scripts/quality.py
+.\.venv\Scripts\python.exe -m studio.check
+```
+
+On macOS or Linux, use `.venv/bin/python`. These commands cover repository validation, source quality, and the offline Studio suite, including API schema and generated client checks, backend and frontend tests, and the production build.
 
 Project declarations are discovered only under `runtime/agents/NAME/definition.json` and through the trusted Python registry. A project config is loaded from its sibling config.json if present; built-in definitions use runtime defaults. Studio specifies the selected definition explicitly, and other normal environment overrides apply. Invalid declarations or configs are shown as needing attention; doctor checks credential presence rather than authentication or model access.
 
