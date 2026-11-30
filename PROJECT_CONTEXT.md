@@ -318,6 +318,6 @@ Status: Phase 24 completes the current roadmap with workspace import and export.
 | 23 | Agent versioning (implemented) | Automatic snapshots, instruction history, version comparison and reviewed restore. |
 | 24 | Import and export (implemented) | Validated portable agents, knowledge, roles, teams and workflows with a reviewed, resumable import. |
 
-Live-provider and browser acceptance and remote CI verification remain pending. See [ADR 0002](docs/decisions/0002-agent-studio.md).
+Bundle transfer and the OpenAI, Claude, and Ollama release smoke tests passed for `bbd1142`. Remote CI and release packaging remain pending. See [release verification](docs/VERIFICATION.md#studio-release-verification) for the observed results.
 
 Phase 12.1 adds an explicitly triggered single-case judge endpoint and an automated assessment section in Evaluations. The existing CLI judge validates structured scores, with null representing unverified criteria. Immutable review snapshots retain provider, model, rubric identity, threshold, scores and rationales; manual review records remain readable. Demo never scores quality. Live judging requires per-request approval, uses no tools, and evaluates only the selected case and supplied answer. Failed judge responses do not create reviews.

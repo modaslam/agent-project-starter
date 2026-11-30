@@ -144,3 +144,17 @@ Local verification (Linux, Python 3.12.14, Node 24.22.3): clean locked npm insta
 ## Python 3.15 compatibility
 
 On Windows x64 with Python 3.15.2 and Node 24.22.3, the hash-locked installation used published wheels for PyYAML 6.0.4 and Pydantic Core 2.50.5. The starter suite ran 183 tests with 6 platform skips. The Studio suite ran 80 backend tests with 2 platform skips and passed all 64 frontend tests. Both suites, source quality, generated contract checks and the production build passed. The updated lockfiles also installed on Windows x64 with Python 3.11.18. Remote Python 3.15 CI runs and live-provider verification remain pending.
+
+## Studio release verification
+
+Owner: project maintainer. Reviewed 2026-11-30. Source: Windows release smoke tests for commit `bbd1142` and GitHub Actions job annotations. Status: local transfer and provider smoke tests passed. Review when the release candidate changes or Actions can run again.
+
+| Check | Observed result |
+| --- | --- |
+| Bundle transfer | Seven entries moved between separate on-disk Studio workspaces over HTTP. Verified preserved settings, notes and layout, fresh IDs, and repeat-import protection. |
+| OpenAI | Studio rejected the unapproved request. One approved streaming request to `gpt-4.1-mini` completed and saved usage (76 input, 2 output tokens). |
+| Claude | Studio rejected the unapproved request. One approved streaming request to `claude-haiku-4-5-20251001` completed and saved usage (74 input, 4 output tokens). |
+| Ollama | Saved-agent Playground run with `qwen2.5:0.5b` completed in local-only mode and saved usage (100 input, 2 output tokens). The first attempt timed out at 30 seconds. The retry used a 60-second timeout and 24-token output cap in the disposable workspace. |
+| Remote CI | Pending. GitHub rejected the matrix before test steps started, citing payment or spending-limit settings. [Actions run](https://github.com/modaslam/agent-project-starter/actions/runs/46308384819) |
+
+Continue with remote CI and release packaging. Reuse the smoke evidence above for this candidate unless relevant code or provider setup changes.
