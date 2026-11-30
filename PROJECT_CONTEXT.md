@@ -292,6 +292,8 @@ Phase 24 transfers editable project agents, knowledge documents, roles, teams an
 
 Studio agent creation and editing support toolset presets and explicit registered tool selections. Project declarations may contain qualified tool references resolved by the CLI registry. Duplicate agents and workspace bundles preserve those selections. See [agent definitions](docs/AGENT_DEFINITIONS.md).
 
+Studio's Skills page browses canonical project skills and saves reviewed local Markdown under `.agent-state/studio-skills/`. Imports from a file or a direct public HTTPS raw Markdown URL populate an editable draft. Applying a skill saves a reviewed copy in an agent's versioned instructions. Playground can preview text from one public webpage and explicitly insert the excerpt into a prompt draft. `runtime/web_reader.py` supplies the shared bounded public HTTPS reader and the optional `web-reading/read_webpage` CLI tool. See [skills and web reading](studio/README.md#reuse-skills-and-read-public-webpages).
+
 Retrieval preferences use a separate revisioned record in the agent's local vector database. The saved mode initializes the browser search controls. Excerpt limits and hybrid weights apply to the existing search endpoints, with optional request overrides. Saving preferences keeps the current index revision. See [retrieval defaults](studio/README.md#set-retrieval-defaults).
 
 Chunking settings are stored in the vector snapshot alongside the derived vectors. The preview identifies the document revision and proposed settings. The rebuild validates both before replacing the snapshot, and search uses the same chunking function to reproduce the reviewed excerpts. Existing snapshots use the original defaults.

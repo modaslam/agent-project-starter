@@ -9,6 +9,7 @@ from pathlib import Path
 from .agents.diagnostics import REGISTRY
 from .providers import DemoProvider, Provider, TextDemoProvider
 from .tools import Tool, ToolRegistry
+from .web_reader import REGISTRY as WEB_REGISTRY
 
 
 @dataclass(frozen=True)
@@ -34,6 +35,7 @@ ROOT = Path(__file__).resolve().parents[1]
 _TOOLSETS: dict[str, tuple[ToolRegistry, Callable[[str], Provider] | None]] = {
     "none": (ToolRegistry(()), TextDemoProvider),
     "diagnostics": (REGISTRY, DemoProvider),
+    "web-reading": (WEB_REGISTRY, TextDemoProvider),
 }
 
 

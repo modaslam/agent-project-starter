@@ -12,6 +12,7 @@ import {
   MessageSquare,
   GitBranch,
   KeyRound,
+  LibraryBig,
   LayoutDashboard,
   Play,
   ShieldCheck,
@@ -37,6 +38,7 @@ const groups = [
     links: [
       { to: '/', label: 'Overview', icon: LayoutDashboard },
       { to: '/agents', label: 'Agents', icon: Bot },
+      { to: '/skills', label: 'Skills', icon: LibraryBig },
       { to: '/organizations', label: 'Organizations', icon: Building2 },
       { to: '/providers', label: 'Providers', icon: KeyRound },
       { to: '/bundles', label: 'Import & export', icon: ArrowLeftRight },
@@ -83,6 +85,9 @@ const CollaborationPage = lazy(() =>
 );
 const OrganizationsPage = lazy(() =>
   import('./pages/Organizations').then((module) => ({ default: module.OrganizationsPage })),
+);
+const SkillsPage = lazy(() =>
+  import('./pages/Skills').then((module) => ({ default: module.SkillsPage })),
 );
 
 export function App() {
@@ -165,6 +170,14 @@ export function App() {
             <Route path="/" element={<Overview />} />
             <Route path="/agents" element={<Agents />} />
             <Route path="/agents/new" element={<CreateAgentPage />} />
+            <Route
+              path="/skills"
+              element={
+                <Suspense fallback={<Loading />}>
+                  <SkillsPage />
+                </Suspense>
+              }
+            />
             <Route
               path="/agents/:name/edit"
               element={<AgentEditorPage key={location.pathname} />}

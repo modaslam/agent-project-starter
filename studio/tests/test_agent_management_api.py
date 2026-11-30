@@ -1,11 +1,50 @@
 """Offline agent management HTTP tests."""
 
 import json
+from unittest.mock import patch
 
+from runtime import definitions
+from runtime.tools import Tool, ToolRegistry
 from studio.tests.api_test_case import StudioApiTestCase
 
 
 class AgentManagementApiTests(StudioApiTestCase):
+    async def test_customize_tools_from_multiple_presets_and_reject_stale_edits(self):
+        extra = Tool("fixture_tool", "Synthetic tool", {}, lambda _: {}, lambda _: {"ok": True})
+        with patch.dict(definitions._TOOLSETS, {"fixture": (ToolRegistry((extra,)), None)}):
+            options = (await self.client.get("/api/v1/agents/options")).json()
+            self.assertIn("fixture/fixture_tool", {tool["ref"] for tool in options["tools"]})
+            editor = await self.editor()
+            self.assertIsNone(editor["tools"])
+            body = {
+                "revision": editor["config_revision"],
+                "toolset": "diagnostics",
+                "tools": ["diagnostics/get_service_status", "fixture/fixture_tool"],
+            }
+            path = "/api/v1/agents/my-test-agent/tools"
+            headers = await self.headers()
+            self.assertEqual((await self.client.put(path, json=body)).status_code, 403)
+            invalid = await self.client.put(
+                path, json={**body, "tools": ["fixture/missing"]}, headers=headers
+            )
+            self.assertEqual(invalid.status_code, 422)
+            saved = await self.client.put(path, json=body, headers=headers)
+            self.assertEqual(saved.status_code, 200, saved.text)
+            self.assertEqual(saved.json()["tools"], body["tools"])
+            definition = definitions.get_definition("my-test-agent", self.root)
+            self.assertEqual(
+                [tool["name"] for tool in definition.tools.schemas()],
+                ["get_service_status", "fixture_tool"],
+            )
+            self.assertEqual(
+                (await self.client.put(path, json=body, headers=headers)).status_code, 409
+            )
+            exported = await self.client.post(
+                "/api/v1/bundles/export", json={"agents": ["my-test-agent"]}, headers=headers
+            )
+            self.assertEqual(exported.status_code, 200, exported.text)
+            self.assertEqual(exported.json()["agents"][0]["tools"], body["tools"])
+
     async def test_create_requires_token_origin_and_valid_body(self):
         body = {
             "name": "fresh-test-agent",

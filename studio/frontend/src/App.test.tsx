@@ -65,6 +65,7 @@ describe('App', () => {
     expect(Array.from(nav.querySelectorAll('a')).map((link) => link.textContent)).toEqual([
       'Overview',
       'Agents',
+      'Skills',
       'Organizations',
       'Providers',
       'Import & export',

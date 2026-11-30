@@ -252,6 +252,16 @@ All actions preserve the tracked knowledge profile, local knowledge notes, runti
 
 The backend uses [OpenAI's list models endpoint](https://developers.openai.com/api/reference/resources/models/methods/list) and [Claude's paginated models endpoint](https://platform.claude.com/docs/en/api/models/list), with the existing Claude API version and credential precedence. URLs and headers are fixed by provider, redirects are rejected, and responses are bounded to 2 MB per page, 10 Claude pages, and 1,000 displayed identifiers. Each request uses at most a 10-second socket timeout within a 20-second discovery budget; this is not a guaranteed hard wall-clock interruption. No automatic retries, raw provider errors, credential values, or provider metadata beyond validated model IDs are exposed. A listed model is not proof of compatibility with the runtime's text inference API, access to a specific feature, pricing or successful execution. Playground's separate paid-run approval remains required.
 
+## Reuse skills and read public webpages
+
+Open **Skills** to search and review the project's `.agents/skills/*/SKILL.md` procedures. To add your own, enter Markdown or use **Import Markdown** to preview a UTF-8 file or a direct public HTTPS URL to raw Markdown. Review the draft, name it, then choose **Save skill**. Studio-authored skills live in `.agent-state/studio-skills/` and can be edited in the library. Back up that local directory separately from workspace bundles.
+
+To use a saved skill, select it and choose a project agent under **Apply to an agent**. **Prepare instructions** opens an editable copy of the agent's current instructions with the skill appended. Review it, then choose **Save agent instructions**. This uses the agent's normal instruction history and applies to Studio and CLI runs that use its saved instructions. Later edits to a library skill leave previously saved copies as they were. Review any tool requirements mentioned by the skill before configuring tools for that agent.
+
+In **Playground → Read a webpage**, enter a direct public HTTPS URL and choose **Read page**. Review the extracted text, then choose **Add page text to prompt** to stage it as untrusted evidence. This clears any prior paid approval. The same reader is available as `read_webpage` in the `web-reading` preset or under **Customize tools** for CLI agents. Selecting it lets the CLI agent request URLs during a run, so only attach it to agents that should make outbound web requests.
+
+The reader retrieves one HTML or plain-text response over HTTPS on port 443, using a validated public IPv4 address and TLS for the original hostname. Redirects, sign-in pages that require credentials, and JavaScript rendering are unsupported. Responses are capped at 512 KiB and displayed text at 12,000 characters. Skill imports accept direct raw Markdown or plain text. Fetching a URL contacts that website. Studio sends page text to a model only as part of a separately approved paid run or an explicit local run.
+
 ## Test an agent in Playground
 
 1. Open Playground, choose an agent and review the effective provider, model and limits. To change model, edit the project agent configuration; environment overrides still win. The approved plan revision binds selected settings, instructions and credentials, so changed settings require review again.

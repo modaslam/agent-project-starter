@@ -99,6 +99,7 @@ from .playground import Playground
 from .routes.bundles import create_router as create_bundles_router
 from .routes.collaborations import create_router as create_collaborations_router
 from .routes.organizations import create_router as create_organizations_router
+from .routes.resources import create_router as create_resources_router
 from .service import UnknownAgent, readiness, workspace
 from .versions import AgentVersions
 
@@ -627,6 +628,7 @@ def create_app(root: Path = ROOT, *, serve_frontend: bool = True) -> FastAPI:
             raise HTTPException(status_code=409, detail="Unable to save local pricing") from None
 
     app.include_router(create_organizations_router(organizations, require_token, edits))
+    app.include_router(create_resources_router(root, require_token, edits))
     app.include_router(
         create_bundles_router(Bundles(root, organizations, collaborations), require_token, edits)
     )

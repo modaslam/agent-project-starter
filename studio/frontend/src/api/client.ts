@@ -62,6 +62,48 @@ export type RetrievalSettings = components['schemas']['RetrievalSettings'];
 const api = createClient<paths>({ baseUrl: '' });
 
 export type CreationOptions = components['schemas']['CreationOptions'];
+export type SkillEntry = components['schemas']['SkillEntry'];
+export type WebPagePreview = components['schemas']['WebPagePreview'];
+
+export async function getSkills(signal?: AbortSignal) {
+  const result = await api.GET('/api/v1/skills', { headers: await sessionHeaders(), signal });
+  if (!result.data) throw apiError(result.error, 'Could not load the skill library.');
+  return result.data;
+}
+
+export async function getSkill(name: string, signal?: AbortSignal) {
+  const result = await api.GET('/api/v1/skills/{name}', {
+    params: { path: { name } },
+    headers: await sessionHeaders(),
+    signal,
+  });
+  if (!result.data) throw apiError(result.error, 'Could not open the skill.');
+  return result.data;
+}
+
+export async function saveSkill(body: components['schemas']['SkillEdit']) {
+  const result = await api.POST('/api/v1/skills', { body, headers: await sessionHeaders() });
+  if (!result.data) throw apiError(result.error, 'Could not save the skill.');
+  return result.data;
+}
+
+export async function previewSkillImport(url: string) {
+  const result = await api.POST('/api/v1/skills/import-preview', {
+    body: { url },
+    headers: await sessionHeaders(),
+  });
+  if (!result.data) throw apiError(result.error, 'Could not read the skill source.');
+  return result.data;
+}
+
+export async function previewWebPage(url: string) {
+  const result = await api.POST('/api/v1/web/preview', {
+    body: { url },
+    headers: await sessionHeaders(),
+  });
+  if (!result.data) throw apiError(result.error, 'Could not read the webpage.');
+  return result.data;
+}
 
 export async function saveAgentTools(
   name: string,

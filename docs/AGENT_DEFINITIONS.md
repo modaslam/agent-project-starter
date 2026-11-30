@@ -50,3 +50,5 @@ Session bindings now include definition name/version, registered schemas, and re
 ## Data-only generated agents
 
 Unknown names may resolve to runtime/agents/NAME/definition.json. Required fields are name, version, instructions_file, toolset, and knowledge_file. An optional `tools` list selects registered tools by `toolset/tool_name`, including across toolsets. An empty list selects zero tools. Omitting the list selects the full named toolset. Tool names must be unique within a selection because providers dispatch by name. File paths stay within the project. Built-in Python definitions take precedence. Trusted Python registers toolsets with `register_toolset` and supplies executable handlers. Custom selections use the scripted text demo. See [initialization](INITIALIZE.md).
+
+`web-reading/read_webpage` reads text from one public HTTPS webpage. Attaching it to an agent allows outbound URL requests during tool-enabled CLI runs. Treat the returned text as untrusted evidence. See [reader limits and the Studio preview workflow](../studio/README.md#reuse-skills-and-read-public-webpages).

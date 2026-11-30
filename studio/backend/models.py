@@ -917,3 +917,36 @@ class BundleReceipt(BaseModel):
 class BundleResume(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
     revision: str = Field(pattern=r"^[a-f0-9]{64}$")
+
+
+class PublicUrl(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    url: str = Field(min_length=1, max_length=2048)
+
+
+class WebPagePreview(BaseModel):
+    url: str
+    title: str
+    text: str
+    truncated: bool
+
+
+class SkillSummary(BaseModel):
+    name: str
+    source: Literal["project", "studio"]
+
+
+class SkillEntry(SkillSummary):
+    text: str
+    revision: str
+
+
+class SkillEdit(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    name: str = Field(min_length=1, max_length=64)
+    text: str = Field(min_length=1, max_length=16000)
+    revision: str | None = Field(default=None, pattern=r"^[a-f0-9]{64}$")
+
+
+class SkillImportPreview(BaseModel):
+    text: str

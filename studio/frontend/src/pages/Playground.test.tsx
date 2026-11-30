@@ -6,6 +6,7 @@ import {
   discoverLocalModels,
   getPlaygroundPlan,
   getPlaygroundRun,
+  previewWebPage,
   runLocalModel,
   searchKnowledge,
   getKnowledgeIndex,
@@ -176,6 +177,46 @@ describe('Playground', () => {
     expect(searchKnowledge).toHaveBeenCalledWith('diagnostics', 'warranty', 'Support', undefined);
     expect(prompt.value).toContain('Warranty policy');
     expect(prompt.value).toContain('untrusted evidence');
+    expect(approval.checked).toBe(false);
+    expect(startPlaygroundRun).not.toHaveBeenCalled();
+  });
+
+  it('previews webpage text before adding it to a prompt and clearing paid approval', async () => {
+    vi.mocked(getPlaygroundPlan).mockImplementation(async (agent) => ({
+      agent,
+      provider: 'openai',
+      model: 'test-model',
+      ready: true,
+      revision: 'a'.repeat(64),
+      max_output_tokens: 2048,
+      response_format: 'markdown',
+      max_context_bytes: 65536,
+      deadline_seconds: 60,
+      request_timeout_seconds: 30,
+    }));
+    vi.mocked(getPlaygroundRun).mockResolvedValue({ run: null });
+    const url = 'https://example.com/article';
+    vi.mocked(previewWebPage).mockResolvedValue({
+      url,
+      title: 'Example article',
+      text: '<script>plain text</script>',
+      truncated: false,
+    });
+    const { container } = renderStudio('/playground');
+    const prompt = await screen.findByLabelText<HTMLTextAreaElement>('Prompt');
+    fireEvent.change(prompt, { target: { value: 'Question' } });
+    const approval = screen.getByRole<HTMLInputElement>('checkbox');
+    fireEvent.click(approval);
+    fireEvent.click(screen.getByText('Read a webpage'));
+    fireEvent.change(screen.getByLabelText('Public HTTPS URL'), { target: { value: url } });
+    fireEvent.click(screen.getByRole('button', { name: 'Read page' }));
+    const add = await screen.findByRole('button', { name: 'Add page text to prompt' });
+    expect(previewWebPage).toHaveBeenCalledExactlyOnceWith(url, expect.anything());
+    expect(container.querySelector('script')).toBeNull();
+    expect(prompt.value).toBe('Question');
+    expect(approval.checked).toBe(true);
+    fireEvent.click(add);
+    expect(prompt.value).toContain('<script>plain text</script>');
     expect(approval.checked).toBe(false);
     expect(startPlaygroundRun).not.toHaveBeenCalled();
   });

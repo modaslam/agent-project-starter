@@ -1215,6 +1215,19 @@ select:not([multiple]):not([size]) {
   display: grid;
   gap: 15px;
 }
+.resource-card {
+  margin-top: 16px;
+}
+.resource-disclosure {
+  display: block;
+}
+.resource-disclosure > summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.resource-disclosure > :not(summary) {
+  margin-top: 14px;
+}
 .playground-form > .button,
 .playground-card > .button {
   justify-self: start;
