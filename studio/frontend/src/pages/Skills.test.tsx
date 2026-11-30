@@ -12,6 +12,30 @@ import { editor, renderStudio, setupStudioTests } from '../testing/studioTestHar
 vi.mock('../api/client');
 setupStudioTests();
 
+it('switches between rendered instructions and the exact Markdown source', async () => {
+  const entry = {
+    name: 'review-skill',
+    source: 'project' as const,
+    text: '---\r\nname: review-skill\r\n---\r\n# Review instructions\r\n\r\n1. Check **evidence**.',
+    revision: 'a'.repeat(64),
+  };
+  vi.mocked(getSkills).mockResolvedValue([entry]);
+  vi.mocked(getSkill).mockResolvedValue(entry);
+  const { container } = renderStudio('/skills');
+  await screen.findByRole('option', { name: 'review-skill · Project' });
+  fireEvent.change(screen.getByLabelText('Select a skill'), { target: { value: entry.name } });
+  await screen.findByRole('heading', { name: 'Review instructions' });
+  expect(screen.getByText('evidence').tagName).toBe('STRONG');
+  expect(screen.queryByText('name: review-skill')).toBeNull();
+
+  const raw = screen.getByRole('button', { name: 'Raw Markdown' });
+  fireEvent.click(raw);
+  expect(raw.getAttribute('aria-pressed')).toBe('true');
+  expect(container.querySelector('pre')?.textContent).toBe(entry.text);
+  fireEvent.click(screen.getByRole('button', { name: 'Preview' }));
+  expect(screen.getByRole('heading', { name: 'Review instructions' })).toBeTruthy();
+});
+
 it('reviews an imported skill before saving it and applies an editable copy to an agent', async () => {
   const url = 'https://example.com/raw/SKILL.md';
   const entry = {

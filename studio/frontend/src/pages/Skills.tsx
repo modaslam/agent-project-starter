@@ -11,12 +11,45 @@ import {
   type SkillEntry,
 } from '../api/client';
 import { useWorkspace } from '../api/queries';
+import { AgentResponse } from '../components/AgentResponse';
 import { Field, FormMessage } from '../components/forms';
 import { Loading } from '../components/ui';
 
 const libraryKey = ['skills'];
 const skillLimit = 16000;
 const instructionLimit = 32768;
+
+function SkillPreview({ skill }: { skill: SkillEntry }) {
+  const [view, setView] = useState<'preview' | 'raw'>('preview');
+  const markdown = skill.text.replace(
+    /^---[ \t]*\r?\n(?=[\w-]+:[ \t])(?:[^\n]*\n)*?---[ \t]*\r?(?:\n|$)/,
+    '',
+  );
+  return (
+    <>
+      <fieldset className="provider-actions skill-view-options" aria-label="Skill view">
+        {(['preview', 'raw'] as const).map((mode) => (
+          <button
+            key={mode}
+            type="button"
+            className={`button ${view === mode ? 'primary' : 'secondary'}`}
+            aria-pressed={view === mode}
+            onClick={() => setView(mode)}
+          >
+            {mode === 'preview' ? 'Preview' : 'Raw Markdown'}
+          </button>
+        ))}
+      </fieldset>
+      {view === 'raw' ? (
+        <pre className="playground-response">{skill.text}</pre>
+      ) : (
+        <div className="playground-response skill-markdown-preview">
+          <AgentResponse response={markdown} />
+        </div>
+      )}
+    </>
+  );
+}
 
 function ApplySkill({ skill }: { skill: SkillEntry }) {
   const workspace = useWorkspace();
@@ -274,7 +307,7 @@ export function SkillsPage() {
           {skill && (
             <>
               <h3>{skill.name}</h3>
-              <pre className="playground-response">{skill.text}</pre>
+              <SkillPreview skill={skill} />
               {skill.source === 'studio' && (
                 <button
                   className="button secondary"

@@ -1270,6 +1270,16 @@ select:not([multiple]):not([size]) {
   font-family: inherit;
   font-size: 14px;
 }
+.skill-view-options {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+.skill-markdown-preview {
+  white-space: normal;
+  overflow: auto;
+}
 .playground-timeline {
   display: grid;
   list-style: none;
