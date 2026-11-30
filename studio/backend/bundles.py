@@ -10,7 +10,7 @@ from runtime.definitions import project_file, toolset_names, validate_name
 from runtime.environment import environment
 from runtime.initializer import plan_initialization
 
-from . import knowledge
+from . import knowledge, skills
 from .bundle_storage import BundleFile, BundleStorage, PendingBundle
 from .collaboration import Collaborations, Session
 from .conversations import now
@@ -26,8 +26,11 @@ from .management import (
 from .models import (
     BUNDLE_MAX_BYTES,
     ROLE_CAPACITY,
+    SKILL_CAPACITY,
+    SKILL_TEXT_LIMIT,
     TEAM_CAPACITY,
     BundleApply,
+    BundleKind,
     BundlePreview,
     BundleReceipt,
     BundleReview,
@@ -42,6 +45,7 @@ from .models import (
     OrganizationTeam,
     PortableAgent,
     PortableKnowledge,
+    PortableSkill,
     PortableTeam,
     WorkspaceBundle,
 )
@@ -87,7 +91,7 @@ class PreviewRows:
     def add(
         self,
         key: str,
-        kind: Literal["agent", "role", "team", "workflow", "knowledge"],
+        kind: BundleKind,
         source: str,
         target: str,
         status: Literal["add", "reuse", "skip", "conflict"],
@@ -122,15 +126,27 @@ class Bundles:
         if len(payload.encode("utf-8")) > BUNDLE_MAX_BYTES:
             raise ManagementError("Bundle exceeds the 2 MiB size limit", 413)
         reject_credentials(payload, environment(self.root))
-        if not any((bundle.agents, bundle.knowledge, bundle.roles, bundle.teams, bundle.workflows)):
+        if not any(
+            (
+                bundle.agents,
+                bundle.knowledge,
+                bundle.roles,
+                bundle.teams,
+                bundle.workflows,
+                bundle.skills,
+            )
+        ):
             raise ManagementError("Select at least one asset for the bundle")
         for names in (
             (agent.name for agent in bundle.agents),
             (group.agent for group in bundle.knowledge),
             (role.role.casefold().strip() for role in bundle.roles),
+            (skill.name for skill in bundle.skills),
         ):
             if not unique(names):
-                raise ManagementError("Bundle contains duplicate agents, knowledge groups or roles")
+                raise ManagementError(
+                    "Bundle contains duplicate agents, knowledge groups, roles or skills"
+                )
 
     def export(self, selection: BundleSelection) -> WorkspaceBundle:
         if any(
@@ -141,6 +157,7 @@ class Bundles:
                 selection.roles,
                 selection.teams,
                 selection.workflows,
+                selection.skills,
             )
         ):
             raise ManagementError("Select each export item only once")
@@ -201,6 +218,15 @@ class Bundles:
                     layout=session.layout,
                 )
             )
+        portable_skills = []
+        for name in selection.skills:
+            entry = skills.read(self.root, name)
+            if entry.source != "studio":
+                raise ManagementError("Only local Studio skills can be exported")
+            skills.validate_text(entry.text)
+            if len(entry.text) > SKILL_TEXT_LIMIT:
+                raise ManagementError("A selected skill exceeds the Studio editing limit")
+            portable_skills.append(PortableSkill(name=entry.name, text=entry.text))
         result = WorkspaceBundle(
             version=1,
             agents=agents,
@@ -208,6 +234,7 @@ class Bundles:
             roles=[assignment(roles[key]) for key in selected_roles],
             teams=exported_teams,
             workflows=workflows,
+            skills=portable_skills,
         )
         self.check_bundle(result)
         return result
@@ -432,6 +459,7 @@ class Bundles:
                 editable=False,
             )
 
+        files.extend(self.plan_skills(bundle.skills, rows))
         if rows.resolutions:
             raise ManagementError("A resolution does not refer to an entry in this bundle")
         added = sum(row.status == "add" for row in rows.rows)
@@ -452,6 +480,49 @@ class Bundles:
             catalog_revision=catalog.revision,
             reused_agents=sorted(set(mapped.values()) - creating),
         )
+
+    def plan_skills(self, entries: list[PortableSkill], rows: PreviewRows) -> list[BundleFile]:
+        if not entries:
+            return []
+        existing = skills.skill_paths(self.root)
+        occupied = skills.local_count(self.root)
+        files: list[BundleFile] = []
+        destinations: set[str] = set()
+        for entry in entries:
+            key = f"skill:{entry.name}"
+            target, _ = rows.target(key, entry.name)
+            try:
+                validate_name(entry.name)
+                path = skills.local_path(self.root, target)
+                skills.validate_text(entry.text)
+                previous = existing.get(target)
+                if target in destinations:
+                    raise ManagementError("Choose a distinct destination for each skill")
+                if previous:
+                    if (
+                        previous[1].source != "studio"
+                        or skills.read(self.root, target).text != entry.text
+                    ):
+                        raise ManagementError("This skill name is already used; enter a new name")
+                    detail, status = "An identical local skill already exists", "skip"
+                else:
+                    if path.exists():
+                        raise ManagementError(
+                            "This skill destination is reserved; enter a new name"
+                        )
+                    if occupied + len(files) >= SKILL_CAPACITY:
+                        raise ManagementError("The destination skill library is full")
+                    files.append(
+                        BundleFile(path=path.relative_to(self.root).as_posix(), content=entry.text)
+                    )
+                    detail, status = "Add an editable local skill", "add"
+                destinations.add(target)
+            except ManagementError as exc:
+                detail, status = str(exc), "conflict"
+            except (OSError, ValueError):
+                detail, status = "Invalid name or unavailable skill destination", "conflict"
+            rows.add(key, "skill", entry.name, target, status, detail)
+        return files
 
     def plan_knowledge(
         self, target: str, docs: list[KnowledgeContent], create: bool

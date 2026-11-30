@@ -10,6 +10,7 @@ import {
   getCollaborations,
   getOrganizations,
   getPendingWorkspaceBundle,
+  getSkills,
   importWorkspaceBundle,
   previewWorkspaceBundle,
   resumeWorkspaceBundle,
@@ -19,13 +20,21 @@ import { Field, FormMessage } from '../components/forms';
 import { Badge } from '../components/ui';
 import './WorkspaceBundles.css';
 
-const empty: BundleSelection = { agents: [], knowledge: [], roles: [], teams: [], workflows: [] };
+const empty: BundleSelection = {
+  agents: [],
+  knowledge: [],
+  roles: [],
+  teams: [],
+  workflows: [],
+  skills: [],
+};
 const kindLabels = {
   agent: 'Agent',
   knowledge: 'Knowledge',
   role: 'Role',
   team: 'Team',
   workflow: 'Workflow',
+  skill: 'Skill',
 };
 const statusLabels = {
   add: 'Add',
@@ -49,6 +58,10 @@ function ExportBundle() {
     queryKey: ['collaborations'],
     queryFn: ({ signal }) => getCollaborations(signal),
   });
+  const library = useQuery({
+    queryKey: ['skills'],
+    queryFn: ({ signal }) => getSkills(signal),
+  });
   const [selection, setSelection] = useState(empty);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<string>();
@@ -66,6 +79,13 @@ function ExportBundle() {
       key: 'knowledge',
       title: 'Knowledge documents by agent',
       choices: agents.map((agent) => ({ id: agent.name, label: agent.name })),
+    },
+    {
+      key: 'skills',
+      title: 'Local skills',
+      choices: (library.data ?? [])
+        .filter((skill) => skill.source === 'studio')
+        .map((skill) => ({ id: skill.name, label: skill.name })),
     },
     {
       key: 'teams',
@@ -117,7 +137,7 @@ function ExportBundle() {
         Select assets for a local JSON file. Selecting a team includes its roles. Select the agents
         those roles or workflows need if the destination lacks them.
       </p>
-      {(workspace.isError || organizations.isError || workflows.isError) && (
+      {(workspace.isError || organizations.isError || workflows.isError || library.isError) && (
         <FormMessage error="Some export choices are unavailable. Reload this page to try again." />
       )}
       <div className="bundle-export-grid">
@@ -258,6 +278,8 @@ function ImportBundle() {
           'collaborations',
           'knowledge',
           'knowledge-index',
+          'skills',
+          'skill',
         ]) {
           void client.invalidateQueries({ queryKey: [key] });
         }
@@ -357,7 +379,13 @@ function ImportBundle() {
                         <input
                           value={state.target}
                           list={state.reuse ? existingAgents : undefined}
-                          maxLength={row.kind === 'agent' ? 64 : row.kind === 'role' ? 80 : 120}
+                          maxLength={
+                            row.kind === 'agent' || row.kind === 'skill'
+                              ? 64
+                              : row.kind === 'role'
+                                ? 80
+                                : 120
+                          }
                           disabled={busy}
                           onChange={(event) => update({ ...state, target: event.target.value })}
                         />
@@ -416,7 +444,7 @@ export function WorkspaceBundlesPage() {
       <div className="page-heading">
         <div>
           <h1>Import &amp; export</h1>
-          <p>Move agents, knowledge, teams, and workflows between Studio workspaces.</p>
+          <p>Move agents, knowledge, skills, teams, and workflows between Studio workspaces.</p>
         </div>
       </div>
       <ImportBundle />

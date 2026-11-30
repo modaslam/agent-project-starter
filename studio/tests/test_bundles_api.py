@@ -145,7 +145,8 @@ class BundlesApiTests(StudioApiTestCase):
         fixture = await self.sample()
         entry = {**fixture["agents"][0], "name": "portable-copy"}
         role = {**fixture["roles"][0], "agent": entry["name"]}
-        bundle = {"version": 1, "agents": [entry], "roles": [role]}
+        skill = {"name": "resume-skill", "text": "# Reusable fixture"}
+        bundle = {"version": 1, "agents": [entry], "roles": [role], "skills": [skill]}
         approved = await self.review(bundle, headers)
         with patch(
             "studio.backend.organizations.Organizations.save", side_effect=OSError("fixture")
@@ -157,6 +158,10 @@ class BundlesApiTests(StudioApiTestCase):
             )
         self.assertEqual(interrupted.status_code, 409)
         self.assertTrue((self.root / "runtime/agents/portable-copy/definition.json").is_file())
+        self.assertEqual(
+            (self.root / ".agent-state/studio-skills/resume-skill.md").read_bytes(),
+            skill["text"].encode(),
+        )
         async with AsyncClient(
             transport=ASGITransport(app=create_app(self.root, serve_frontend=False)),
             base_url="http://127.0.0.1",
@@ -172,3 +177,71 @@ class BundlesApiTests(StudioApiTestCase):
             self.assertIsNone((await restarted.get(PATH + "/pending", headers=headers)).json())
             catalog = (await restarted.get("/api/v1/organizations", headers=headers)).json()
             self.assertEqual(len(catalog["roles"]), 1)
+            restored = await restarted.get("/api/v1/skills/resume-skill", headers=headers)
+            self.assertEqual(restored.json()["text"], skill["text"])
+
+    async def test_skill_transfer_reviews_collisions_and_round_trips_text(self):
+        headers = await self.headers()
+        source = {"name": "shared-procedure", "text": "# Reviewed\n\nPreserve café text.\n"}
+        body = {"version": 1, "skills": [source]}
+        original = await self.review(body, headers)
+        self.assertTrue(original["ready"])
+        self.assertFalse((self.root / ".agent-state").exists())
+
+        canonical = self.root / ".agents/skills/shared-procedure/SKILL.md"
+        canonical.parent.mkdir(parents=True)
+        canonical.write_text("# Project procedure", encoding="utf-8")
+        response = await self.client.post(
+            PATH + "/import",
+            headers=headers,
+            json={"bundle": body, "revision": original["revision"]},
+        )
+        self.assertEqual(response.status_code, 409)
+        blocked = await self.review(body, headers)
+        self.assertEqual(blocked["rows"][0]["status"], "conflict")
+        fixes = [{"key": "skill:shared-procedure", "target": "local-procedure"}]
+        approved = await self.review(body, headers, resolutions=fixes)
+        response = await self.client.post(
+            PATH + "/import",
+            headers=headers,
+            json={"bundle": body, "resolutions": fixes, "revision": approved["revision"]},
+        )
+        self.assertEqual(response.status_code, 200, response.text)
+        self.assertEqual(response.json()["entries"], 1)
+        self.assertEqual(canonical.read_text(encoding="utf-8"), "# Project procedure")
+
+        repeat = await self.review(body, headers, resolutions=fixes)
+        self.assertEqual(repeat["rows"][0]["status"], "skip")
+        self.assertFalse(repeat["ready"])
+        for name, expected in (("shared-procedure", 422), ("local-procedure", 200)):
+            exported = await self.client.post(
+                PATH + "/export", json={"skills": [name]}, headers=headers
+            )
+            self.assertEqual(exported.status_code, expected, exported.text)
+        self.assertEqual(exported.json()["skills"], [{**source, "name": "local-procedure"}])
+
+    async def test_skill_import_rejects_invalid_entries_and_full_library(self):
+        headers = await self.headers()
+        for name, text in (("../untrusted", "# Fixture"), ("valid-name", " \0 ")):
+            result = await self.review(
+                {"version": 1, "skills": [{"name": name, "text": text}]}, headers
+            )
+            self.assertEqual(result["rows"][0]["status"], "conflict")
+            self.assertFalse(result["ready"])
+        folder = self.root / ".agent-state/studio-skills"
+        folder.mkdir(parents=True)
+        for index in range(63):
+            (folder / f"existing-{index}.md").write_text("Example", encoding="utf-8")
+        result = await self.review(
+            {
+                "version": 1,
+                "skills": [
+                    {"name": "first", "text": "First"},
+                    {"name": "second", "text": "Second"},
+                ],
+            },
+            headers,
+        )
+        self.assertEqual([row["status"] for row in result["rows"]], ["add", "conflict"])
+        self.assertFalse(result["ready"])
+        self.assertFalse((folder / "first.md").exists())

@@ -8,11 +8,24 @@ from runtime.environment import environment
 from runtime.initializer import apply_initialization
 
 from .management import ManagementError, atomic_replace, bounded, reject_credentials, revision
-from .models import SkillEdit, SkillEntry, SkillSummary
+from .models import SKILL_CAPACITY, SkillEdit, SkillEntry, SkillSummary
 
 PROJECT = ".agents/skills"
 STUDIO = ".agent-state/studio-skills"
-LIMIT = 64
+
+
+def local_path(root: Path, name: str) -> Path:
+    return project_file(root, f"{STUDIO}/{validate_name(name)}.md")
+
+
+def local_count(root: Path) -> int:
+    folder = project_file(root, STUDIO)
+    return sum(1 for _ in folder.iterdir()) if folder.exists() else 0
+
+
+def validate_text(text: str) -> None:
+    if not text.strip() or "\0" in text:
+        raise ManagementError("Enter nonempty Markdown text")
 
 
 def skill_paths(root: Path) -> dict[str, tuple[Path, SkillSummary]]:
@@ -26,7 +39,7 @@ def skill_paths(root: Path) -> dict[str, tuple[Path, SkillSummary]]:
         if not folder.is_dir():
             continue
         entries = sorted(folder.iterdir())
-        if len(entries) > LIMIT:
+        if len(entries) > SKILL_CAPACITY:
             raise ManagementError("Skill library exceeds local capacity", 409)
         for entry in entries:
             name = entry.name if source == "project" else entry.stem
@@ -56,13 +69,12 @@ def read(root: Path, name: str) -> SkillEntry:
 
 def save(root: Path, edit: SkillEdit) -> SkillEntry:
     name = validate_name(edit.name)
-    if not edit.text.strip() or "\0" in edit.text:
-        raise ManagementError("Enter nonempty Markdown text")
+    validate_text(edit.text)
     reject_credentials(f"{name}\n{edit.text}", environment(root))
     existing = skill_paths(root).get(name)
     if existing and existing[1].source == "project":
         raise ManagementError("Choose a different name for the Studio skill", 409)
-    path = project_file(root, f"{STUDIO}/{name}.md")
+    path = local_path(root, name)
     content = edit.text.encode("utf-8")
     if existing:
         raw = bounded(path, 131072)
@@ -72,8 +84,7 @@ def save(root: Path, edit: SkillEdit) -> SkillEntry:
     else:
         if edit.revision is not None:
             raise ManagementError("Skill changed; reopen it before saving", 409)
-        folder = path.parent
-        if folder.is_dir() and len(list(folder.iterdir())) >= LIMIT:
+        if local_count(root) >= SKILL_CAPACITY:
             raise ManagementError("The Studio skill library is full", 409)
         apply_initialization({path: content})
     return read(root, name)

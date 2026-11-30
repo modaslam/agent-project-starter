@@ -6,11 +6,13 @@ See the [Studio release guide](../docs/RELEASE.md) to build a ZIP, verify the ex
 
 ## Phase 24 — Import and export
 
-Open **Workspace → Import & export** to download a portable JSON bundle up to 2 MiB. Select project agents, knowledge documents by agent, roles, teams, or saved Collaboration workflows. Teams include their role definitions. Agent bundles contain the editable settings and canonical instructions. Workflow bundles carry assignments, handoffs and diagram layout. Knowledge bundles carry document text, source labels and collections. Treat downloaded bundles as private plaintext.
+Open **Workspace → Import & export** to download a portable JSON bundle up to 2 MiB. Select project agents, knowledge documents by agent, local skills, roles, teams, or saved Collaboration workflows. Teams include their role definitions. Agent bundles contain the editable settings and canonical instructions. Workflow bundles carry assignments, handoffs and diagram layout. Knowledge bundles carry document text, source labels and collections. Skill bundles carry the name and Markdown of selected Studio-authored skills. Treat downloaded bundles as private plaintext.
 
 Choose a bundle in the destination workspace. Review the contents and preview the proposed additions. Give conflicting entries a fresh destination name or map an agent dependency to an existing destination agent. Matching roles are reused, and identical knowledge documents are skipped. **Preview changes** validates updated choices. **Import reviewed bundle** applies the latest preview to the local workspace. Imported workflows appear as new Collaboration sessions ready for manual use.
 
 Studio generates fresh local IDs and agent paths and applies only the assets in the reviewed bundle. An interruption after confirmation can be continued from **Resume import**. Studio checks each pending destination against the approved state before continuing. The local import journal lives in `.agent-state/studio-bundles.sqlite3`.
+
+An imported skill appears in the destination **Skills** library as an editable local copy. Identical local skills are skipped. If a project skill or a different local skill already uses the name, choose a new destination name and preview again. Each agent carries any skill text already copied into its instructions. Select the skill separately to reuse it with other agents in the destination. Existing bundles without a skills section still import.
 
 ## Phase 23 — Agent versioning
 
@@ -254,7 +256,7 @@ The backend uses [OpenAI's list models endpoint](https://developers.openai.com/a
 
 ## Reuse skills and read public webpages
 
-Open **Skills** to search and review the project's `.agents/skills/*/SKILL.md` procedures. To add your own, enter Markdown or use **Import Markdown** to preview a UTF-8 file or a direct public HTTPS URL to raw Markdown. Review the draft, name it, then choose **Save skill**. Studio-authored skills live in `.agent-state/studio-skills/` and can be edited in the library. Back up that local directory separately from workspace bundles.
+Open **Skills** to search and review the project's `.agents/skills/*/SKILL.md` procedures. To add your own, enter Markdown or use **Import Markdown** to preview a UTF-8 file or a direct public HTTPS URL to raw Markdown. Review the draft, name it, then choose **Save skill**. Studio-authored skills live in `.agent-state/studio-skills/` and can be edited in the library. Select them under **Local skills** in **Import & export** to transfer them.
 
 To use a saved skill, select it and choose a project agent under **Apply to an agent**. **Prepare instructions** opens an editable copy of the agent's current instructions with the skill appended. Review it, then choose **Save agent instructions**. This uses the agent's normal instruction history and applies to Studio and CLI runs that use its saved instructions. Later edits to a library skill leave previously saved copies as they were. Review any tool requirements mentioned by the skill before configuring tools for that agent.
 

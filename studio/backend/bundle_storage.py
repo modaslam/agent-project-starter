@@ -11,10 +11,11 @@ from runtime.environment import environment
 from runtime.initializer import apply_initialization
 from runtime.storage import SQLiteStore
 
+from . import skills
 from .collaboration import CAPACITY, PREFIX, Collaborations, Session
 from .history import NO_EXPIRY
 from .management import ManagementError, atomic_replace, bounded, reject_credentials, revision
-from .models import BundleReceipt, OrganizationCatalog
+from .models import SKILL_CAPACITY, SKILL_TEXT_LIMIT, BundleReceipt, OrganizationCatalog
 from .organizations import Organizations
 from .service import agent_names
 
@@ -23,7 +24,8 @@ KEY = "pending-import:v1"
 NAME = r"[a-z0-9]+(?:-[a-z0-9]+)*"
 FILE_PATTERN = (
     rf"^(runtime/agents/{NAME}/(definition\.json|config\.json|instructions\.md|README\.md)"
-    rf"|knowledge/projects/{NAME}\.md|\.agent-state/studio-knowledge/{NAME}\.json)$"
+    rf"|knowledge/projects/{NAME}\.md|\.agent-state/studio-knowledge/{NAME}\.json"
+    rf"|\.agent-state/studio-skills/{NAME}\.md)$"
 )
 
 
@@ -35,7 +37,7 @@ class BundleFile(BaseModel):
 
 class PendingBundle(BaseModel):
     receipt: BundleReceipt
-    files: list[BundleFile] = Field(max_length=96)
+    files: list[BundleFile] = Field(max_length=96 + SKILL_CAPACITY)
     catalog: OrganizationCatalog | None = None
     catalog_revision: str | None = None
     sessions: list[Session] = Field(max_length=32)
@@ -94,6 +96,11 @@ class BundleStorage:
             raise ManagementError("A destination agent is missing; resolve it before resuming", 409)
         new: dict[Path, bytes] = {}
         replacements: list[tuple[Path, bytes, bytes]] = []
+        skill_entries = [
+            entry for entry in plan.files if entry.path.startswith(f"{skills.STUDIO}/")
+        ]
+        if skill_entries:
+            self.check_skills(skill_entries)
         for entry in plan.files:
             reject_credentials(entry.content, env)
             path = project_file(self.root, entry.path)
@@ -163,3 +170,20 @@ class BundleStorage:
                         0,
                         NO_EXPIRY,
                     )
+
+    def check_skills(self, entries: list[BundleFile]) -> None:
+        existing = skills.skill_paths(self.root)
+        missing = 0
+        for entry in entries:
+            name = Path(entry.path).stem
+            path = skills.local_path(self.root, name)
+            skills.validate_text(entry.content)
+            if len(entry.content) > SKILL_TEXT_LIMIT or entry.before is not None:
+                raise ManagementError("Invalid pending skill entry", 409)
+            current = existing.get(name)
+            if (current and current[1].source == "project") or (path.exists() and not current):
+                raise ManagementError("A skill destination is now reserved", 409)
+            if not path.exists():
+                missing += 1
+        if skills.local_count(self.root) + missing > SKILL_CAPACITY:
+            raise ManagementError("Skill capacity reached during the pending import", 409)

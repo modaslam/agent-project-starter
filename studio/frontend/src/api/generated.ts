@@ -1397,7 +1397,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "agent" | "knowledge" | "role" | "team" | "workflow";
+            kind: "agent" | "knowledge" | "role" | "team" | "workflow" | "skill";
             /** Reuse */
             reuse?: boolean | null;
             /** Source */
@@ -1418,6 +1418,8 @@ export interface components {
             knowledge?: string[];
             /** Roles */
             roles?: string[];
+            /** Skills */
+            skills?: string[];
             /** Teams */
             teams?: string[];
             /** Workflows */
@@ -2429,6 +2431,13 @@ export interface components {
             /** Documents */
             documents: components["schemas"]["KnowledgeContent"][];
         };
+        /** PortableSkill */
+        PortableSkill: {
+            /** Name */
+            name: string;
+            /** Text */
+            text: string;
+        };
         /** PortableTeam */
         PortableTeam: {
             /** Handoffs */
@@ -2781,6 +2790,8 @@ export interface components {
             knowledge?: components["schemas"]["PortableKnowledge"][];
             /** Roles */
             roles?: components["schemas"]["CollaborationAssignment"][];
+            /** Skills */
+            skills?: components["schemas"]["PortableSkill"][];
             /** Teams */
             teams?: components["schemas"]["PortableTeam"][];
             /**

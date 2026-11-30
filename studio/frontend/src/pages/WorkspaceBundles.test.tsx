@@ -4,6 +4,7 @@ import {
   getCollaborations,
   getOrganizations,
   getPendingWorkspaceBundle,
+  getSkills,
   importWorkspaceBundle,
   previewWorkspaceBundle,
 } from '../api/client';
@@ -14,6 +15,10 @@ setupStudioTests();
 
 it('requires a new preview after resolving a dependency before confirming import', async () => {
   vi.mocked(getPendingWorkspaceBundle).mockResolvedValue(null);
+  vi.mocked(getSkills).mockResolvedValue([
+    { name: 'portable-skill', source: 'studio' },
+    { name: 'project-procedure', source: 'project' },
+  ]);
   vi.mocked(getOrganizations).mockResolvedValue({
     revision: null,
     roles: [],
@@ -41,6 +46,8 @@ it('requires a new preview after resolving a dependency before confirming import
     });
   vi.mocked(importWorkspaceBundle).mockResolvedValue({ revision: 'b'.repeat(64), entries: 1 });
   renderStudio('/bundles');
+  expect(await screen.findByRole('checkbox', { name: 'portable-skill' })).toBeTruthy();
+  expect(screen.queryByRole('checkbox', { name: 'project-procedure' })).toBeNull();
   const bundle = { version: 1 };
   const file = new File([JSON.stringify(bundle)], 'bundle.json');
   Object.defineProperty(file, 'arrayBuffer', {

@@ -841,6 +841,16 @@ class PortableKnowledge(BaseModel):
     documents: list[KnowledgeContent] = Field(min_length=1, max_length=24)
 
 
+SKILL_CAPACITY = 64
+SKILL_TEXT_LIMIT = 16000
+
+
+class PortableSkill(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    name: str = Field(min_length=1, max_length=64)
+    text: str = Field(min_length=1, max_length=SKILL_TEXT_LIMIT)
+
+
 class PortableTeam(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
     title: str = Field(min_length=1, max_length=120)
@@ -860,6 +870,9 @@ class WorkspaceBundle(BaseModel):
     roles: list[CollaborationAssignment] = Field(default_factory=list, max_length=64)
     teams: list[PortableTeam] = Field(default_factory=list, max_length=32)
     workflows: list[CollaborationCreate] = Field(default_factory=list, max_length=32)
+    skills: list[PortableSkill] = Field(
+        default_factory=list, max_length=SKILL_CAPACITY, exclude_if=lambda value: not value
+    )
 
 
 BundleAgentName = Annotated[str, StringConstraints(min_length=1, max_length=64)]
@@ -873,6 +886,7 @@ class BundleSelection(BaseModel):
     roles: list[BundleEntryID] = Field(default_factory=list, max_length=64)
     teams: list[BundleEntryID] = Field(default_factory=list, max_length=32)
     workflows: list[BundleEntryID] = Field(default_factory=list, max_length=32)
+    skills: list[BundleAgentName] = Field(default_factory=list, max_length=SKILL_CAPACITY)
 
 
 class BundleResolution(BaseModel):
@@ -892,9 +906,12 @@ class BundleApply(BundleReview):
     revision: str = Field(pattern=r"^[a-f0-9]{64}$")
 
 
+BundleKind = Literal["agent", "knowledge", "role", "team", "workflow", "skill"]
+
+
 class BundleRow(BaseModel):
     key: str
-    kind: Literal["agent", "knowledge", "role", "team", "workflow"]
+    kind: BundleKind
     source: str
     target: str
     status: Literal["add", "reuse", "skip", "conflict"]
@@ -941,10 +958,7 @@ class SkillEntry(SkillSummary):
     revision: str
 
 
-class SkillEdit(BaseModel):
-    model_config = ConfigDict(extra="forbid", strict=True)
-    name: str = Field(min_length=1, max_length=64)
-    text: str = Field(min_length=1, max_length=16000)
+class SkillEdit(PortableSkill):
     revision: str | None = Field(default=None, pattern=r"^[a-f0-9]{64}$")
 
 

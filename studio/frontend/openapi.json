@@ -799,7 +799,8 @@
               "knowledge",
               "role",
               "team",
-              "workflow"
+              "workflow",
+              "skill"
             ],
             "title": "Kind",
             "type": "string"
@@ -875,6 +876,16 @@
             },
             "maxItems": 64,
             "title": "Roles",
+            "type": "array"
+          },
+          "skills": {
+            "items": {
+              "maxLength": 64,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 64,
+            "title": "Skills",
             "type": "array"
           },
           "teams": {
@@ -4001,6 +4012,29 @@
         "title": "PortableKnowledge",
         "type": "object"
       },
+      "PortableSkill": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "text": {
+            "maxLength": 16000,
+            "minLength": 1,
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "text"
+        ],
+        "title": "PortableSkill",
+        "type": "object"
+      },
       "PortableTeam": {
         "additionalProperties": false,
         "properties": {
@@ -5038,6 +5072,14 @@
             },
             "maxItems": 64,
             "title": "Roles",
+            "type": "array"
+          },
+          "skills": {
+            "items": {
+              "$ref": "#/components/schemas/PortableSkill"
+            },
+            "maxItems": 64,
+            "title": "Skills",
             "type": "array"
           },
           "teams": {
