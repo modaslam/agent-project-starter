@@ -169,6 +169,15 @@ export async function resumeWorkspaceBundle(revision: string) {
   return result.data;
 }
 
+export async function discardWorkspaceBundle(revision: string) {
+  const result = await api.POST('/api/v1/bundles/discard', {
+    body: { revision },
+    headers: await sessionHeaders(),
+  });
+  if (!result.data) throw apiError(result.error, 'Could not discard the pending import.');
+  return result.data;
+}
+
 export type AnalyticsRun = components['schemas']['AnalyticsRun'];
 export type AnalyticsPrice = components['schemas']['AnalyticsPrice'];
 export type AnalyticsPricing = components['schemas']['AnalyticsPricing'];

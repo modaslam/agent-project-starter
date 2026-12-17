@@ -1,6 +1,7 @@
 import { fireEvent, screen } from '@testing-library/react';
 import { expect, it, vi } from 'vitest';
 import {
+  discardWorkspaceBundle,
   getCollaborations,
   getOrganizations,
   getPendingWorkspaceBundle,
@@ -73,4 +74,25 @@ it('requires a new preview after resolving a dependency before confirming import
     resolutions: [{ key: blocked.key, target: 'test-agent', reuse: true }],
     revision: 'b'.repeat(64),
   });
+});
+
+it('discards a pending import that cannot be resumed', async () => {
+  vi.mocked(getPendingWorkspaceBundle)
+    .mockResolvedValueOnce({ revision: 'c'.repeat(64), entries: 1 })
+    .mockResolvedValue(null);
+  vi.mocked(getSkills).mockResolvedValue([]);
+  vi.mocked(getOrganizations).mockResolvedValue({
+    revision: null,
+    roles: [],
+    teams: [],
+    role_capacity: 64,
+    team_capacity: 32,
+  });
+  vi.mocked(getCollaborations).mockResolvedValue({ sessions: [], capacity: 32 });
+  vi.mocked(discardWorkspaceBundle).mockResolvedValue({ revision: 'c'.repeat(64), entries: 1 });
+  renderStudio('/bundles');
+  fireEvent.click(await screen.findByRole('button', { name: 'Discard import' }));
+  expect(await screen.findByText(/Pending import discarded/)).toBeTruthy();
+  expect(discardWorkspaceBundle).toHaveBeenCalledWith('c'.repeat(64));
+  expect(screen.queryByRole('button', { name: 'Resume import' })).toBeNull();
 });

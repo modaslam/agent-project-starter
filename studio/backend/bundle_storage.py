@@ -90,6 +90,19 @@ class BundleStorage:
             db.delete(KEY, token)
             return plan.receipt
 
+    def discard(self, expected: str) -> BundleReceipt:
+        """Forget the journal only; entries already written stay in the workspace."""
+        with self.store() as db:
+            row = db.get(KEY) if db else None
+            if db is None or row is None:
+                raise ManagementError("No workspace import is pending", 409)
+            token, payload = row
+            receipt = PendingBundle.model_validate(payload).receipt
+            if receipt.revision != expected:
+                raise ManagementError("The pending import changed; refresh before continuing", 409)
+            db.delete(KEY, token)
+            return receipt
+
     def apply(self, plan: PendingBundle) -> None:
         env = environment(self.root)
         if plan.reused_agents and not set(plan.reused_agents) <= agent_names(self.root).keys():
@@ -114,7 +127,9 @@ class BundleStorage:
                 replacements.append((path, target, before))
             else:
                 raise ManagementError(
-                    "An import destination changed; review the workspace files", 409
+                    f"{entry.path} changed since the import was reviewed. "
+                    "Restore that file, or discard the pending import",
+                    409,
                 )
 
         save_catalog = False

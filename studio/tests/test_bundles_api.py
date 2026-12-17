@@ -180,6 +180,42 @@ class BundlesApiTests(StudioApiTestCase):
             restored = await restarted.get("/api/v1/skills/resume-skill", headers=headers)
             self.assertEqual(restored.json()["text"], skill["text"])
 
+    async def test_blocked_pending_import_can_be_discarded(self):
+        headers = await self.headers()
+        bundle = {"version": 1, "skills": [{"name": "blocked-skill", "text": "# Bundled"}]}
+        approved = await self.review(bundle, headers)
+        body = {"bundle": bundle, "revision": approved["revision"]}
+        with patch(
+            "studio.backend.bundle_storage.apply_initialization", side_effect=OSError("fixture")
+        ):
+            failed = await self.client.post(PATH + "/import", headers=headers, json=body)
+        self.assertEqual(failed.status_code, 409)
+        local = self.root / ".agent-state/studio-skills/blocked-skill.md"
+        local.parent.mkdir(parents=True, exist_ok=True)
+        local.write_text("# Local", encoding="utf-8")
+
+        revision = {"revision": approved["revision"]}
+        resumed = await self.client.post(PATH + "/resume", headers=headers, json=revision)
+        self.assertEqual(resumed.status_code, 409)
+        self.assertIn("blocked-skill.md", resumed.json()["detail"])
+        stale = await self.client.post(
+            PATH + "/discard", headers=headers, json={"revision": "0" * 64}
+        )
+        self.assertEqual(stale.status_code, 409)
+        discarded = await self.client.post(PATH + "/discard", headers=headers, json=revision)
+        self.assertEqual(discarded.status_code, 200, discarded.text)
+        self.assertIsNone((await self.client.get(PATH + "/pending", headers=headers)).json())
+        self.assertEqual(local.read_text(encoding="utf-8"), "# Local")
+
+        other = {"version": 1, "skills": [{"name": "other-skill", "text": "# Other"}]}
+        approved = await self.review(other, headers)
+        imported = await self.client.post(
+            PATH + "/import",
+            headers=headers,
+            json={"bundle": other, "revision": approved["revision"]},
+        )
+        self.assertEqual(imported.status_code, 200, imported.text)
+
     async def test_skill_transfer_reviews_collisions_and_round_trips_text(self):
         headers = await self.headers()
         source = {"name": "shared-procedure", "text": "# Reviewed\n\nPreserve café text.\n"}

@@ -54,4 +54,10 @@ def create_router(
         with local_access(edits, "Unable to finish the pending bundle import"):
             return bundles.storage.resume(body.revision)
 
+    @router.post("/discard", operation_id="discardWorkspaceBundle")
+    def discard_bundle(body: BundleResume, request: Request) -> BundleReceipt:
+        require_token(request, mutation=True)
+        with local_access(edits, "Unable to discard the pending bundle import"):
+            return bundles.storage.discard(body.revision)
+
     return router

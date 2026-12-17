@@ -6182,6 +6182,44 @@
         "summary": "Save Analytics Pricing"
       }
     },
+    "/api/v1/bundles/discard": {
+      "post": {
+        "operationId": "discardWorkspaceBundle",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BundleResume"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BundleReceipt"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Discard Bundle"
+      }
+    },
     "/api/v1/bundles/export": {
       "post": {
         "operationId": "exportWorkspaceBundle",

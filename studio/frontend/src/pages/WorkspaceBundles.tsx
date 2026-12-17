@@ -9,6 +9,7 @@ import {
   exportWorkspaceBundle,
   getCollaborations,
   getOrganizations,
+  discardWorkspaceBundle,
   getPendingWorkspaceBundle,
   getSkills,
   importWorkspaceBundle,
@@ -249,6 +250,37 @@ function ImportBundle() {
     }
   }
 
+  function refreshAssets() {
+    for (const key of [
+      'workspace',
+      'organizations',
+      'collaborations',
+      'knowledge',
+      'knowledge-index',
+      'skills',
+      'skill',
+    ]) {
+      void client.invalidateQueries({ queryKey: [key] });
+    }
+  }
+
+  async function discard() {
+    if (!pending.data) return;
+    setBusy(true);
+    setError(undefined);
+    setNotice(undefined);
+    try {
+      await discardWorkspaceBundle(pending.data.revision);
+      setNotice('Pending import discarded. Entries it had already added were kept.');
+      refreshAssets();
+    } catch (cause) {
+      setError(errorMessage(cause, 'Could not discard the pending import.'));
+    } finally {
+      await pending.refetch();
+      setBusy(false);
+    }
+  }
+
   async function apply(resume = false) {
     setBusy(true);
     setError(undefined);
@@ -272,17 +304,7 @@ function ImportBundle() {
         setNotice(
           `Imported ${result.entries} workspace ${result.entries === 1 ? 'entry' : 'entries'}.`,
         );
-        for (const key of [
-          'workspace',
-          'organizations',
-          'collaborations',
-          'knowledge',
-          'knowledge-index',
-          'skills',
-          'skill',
-        ]) {
-          void client.invalidateQueries({ queryKey: [key] });
-        }
+        refreshAssets();
       }
     } catch (cause) {
       setDirty(true);
@@ -302,7 +324,9 @@ function ImportBundle() {
       {pending.isError && <FormMessage error="Could not check for an interrupted import." />}
       {pending.data && (
         <div className="form-message form-warning bundle-pending">
-          <p>An interrupted import is ready to resume.</p>
+          <p>
+            An interrupted import is ready to resume. Discarding it keeps any entries already added.
+          </p>
           <button
             className="button secondary"
             type="button"
@@ -310,6 +334,14 @@ function ImportBundle() {
             onClick={() => void apply(true)}
           >
             Resume import
+          </button>
+          <button
+            className="button secondary"
+            type="button"
+            disabled={busy}
+            onClick={() => void discard()}
+          >
+            Discard import
           </button>
         </div>
       )}
