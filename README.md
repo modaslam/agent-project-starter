@@ -1,8 +1,22 @@
 # Agent Project Starter
 
-Start independent projects with shared AI instructions, reusable skills, reviewed knowledge, and task handoffs. Contributors can choose Codex, Claude Code, or another harness with a configured adapter.
+**A local workspace for AI agents that asks before it spends your money.**
 
-This template supplies project context and maintenance tooling. Add your application's source code, tools, dependencies, and tests for the work you want to build. A minimal executable runtime for GPT/OpenAI and Claude is included; follow [runtime setup](runtime/README.md) for the offline demo and API runs. Production deployment still requires the controls documented there.
+Agent Studio is a browser app that runs on your own computer. Use it to create agents, try them in a playground, hold conversations, hand work between roles, and review the results. It supports OpenAI, Claude, and local models through Ollama, and an offline demo works without an API key.
+
+- **You approve paid requests.** Studio sends a paid model request only after you approve it. In a conversation or collaboration you can instead allow five sends at a time, and revoke that whenever you like.
+- **Your work stays on your machine.** Studio needs no account and has no cloud storage. Conversations, notes, and run history are saved locally. When you use OpenAI or Claude, your prompt and the agent's instructions go to that provider.
+- **Nothing is retried behind your back.** Studio marks an interrupted request as interrupted and leaves the decision to send again with you.
+- **You review changes first.** Workspace imports show what they will add before anything is written, and earlier agent versions can be compared and restored.
+
+Agents in Studio are text-only, and you run each step of a collaboration yourself. Studio is built for one person on one computer, not for hosting or unattended automation.
+
+To try it, follow the [Studio guide](studio/README.md).
+
+## What else is in this repository
+
+- **A project starter.** Shared instructions, reusable skills, reviewed knowledge, and task handoffs for Codex, Claude Code, or another configured harness. Add your own application code, tools, and tests.
+- **A command-line runtime.** A small agent loop for OpenAI, Claude, and Ollama, with optional tools. It **does not ask before each paid request**: running it with a paid provider sends requests straight away, within the limits you configure. See [runtime setup](runtime/README.md), including the controls needed before production use.
 
 ## Create your project
 
