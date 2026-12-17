@@ -6,6 +6,8 @@ import secrets
 import sqlite3
 import threading
 import time
+from collections.abc import Callable
+from contextlib import AbstractContextManager
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal, cast
@@ -34,6 +36,17 @@ from .presentation import OPENUI_INSTRUCTIONS, STRUCTURED_INSTRUCTIONS, demo_ope
 from .service import agent_names, config_for, safe_label
 from .streaming import stream_text_turn
 from .versions import AgentVersions
+
+# Enters the workspace edit and run locks; released while a model request is in flight.
+RunAccess = Callable[[], AbstractContextManager[object]]
+
+
+@dataclass(frozen=True, eq=False)
+class Activity:
+    """One synchronous model request running outside the workspace locks."""
+
+    agent: str | None
+    owner: str | None
 
 
 @dataclass(frozen=True)
@@ -181,6 +194,51 @@ class Playground:
         self.history = History(root)
         self.live = LiveExecution()
         self.streaming = False
+        self.activity: Activity | None = None
+        self.settled = threading.Condition(self.lock)
+
+    def require_idle(self) -> None:
+        with self.lock:
+            if self.current and self.current.status in ("RUNNING", "CANCELLING"):
+                raise ManagementError("A Playground run is already active", 409)
+            if self.activity:
+                raise ManagementError("Another model request is active; wait for it to finish", 409)
+
+    def begin(self, agent: str | None = None, owner: str | None = None) -> Activity:
+        """Reserve the single request slot so callers can release the locks for inference."""
+        with self.lock:
+            self.require_idle()
+            self.activity = Activity(agent, owner)
+            return self.activity
+
+    def finish(self, activity: Activity) -> None:
+        with self.settled:
+            if self.activity is activity:
+                self.activity = None
+                self.settled.notify_all()
+
+    def has_active_run(self, agent: str) -> bool:
+        with self.lock:
+            return bool(
+                (self.activity and self.activity.agent == agent)
+                or (
+                    self.current
+                    and self.current.agent == agent
+                    and self.current.status in ("RUNNING", "CANCELLING")
+                )
+            )
+
+    def require_settled(self, owner: str) -> None:
+        with self.lock:
+            if self.activity and self.activity.owner == owner:
+                raise ManagementError("Wait for the active request before changing this entry", 409)
+
+    def wait_settled(self, owner: str) -> None:
+        """Hold reads of one in-flight record, whose stored turn is only a recovery marker."""
+        with self.settled:
+            self.settled.wait_for(
+                lambda: self.activity is None or self.activity.owner != owner, timeout=120
+            )
 
     def plan(self, name: str) -> PlaygroundPlan:
         return prepare(self.root, name, self.revision_key).plan
@@ -244,8 +302,7 @@ class Playground:
 
     def start(self, request: PlaygroundStart) -> PlaygroundRun:
         with self.lock:
-            if self.current and self.current.status in ("RUNNING", "CANCELLING"):
-                raise ManagementError("A Playground run is already active", 409)
+            self.require_idle()
             prepared = prepare(self.root, request.agent, self.revision_key)
             plan = prepared.plan
             if not hmac.compare_digest(plan.revision, request.revision):

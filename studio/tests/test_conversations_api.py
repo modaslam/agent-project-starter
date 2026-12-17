@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+import sqlite3
 import threading
 from unittest.mock import patch
 
@@ -67,6 +68,81 @@ class ConversationsApiTests(StudioApiTestCase):
         self.assertEqual(result.status_code, 200, result.text)
         self.assertEqual(result.json()["runs"][0]["run"]["status"], "CANCELLED")
         self.assertIsNone((await self.client.get("/api/v1/live", headers=headers)).json()["active"])
+
+    async def test_workspace_stays_usable_and_run_is_protected_during_inference(self):
+        headers = await self.headers()
+        fields = {"agent": "my-test-agent", "title": "Slow reply"}
+        config = self.root / "runtime/agents/my-test-agent/config.json"
+        settings = json.loads(config.read_text(encoding="utf-8"))
+        config.write_text(json.dumps({**settings, "provider": "demo"}), encoding="utf-8")
+        created = await self.client.post("/api/v1/conversations", headers=headers, json=fields)
+        thread = created.json()
+        path = "/api/v1/conversations/" + thread["id"]
+        plan = (
+            await self.client.get("/api/v1/agents/my-test-agent/playground", headers=headers)
+        ).json()
+        body = {
+            "revision": thread["revision"],
+            "plan_revision": plan["revision"],
+            "prompt": "Draft",
+            "approve_paid": False,
+        }
+        started, release = threading.Event(), threading.Event()
+
+        def slow(prepared, messages):
+            started.set()
+            release.wait(10)
+            return "COMPLETED", "Saved reply", {}
+
+        with patch("studio.backend.conversations.text_turn", side_effect=slow):
+            task = asyncio.create_task(self.client.post(path + "/send", headers=headers, json=body))
+            try:
+                self.assertTrue(await asyncio.to_thread(started.wait, 2))
+                async with asyncio.timeout(3):
+                    workspace = await self.client.get("/api/v1/workspace", headers=headers)
+                    self.assertEqual(workspace.status_code, 200)
+                    preview = await self.client.get(
+                        "/api/v1/agents/my-test-agent/lifecycle", headers=headers
+                    )
+                    self.assertTrue(preview.json()["active_run"])
+                    second = await self.client.post(path + "/send", headers=headers, json=body)
+                    self.assertEqual(second.status_code, 409)
+                    run = await self.client.post(
+                        "/api/v1/playground/run",
+                        headers=headers,
+                        json={
+                            "agent": "my-test-agent",
+                            "prompt": "Overlap",
+                            "revision": plan["revision"],
+                            "approve_paid": False,
+                        },
+                    )
+                    self.assertEqual(run.status_code, 409, run.text)
+                    # The current revision would otherwise allow a change that loses the reply.
+                    active = sqlite3.connect(
+                        self.root / ".agent-state/studio-conversations.sqlite3"
+                    )
+                    revision = active.execute("SELECT revision FROM records").fetchone()[0]
+                    active.close()
+                    change = await self.client.post(
+                        path + "/change",
+                        headers=headers,
+                        json={"action": "archive", "revision": revision},
+                    )
+                    self.assertEqual(change.status_code, 409)
+                reading = asyncio.create_task(self.client.get(path, headers=headers))
+                await asyncio.sleep(0.1)
+                self.assertFalse(reading.done())
+            finally:
+                release.set()
+            sent = await task
+        self.assertEqual(sent.status_code, 200, sent.text)
+        self.assertEqual((await reading).json()["runs"][0]["run"]["response"], "Saved reply")
+        current = sent.json()
+        again = await self.client.post(
+            path + "/send", headers=headers, json={**body, "revision": current["revision"]}
+        )
+        self.assertEqual(again.status_code, 200, again.text)
 
     async def test_conversation_followup_after_restart_uses_real_provider_message_contract(self):
         (self.root / ".env").write_text("OPENAI_API_KEY=fixture-key\n", encoding="utf-8")

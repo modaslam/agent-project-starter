@@ -5,6 +5,7 @@ import secrets
 import sqlite3
 import threading
 import time
+from contextlib import contextmanager
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Query, Request
@@ -120,6 +121,11 @@ def create_app(root: Path = ROOT, *, serve_frontend: bool = True) -> FastAPI:
     organizations = Organizations(root)
     analytics = Analytics(root)
     agent_versions = AgentVersions(root)
+
+    @contextmanager
+    def run_access():
+        with edits, playground.lock:
+            yield
 
     @app.exception_handler(RequestValidationError)
     async def invalid_input(request: Request, exc: RequestValidationError):
@@ -303,10 +309,11 @@ def create_app(root: Path = ROOT, *, serve_frontend: bool = True) -> FastAPI:
     def judge_evaluation(body: EvaluationJudgeRequest, request: Request) -> EvaluationReview:
         require_token(request, mutation=True)
         try:
-            with edits, playground.lock:
-                if playground.current and playground.current.status in ("RUNNING", "CANCELLING"):
-                    raise ManagementError("A Playground run is already active", 409)
-                return evaluation.automated(root, body)
+            activity = playground.begin()
+            try:
+                return evaluation.automated(root, body, edits)
+            finally:
+                playground.finish(activity)
         except ManagementError:
             raise
         except (OSError, ValueError, RuntimeError):
@@ -581,10 +588,8 @@ def create_app(root: Path = ROOT, *, serve_frontend: bool = True) -> FastAPI:
     @app.post("/api/v1/playground/local-models/run", operation_id="runLocalModel")
     def run_local_model(request: Request, body: LocalModelRun) -> LocalModelAnswer:
         require_token(request, mutation=True)
-        with edits:
-            with playground.lock:
-                if playground.current and playground.current.status in ("RUNNING", "CANCELLING"):
-                    raise ManagementError("A Playground run is already active", 409)
+        activity = playground.begin()
+        try:
             env = ollama_environment()
             started = time.monotonic()
             try:
@@ -594,15 +599,18 @@ def create_app(root: Path = ROOT, *, serve_frontend: bool = True) -> FastAPI:
                 raise
             saved = save_local_metrics(body.model, started, turn.complete, token_counts(turn.usage))
             return LocalModelAnswer(response=turn.text, metrics_saved=saved)
+        finally:
+            playground.finish(activity)
 
     def save_local_metrics(model: str, started: float, complete: bool, usage: dict) -> bool:
         try:
-            analytics.record_test(
-                model,
-                round((time.monotonic() - started) * 1000, 2),
-                "COMPLETED" if complete else "FAILED",
-                usage,
-            )
+            with edits:
+                analytics.record_test(
+                    model,
+                    round((time.monotonic() - started) * 1000, 2),
+                    "COMPLETED" if complete else "FAILED",
+                    usage,
+                )
         except (OSError, ValueError, sqlite3.Error):
             return False
         return True
@@ -633,7 +641,7 @@ def create_app(root: Path = ROOT, *, serve_frontend: bool = True) -> FastAPI:
         create_bundles_router(Bundles(root, organizations, collaborations), require_token, edits)
     )
     app.include_router(
-        create_collaborations_router(collaborations, require_token, edits, playground.lock)
+        create_collaborations_router(collaborations, require_token, edits, run_access)
     )
 
     @app.get(
@@ -677,6 +685,7 @@ def create_app(root: Path = ROOT, *, serve_frontend: bool = True) -> FastAPI:
     def get_conversation(ident: str, request: Request) -> ConversationThread:
         require_token(request)
         try:
+            playground.wait_settled(ident)
             with edits:
                 return conversations.get(ident)
         except ManagementError:
@@ -696,8 +705,7 @@ def create_app(root: Path = ROOT, *, serve_frontend: bool = True) -> FastAPI:
     ) -> ConversationThread:
         require_token(request, mutation=True)
         try:
-            with edits, playground.lock:
-                return conversations.send(ident, body, playground)
+            return conversations.send(ident, body, playground, run_access)
         except ManagementError:
             raise
         except (OSError, ValueError, RuntimeError, sqlite3.Error):
@@ -716,6 +724,7 @@ def create_app(root: Path = ROOT, *, serve_frontend: bool = True) -> FastAPI:
         require_token(request, mutation=True)
         try:
             with edits, playground.lock:
+                playground.require_settled(ident)
                 return ConversationChanged(thread=conversations.change(ident, body))
         except ManagementError:
             raise
@@ -949,12 +958,6 @@ def create_app(root: Path = ROOT, *, serve_frontend: bool = True) -> FastAPI:
                 status_code=422, detail="Unable to create agent; check inputs and local permissions"
             ) from None
 
-    def has_active_run(name: str) -> bool:
-        current = playground.current
-        return bool(
-            current and current.agent == name and current.status in ("RUNNING", "CANCELLING")
-        )
-
     @app.get(
         "/api/v1/agents/{name}/lifecycle",
         response_model=LifecyclePreview,
@@ -964,7 +967,7 @@ def create_app(root: Path = ROOT, *, serve_frontend: bool = True) -> FastAPI:
         require_token(request)
         try:
             with edits, playground.lock:
-                return lifecycle.inspect(root, name, has_active_run(name))[0]
+                return lifecycle.inspect(root, name, playground.has_active_run(name))[0]
         except ManagementError:
             raise
         except (OSError, ValueError, TypeError, RuntimeError):
@@ -985,7 +988,7 @@ def create_app(root: Path = ROOT, *, serve_frontend: bool = True) -> FastAPI:
             with edits, playground.lock:
                 agent_versions.require_settled(name)
                 return AgentCreated(
-                    name=lifecycle.change(root, name, request, has_active_run(name))
+                    name=lifecycle.change(root, name, request, playground.has_active_run(name))
                 )
         except ManagementError:
             raise
@@ -1017,7 +1020,7 @@ def create_app(root: Path = ROOT, *, serve_frontend: bool = True) -> FastAPI:
         try:
             with edits, playground.lock:
                 agent_versions.require_settled(name)
-                if has_active_run(name):
+                if playground.has_active_run(name):
                     raise ManagementError("Wait for the active run to finish", 409)
                 return save_tools(root, name, body)
         except ManagementError:
@@ -1100,7 +1103,7 @@ def create_app(root: Path = ROOT, *, serve_frontend: bool = True) -> FastAPI:
         require_token(request, mutation=True)
         try:
             with edits, playground.lock:
-                if has_active_run(name):
+                if playground.has_active_run(name):
                     raise ManagementError(
                         "Wait for the agent's active Playground run to finish", 409
                     )

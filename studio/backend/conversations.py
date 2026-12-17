@@ -5,7 +5,7 @@ import json
 import re
 import secrets
 import time
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Iterator
@@ -30,7 +30,7 @@ from .models import (
     PlaygroundRun,
     RunRecord,
 )
-from .playground import Playground, prepare, text_turn
+from .playground import Playground, RunAccess, prepare, text_turn
 from .service import agent_names
 
 PATH = ".agent-state/studio-conversations.sqlite3"
@@ -154,12 +154,15 @@ class Conversations:
             return self.detail(*self.load(db, ident))
 
     def send(
-        self, ident: str, request: ConversationSend, playground: Playground
+        self,
+        ident: str,
+        request: ConversationSend,
+        playground: Playground,
+        access: RunAccess = nullcontext,
     ) -> ConversationThread:
-        """Caller holds the edit/run locks; reserve durable intent before inference."""
-        if playground.current and playground.current.status in ("RUNNING", "CANCELLING"):
-            raise ManagementError("A Playground run is already active", 409)
-        with self.store() as db:
+        """Reserve durable intent under the locks, then release them for inference."""
+        with access(), self.store() as db:
+            playground.require_idle()
             revision, notebook = self.load(db, ident)
             assert db is not None
             if revision != request.revision or notebook.archived:
@@ -221,39 +224,50 @@ class Conversations:
                 self.key(ident), notebook.model_dump(mode="json"), revision, NO_EXPIRY
             )
             model_started = round((time.monotonic() - started) * 1000, 2)
+            activity = playground.begin(notebook.agent, ident)
+        try:
+            # Other Studio pages stay usable while the provider responds.
             outcome, response, usage = (
                 playground.live.execute(prepared, messages, run.run_id, "conversation", ident)
                 if request.stream
                 else text_turn(prepared, messages)
             )
-            elapsed = round((time.monotonic() - started) * 1000, 2)
-            record.run = run.model_copy(
-                update={
-                    "status": "COMPLETED"
-                    if outcome == "COMPLETED"
-                    else "CANCELLED"
-                    if outcome == "CANCELLED"
-                    else "FAILED",
-                    "outcome": outcome,
-                    "response": response,
-                    "elapsed_ms": elapsed,
-                    "events": [
-                        *run.events,
-                        PlaygroundEvent(stage="model_started", elapsed_ms=model_started),
-                        *(playground.live.cancellation_events(started) if request.stream else []),
-                        PlaygroundEvent(stage="model_finished", elapsed_ms=elapsed),
-                        PlaygroundEvent(stage="finished", elapsed_ms=elapsed),
-                    ],
-                    **usage,
-                }
-            )
-            record.saved_at = now()
-            notebook.updated_at = record.saved_at
-            self.validate(notebook)
-            revision = db.put(
-                self.key(ident), notebook.model_dump(mode="json"), revision, NO_EXPIRY
-            )
-            return self.detail(revision, notebook)
+            with access(), self.store() as db:
+                assert db is not None
+                elapsed = round((time.monotonic() - started) * 1000, 2)
+                record.run = run.model_copy(
+                    update={
+                        "status": "COMPLETED"
+                        if outcome == "COMPLETED"
+                        else "CANCELLED"
+                        if outcome == "CANCELLED"
+                        else "FAILED",
+                        "outcome": outcome,
+                        "response": response,
+                        "elapsed_ms": elapsed,
+                        "events": [
+                            *run.events,
+                            PlaygroundEvent(stage="model_started", elapsed_ms=model_started),
+                            *(
+                                playground.live.cancellation_events(started)
+                                if request.stream
+                                else []
+                            ),
+                            PlaygroundEvent(stage="model_finished", elapsed_ms=elapsed),
+                            PlaygroundEvent(stage="finished", elapsed_ms=elapsed),
+                        ],
+                        **usage,
+                    }
+                )
+                record.saved_at = now()
+                notebook.updated_at = record.saved_at
+                self.validate(notebook)
+                revision = db.put(
+                    self.key(ident), notebook.model_dump(mode="json"), revision, NO_EXPIRY
+                )
+                return self.detail(revision, notebook)
+        finally:
+            playground.finish(activity)
 
     def source_record(self, agent: str, run_id: str) -> RunRecord:
         record = self.history.detail(run_id)

@@ -1,6 +1,8 @@
 """Offline collaboration HTTP tests."""
 
+import asyncio
 import json
+import threading
 from unittest.mock import patch
 
 from httpx import ASGITransport, AsyncClient
@@ -48,6 +50,66 @@ class CollaborationApiTests(StudioApiTestCase):
         self.assertEqual(roles[0]["record"]["run"]["status"], "COMPLETED")
         self.assertIn("Offline scaffold demo", roles[0]["record"]["run"]["response"])
         self.assertIsNone(roles[1]["record"])
+
+    async def test_contribution_releases_workspace_and_blocks_deletion(self):
+        headers = await self.headers()
+        endpoint = "/api/v1/collaborations"
+        created = await self.client.post(
+            endpoint,
+            headers=headers,
+            json={
+                "title": "Slow team",
+                "objective": "Draft a report",
+                "assignments": [
+                    {"agent": "text-assistant", "role": "Author", "responsibility": "Draft"},
+                    {"agent": "text-assistant", "role": "Reviewer", "responsibility": "Review"},
+                ],
+            },
+        )
+        session = created.json()
+        path = f"{endpoint}/{session['id']}"
+        plan = (
+            await self.client.get("/api/v1/agents/text-assistant/playground", headers=headers)
+        ).json()
+        started, release = threading.Event(), threading.Event()
+
+        def slow(prepared, messages):
+            started.set()
+            release.wait(10)
+            return "COMPLETED", "Saved contribution", {}
+
+        with patch("studio.backend.collaboration.text_turn", side_effect=slow):
+            task = asyncio.create_task(
+                self.client.post(
+                    path + "/contribute",
+                    headers=headers,
+                    json={
+                        "revision": session["revision"],
+                        "plan_revision": plan["revision"],
+                        "member": 0,
+                        "prompt": "Draft",
+                        "approve_paid": False,
+                    },
+                )
+            )
+            try:
+                self.assertTrue(await asyncio.to_thread(started.wait, 2))
+                async with asyncio.timeout(3):
+                    sessions = (await self.client.get(endpoint, headers=headers)).json()["sessions"]
+                    self.assertEqual(sessions[0]["attempted_count"], 1)
+                    deleted = await self.client.post(
+                        path + "/delete",
+                        headers=headers,
+                        json={"revision": session["revision"], "confirmation": "Slow team"},
+                    )
+                self.assertEqual(deleted.status_code, 409)
+                self.assertIn("active request", deleted.json()["detail"])
+            finally:
+                release.set()
+            result = await task
+        self.assertEqual(result.status_code, 200, result.text)
+        run = result.json()["members"][0]["record"]["run"]
+        self.assertEqual(run["response"], "Saved contribution")
 
     async def test_visual_workflow_validates_dependencies_and_never_schedules_roles(self):
         headers = await self.headers()

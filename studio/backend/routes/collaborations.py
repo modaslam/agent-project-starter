@@ -1,6 +1,6 @@
 """HTTP endpoints for local collaboration sessions."""
 
-from contextlib import AbstractContextManager
+from contextlib import AbstractContextManager, nullcontext
 
 from fastapi import APIRouter, Request
 
@@ -12,6 +12,7 @@ from ..models import (
     CollaborationIndex,
     CollaborationRun,
 )
+from ..playground import RunAccess
 from ._shared import TokenGuard, local_access
 
 
@@ -19,7 +20,7 @@ def create_router(
     collaborations: Collaborations,
     require_token: TokenGuard,
     edits: AbstractContextManager[object],
-    run_lock: AbstractContextManager[object],
+    run_access: RunAccess,
 ) -> APIRouter:
     router = APIRouter(prefix="/api/v1/collaborations")
 
@@ -51,6 +52,7 @@ def create_router(
     )
     def get_collaboration(ident: str, request: Request) -> CollaborationDetail:
         require_token(request)
+        collaborations.playground.wait_settled(ident)
         with local_access(edits, "Unable to read local collaboration"):
             return collaborations.get(ident)
 
@@ -63,8 +65,9 @@ def create_router(
         ident: str, body: CollaborationRun, request: Request
     ) -> CollaborationDetail:
         require_token(request, mutation=True)
-        with local_access(edits, "Unable to save contribution; refresh before retrying"), run_lock:
-            return collaborations.contribute(ident, body)
+        # The service takes the workspace locks itself and releases them during inference.
+        with local_access(nullcontext(), "Unable to save contribution; refresh before retrying"):
+            return collaborations.contribute(ident, body, run_access)
 
     @router.post(
         "/{ident}/delete",

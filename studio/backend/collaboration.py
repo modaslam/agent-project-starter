@@ -5,7 +5,7 @@ import json
 import re
 import secrets
 import time
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 from datetime import datetime
 from pathlib import Path
 from typing import Iterator
@@ -34,7 +34,7 @@ from .models import (
     WorkflowEdge,
     WorkflowPosition,
 )
-from .playground import Playground, prepare, text_turn
+from .playground import Playground, RunAccess, prepare, text_turn
 from .service import agent_names
 from .workflow import validate_handoffs, validate_layout
 
@@ -208,6 +208,7 @@ class Collaborations:
         return self.detail(revision, session)
 
     def delete(self, ident: str, request: CollaborationDelete) -> CollaborationIndex:
+        self.playground.require_settled(ident)
         with self.store() as db:
             revision, session = self.load(db, ident)
             assert db is not None
@@ -216,12 +217,13 @@ class Collaborations:
             db.delete(self.key(ident), revision)
         return self.list()
 
-    def contribute(self, ident: str, request: CollaborationRun) -> CollaborationDetail:
+    def contribute(
+        self, ident: str, request: CollaborationRun, access: RunAccess = nullcontext
+    ) -> CollaborationDetail:
         """One user-selected role, one explicitly approved request, never a chain."""
         playground = self.playground
-        if playground.current and playground.current.status in ("RUNNING", "CANCELLING"):
-            raise ManagementError("A Playground run is already active", 409)
-        with self.store() as db:
+        with access(), self.store() as db:
+            playground.require_idle()
             revision, session = self.load(db, ident)
             assert db is not None
             if revision != request.revision:
@@ -274,6 +276,9 @@ class Collaborations:
                 raise ManagementError("Collaboration storage limit reached", 409)
             revision = db.put(self.key(ident), session.model_dump(mode="json"), revision, NO_EXPIRY)
             model_started = round((time.monotonic() - started) * 1000, 2)
+            activity = playground.begin(member.agent, ident)
+        try:
+            # Other Studio pages stay usable while the provider responds.
             outcome, response, usage = (
                 playground.live.execute(
                     prepared, messages, run.run_id, "collaboration", ident, request.member
@@ -281,29 +286,39 @@ class Collaborations:
                 if request.stream
                 else text_turn(prepared, messages)
             )
-            elapsed = round((time.monotonic() - started) * 1000, 2)
-            member.record.run = run.model_copy(
-                update={
-                    "status": "COMPLETED"
-                    if outcome == "COMPLETED"
-                    else "CANCELLED"
-                    if outcome == "CANCELLED"
-                    else "FAILED",
-                    "outcome": outcome,
-                    "response": response,
-                    "elapsed_ms": elapsed,
-                    "events": [
-                        *run.events,
-                        PlaygroundEvent(stage="model_started", elapsed_ms=model_started),
-                        *(playground.live.cancellation_events(started) if request.stream else []),
-                        PlaygroundEvent(stage="model_finished", elapsed_ms=elapsed),
-                        PlaygroundEvent(stage="finished", elapsed_ms=elapsed),
-                    ],
-                    **usage,
-                }
-            )
-            member.record.saved_at = now()
-            session.updated_at = member.record.saved_at
-            self.validate(session)
-            revision = db.put(self.key(ident), session.model_dump(mode="json"), revision, NO_EXPIRY)
-            return self.detail(revision, session)
+            with access(), self.store() as db:
+                assert db is not None
+                elapsed = round((time.monotonic() - started) * 1000, 2)
+                member.record.run = run.model_copy(
+                    update={
+                        "status": "COMPLETED"
+                        if outcome == "COMPLETED"
+                        else "CANCELLED"
+                        if outcome == "CANCELLED"
+                        else "FAILED",
+                        "outcome": outcome,
+                        "response": response,
+                        "elapsed_ms": elapsed,
+                        "events": [
+                            *run.events,
+                            PlaygroundEvent(stage="model_started", elapsed_ms=model_started),
+                            *(
+                                playground.live.cancellation_events(started)
+                                if request.stream
+                                else []
+                            ),
+                            PlaygroundEvent(stage="model_finished", elapsed_ms=elapsed),
+                            PlaygroundEvent(stage="finished", elapsed_ms=elapsed),
+                        ],
+                        **usage,
+                    }
+                )
+                member.record.saved_at = now()
+                session.updated_at = member.record.saved_at
+                self.validate(session)
+                revision = db.put(
+                    self.key(ident), session.model_dump(mode="json"), revision, NO_EXPIRY
+                )
+                return self.detail(revision, session)
+        finally:
+            playground.finish(activity)

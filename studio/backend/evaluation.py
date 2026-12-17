@@ -6,6 +6,7 @@ import re
 import secrets
 import tempfile
 import time
+from contextlib import AbstractContextManager
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Literal, cast
@@ -194,41 +195,47 @@ def judge_scores(assessment: JudgeAssessment) -> list[EvaluationScore]:
     ]
 
 
-def automated(root: Path, request: EvaluationJudgeRequest) -> EvaluationReview:
-    current = suite(root)
-    if request.suite_revision != current.revision:
-        raise ManagementError("Case suite changed; reload before judging", 409)
-    case = next((item for item in current.cases if item.id == request.case_id), None)
-    if case is None:
-        raise ManagementError("Evaluation case not found", 404)
-    if not request.subject.strip() or not request.answer.strip():
-        raise ManagementError("Provide a subject and response")
-    env = environment(root)
-    reject_credentials(request.model_dump_json(), env)
-    reject_credentials(request.answer, env)
-    reject_credentials(request.subject, env)
-    validate_model(request.model, env)
-    if len(ids(root)) >= MAX_REVIEWS:
-        raise ManagementError("Evaluation history is full", 409)
-    if request.provider != "demo" and not request.approve_paid:
-        raise ManagementError("Explicit paid-run approval is required", 403)
-    c = judge.config(
-        {
-            "provider": request.provider,
-            "model": request.model if request.provider != "demo" else None,
-            "case_ids": [case.id],
-            "max_calls": 1,
-            "deadline": 60.0,
-        }
-    )
-    jobs = judge.prepare(
-        c,
-        [case.model_dump()],
-        {
-            "schema_version": 1,
-            "responses": [{"case_id": case.id, "answer": request.answer.strip(), "evidence": []}],
-        },
-    )
+def automated(
+    root: Path, request: EvaluationJudgeRequest, edits: AbstractContextManager[object]
+) -> EvaluationReview:
+    """Hold the edit lock for local reads and writes, not for the judge request."""
+    with edits:
+        current = suite(root)
+        if request.suite_revision != current.revision:
+            raise ManagementError("Case suite changed; reload before judging", 409)
+        case = next((item for item in current.cases if item.id == request.case_id), None)
+        if case is None:
+            raise ManagementError("Evaluation case not found", 404)
+        if not request.subject.strip() or not request.answer.strip():
+            raise ManagementError("Provide a subject and response")
+        env = environment(root)
+        reject_credentials(request.model_dump_json(), env)
+        reject_credentials(request.answer, env)
+        reject_credentials(request.subject, env)
+        validate_model(request.model, env)
+        if len(ids(root)) >= MAX_REVIEWS:
+            raise ManagementError("Evaluation history is full", 409)
+        if request.provider != "demo" and not request.approve_paid:
+            raise ManagementError("Explicit paid-run approval is required", 403)
+        c = judge.config(
+            {
+                "provider": request.provider,
+                "model": request.model if request.provider != "demo" else None,
+                "case_ids": [case.id],
+                "max_calls": 1,
+                "deadline": 60.0,
+            }
+        )
+        jobs = judge.prepare(
+            c,
+            [case.model_dump()],
+            {
+                "schema_version": 1,
+                "responses": [
+                    {"case_id": case.id, "answer": request.answer.strip(), "evidence": []}
+                ],
+            },
+        )
     started = time.monotonic()
     report = judge.evaluate(c, jobs, allow_paid=request.approve_paid, env=env)
     elapsed_ms = round((time.monotonic() - started) * 1000, 2)
@@ -252,15 +259,16 @@ def automated(root: Path, request: EvaluationJudgeRequest) -> EvaluationReview:
             for row in result["results"]
         ],
     )
-    return create(
-        root,
-        EvaluationCreate(
-            suite_revision=request.suite_revision,
-            case_id=case.id,
-            subject=request.subject,
-            reviewer="Automated judge",
-            answer=request.answer,
-            scores=judge_scores(assessment),
-        ),
-        assessment,
-    )
+    with edits:
+        return create(
+            root,
+            EvaluationCreate(
+                suite_revision=request.suite_revision,
+                case_id=case.id,
+                subject=request.subject,
+                reviewer="Automated judge",
+                answer=request.answer,
+                scores=judge_scores(assessment),
+            ),
+            assessment,
+        )

@@ -1,8 +1,11 @@
 """Offline evaluations HTTP tests."""
 
+import asyncio
 import json
+import threading
 from unittest.mock import patch
 
+from evals import judge
 from runtime.providers import Turn
 from studio.tests.api_test_case import StudioApiTestCase
 
@@ -42,6 +45,41 @@ class EvaluationsApiTests(StudioApiTestCase):
             ).json(),
             record,
         )
+
+    async def test_judge_releases_workspace_during_assessment(self):
+        headers = await self.headers()
+        suite = (await self.client.get("/api/v1/evaluations/cases", headers=headers)).json()
+        endpoint = "/api/v1/evaluations/judge"
+        body = {
+            "suite_revision": suite["revision"],
+            "case_id": suite["cases"][0]["id"],
+            "subject": "Fixture",
+            "answer": "A supplied answer",
+            "provider": "demo",
+            "model": None,
+            "approve_paid": False,
+        }
+        started, release = threading.Event(), threading.Event()
+        evaluate = judge.evaluate
+
+        def slow(*args, **kwargs):
+            started.set()
+            release.wait(10)
+            return evaluate(*args, **kwargs)
+
+        with patch("evals.judge.evaluate", side_effect=slow):
+            task = asyncio.create_task(self.client.post(endpoint, headers=headers, json=body))
+            try:
+                self.assertTrue(await asyncio.to_thread(started.wait, 2))
+                async with asyncio.timeout(3):
+                    workspace = await self.client.get("/api/v1/workspace", headers=headers)
+                    self.assertEqual(workspace.status_code, 200)
+                    second = await self.client.post(endpoint, headers=headers, json=body)
+                self.assertEqual(second.status_code, 409)
+            finally:
+                release.set()
+            result = await task
+        self.assertEqual(result.status_code, 201, result.text)
 
     async def test_automated_judge_live_transport_mock_and_invalid_response(self):
         headers = await self.headers()
