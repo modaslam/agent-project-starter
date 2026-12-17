@@ -1,6 +1,6 @@
-import { fireEvent, screen, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { expect, it, vi } from 'vitest';
-import { getAnalytics, saveAnalyticsPricing } from '../api/client';
+import { getAnalytics, getSpending, saveAnalyticsPricing, saveSpendingLimit } from '../api/client';
 import { renderStudio, setupStudioTests } from '../testing/studioTestHarness';
 
 vi.mock('../api/client');
@@ -97,4 +97,46 @@ it('estimates from bundled prices and links to the selected provider’s pricing
   fireEvent.click(screen.getByRole('button', { name: 'Use bundled rate for OpenAI gpt-5-mini' }));
   expect(await comparison.findByText('$0.00425')).toBeTruthy();
   expect(input.value).toBe('0.25');
+});
+
+it('shows this month’s spending and saves or removes the limit', async () => {
+  vi.mocked(getAnalytics).mockResolvedValue({
+    runs: [],
+    pricing: { revision: '0'.repeat(32), prices: [] },
+  });
+  const spending = {
+    month: '2026-11',
+    revision: 'a'.repeat(32),
+    monthly_limit: null,
+    spent: 1.25,
+    reserved: 0.5,
+    requests: 3,
+    unpriced_requests: 1,
+  };
+  vi.mocked(getSpending).mockResolvedValue(spending);
+  vi.mocked(saveSpendingLimit).mockImplementation(async ({ monthly_limit }) => ({
+    ...spending,
+    monthly_limit,
+    revision: 'b'.repeat(32),
+  }));
+  renderStudio('/analytics');
+  const card = within(await screen.findByRole('region', { name: 'Monthly spending limit' }));
+  expect(card.getByText('$1.25')).toBeTruthy();
+  expect(card.getByText(/Another \$0\.50 is held/)).toBeTruthy();
+  expect(card.getByText(/1 paid request used a model without a saved price/)).toBeTruthy();
+  fireEvent.change(card.getByLabelText('Monthly limit (USD)'), { target: { value: '5' } });
+  fireEvent.click(card.getByRole('button', { name: 'Save limit' }));
+  expect(await card.findByText('Monthly limit saved.')).toBeTruthy();
+  expect(vi.mocked(saveSpendingLimit).mock.calls[0]?.[0]).toEqual({
+    revision: 'a'.repeat(32),
+    monthly_limit: 5,
+  });
+  fireEvent.click(card.getByRole('button', { name: 'Remove limit' }));
+  await waitFor(() =>
+    expect(vi.mocked(saveSpendingLimit).mock.calls[1]?.[0]).toEqual({
+      revision: 'b'.repeat(32),
+      monthly_limit: null,
+    }),
+  );
+  expect(await card.findByText('Monthly limit removed.')).toBeTruthy();
 });

@@ -26,6 +26,8 @@ import {
 } from '../components/PaidAllowance';
 import { AgentResponse } from '../components/AgentResponse';
 import { LiveResponse } from '../components/LiveResponse';
+import { MaxCost } from '../components/MaxCost';
+import { byteLength, maxCost } from '../features/analytics/cost';
 import { WorkflowGraph } from '../features/workflows/WorkflowGraph';
 import { WorkflowEditor } from '../features/workflows/WorkflowEditor';
 import '../features/workflows/workflow-forms.css';
@@ -568,7 +570,10 @@ function Draft({
             />
             <span>
               I approve one potentially billable request to {plan.data.provider}, including the
-              prompt and any reviewed excerpts.
+              prompt and any reviewed excerpts.{' '}
+              <MaxCost
+                value={maxCost(plan.data.cost, [byteLength(prompt)], plan.data.max_output_tokens)}
+              />
             </span>
           </label>
         )}

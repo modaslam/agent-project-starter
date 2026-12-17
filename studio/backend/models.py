@@ -301,6 +301,27 @@ class EvaluationCreate(BaseModel):
     scores: list[EvaluationScore] = Field(min_length=1, max_length=32)
 
 
+class CostBasis(BaseModel):
+    """Saved rate and fixed input size; enough to price the worst case of one request."""
+
+    input_per_million: float = Field(ge=0, allow_inf_nan=False)
+    output_per_million: float = Field(ge=0, allow_inf_nan=False)
+    request_tokens: int = Field(ge=0)
+    message_tokens: int = Field(ge=0)
+
+
+class EvaluationJudgePlanRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    case_id: str = Field(min_length=1, max_length=128)
+    provider: Literal["openai", "claude"]
+    model: str = Field(min_length=1, max_length=128)
+
+
+class EvaluationJudgePlan(BaseModel):
+    cost: CostBasis | None
+    max_output_tokens: int
+
+
 class EvaluationJudgeRequest(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
     suite_revision: str = Field(pattern=r"^[a-f0-9]{64}$")
@@ -374,6 +395,7 @@ class PlaygroundPlan(BaseModel):
     max_context_bytes: int
     deadline_seconds: float
     request_timeout_seconds: float
+    cost: CostBasis | None = None
 
 
 class PlaygroundStart(BaseModel):
@@ -671,6 +693,22 @@ class AnalyticsPricing(BaseModel):
 class AnalyticsSnapshot(BaseModel):
     runs: list[AnalyticsRun]
     pricing: AnalyticsPricing
+
+
+class SpendingLimit(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    revision: str = Field(pattern=r"^[a-f0-9]{32}$")
+    monthly_limit: float | None = Field(ge=0, le=1_000_000, allow_inf_nan=False)
+
+
+class SpendingSummary(BaseModel):
+    month: str
+    revision: str
+    monthly_limit: float | None
+    spent: float
+    reserved: float
+    requests: int
+    unpriced_requests: int
 
 
 class HistorySettings(BaseModel):

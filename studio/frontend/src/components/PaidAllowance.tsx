@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { PlaygroundPlan } from '../api/client';
+import { maxMoney, planMaxCost } from '../features/analytics/cost';
 
 const sendLimit = 5;
 type Grant = { revision: string; remaining: number };
@@ -65,6 +66,7 @@ export function PaidAllowanceControl({
 }) {
   const remaining = allowance.count(plan);
   const { observe } = allowance;
+  const sendCost = planMaxCost(plan);
   useEffect(() => observe(plan.agent, plan.revision), [observe, plan.agent, plan.revision]);
   return (
     <div className="provider-actions">
@@ -90,7 +92,10 @@ export function PaidAllowanceControl({
           </button>
           <small>
             Applies to this {scope} and agent configuration while the view stays open. Each
-            submitted attempt counts.
+            submitted attempt counts.{' '}
+            {sendCost == null
+              ? 'No price is saved for this model, so the maximum cost is unknown.'
+              : `All ${sendLimit} together cost at most ${maxMoney(sendCost * sendLimit)}.`}
           </small>
         </>
       )}

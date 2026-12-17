@@ -2,12 +2,11 @@
 
 import secrets
 import time
-from contextlib import contextmanager
+from contextlib import AbstractContextManager
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Iterator, Literal
 
-from runtime.definitions import project_file
 from runtime.environment import environment
 from runtime.storage import SQLiteStore
 
@@ -18,10 +17,8 @@ from .history import NO_EXPIRY, History
 from .management import ManagementError, validate_model
 from .models import AnalyticsPricing, AnalyticsRun, AnalyticsSnapshot, AnalyticsSource, RunRecord
 from .service import safe_label
+from .spending import EMPTY_REVISION, PRICING_KEY, open_store, read_pricing
 
-PATH = ".agent-state/studio-analytics.sqlite3"
-PRICING_KEY = "pricing:v1"
-EMPTY_REVISION = "0" * 32
 TEST_PREFIX = "local-test:"
 TEST_TTL_SECONDS = 90 * 86400
 TEST_CAPACITY = 500
@@ -52,25 +49,8 @@ class Analytics:
     def __init__(self, root: Path):
         self.root = root
 
-    @contextmanager
-    def store(self, *, create: bool = False) -> Iterator[SQLiteStore | None]:
-        path = project_file(self.root, PATH)
-        if not path.exists() and not create:
-            yield None
-            return
-        if path.exists() and not path.is_file():
-            raise ManagementError("Invalid local analytics database", 409)
-        db = SQLiteStore(path)
-        try:
-            yield db
-        finally:
-            db.close()
-
-    def pricing(self, db: SQLiteStore | None) -> AnalyticsPricing:
-        row = db.get(PRICING_KEY) if db else None
-        if not row:
-            return AnalyticsPricing(revision=EMPTY_REVISION, prices=[])
-        return AnalyticsPricing.model_validate({"revision": row[0], "prices": row[1]["prices"]})
+    def store(self, *, create: bool = False) -> AbstractContextManager[SQLiteStore | None]:
+        return open_store(self.root, create=create)
 
     def update(self, request: AnalyticsPricing) -> AnalyticsPricing:
         env = environment(self.root)
@@ -80,7 +60,7 @@ class Analytics:
         if len(identities) != len(request.prices):
             raise ManagementError("Use one price per provider and model.")
         with self.store(create=True) as db:
-            if db is None or self.pricing(db).revision != request.revision:
+            if db is None or read_pricing(db).revision != request.revision:
                 raise ManagementError("Pricing changed. Reload it before saving.", 409)
             expected = 0 if request.revision == EMPTY_REVISION else request.revision
             revision = db.put(
@@ -142,7 +122,7 @@ class Analytics:
                     )
                 )
         with self.store() as db:
-            pricing = self.pricing(db)
+            pricing = read_pricing(db)
             if db is not None:
                 for key in db.keys(TEST_PREFIX)[:TEST_CAPACITY]:
                     if (stored := db.get(key)) is not None:

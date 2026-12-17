@@ -17,7 +17,9 @@ import { Badge, ErrorPanel, Loading } from '../components/ui';
 import { RetrievalPreview } from '../components/RetrievalPreview';
 import { AgentResponse } from '../components/AgentResponse';
 import { PartialResponse } from '../components/LiveResponse';
+import { MaxCost } from '../components/MaxCost';
 import { usesPaidProvider } from '../components/PaidAllowance';
+import { byteLength, maxCost } from '../features/analytics/cost';
 import { LocalModelPlayground } from '../components/LocalModelPlayground';
 import { WebPagePreview } from '../components/WebPagePreview';
 
@@ -171,8 +173,9 @@ function RunForm({
             onChange={(event) => setApproved(event.target.checked)}
           />
           <span>
-            I approve one potentially billable request to {plan.provider}. The prompt and agent
-            instructions will be sent to the provider.
+            I approve one potentially billable request to {plan.provider}.{' '}
+            <MaxCost value={maxCost(plan.cost, [byteLength(prompt)], plan.max_output_tokens)} /> The
+            prompt and agent instructions will be sent to the provider.
           </span>
         </label>
       ) : (
@@ -360,7 +363,6 @@ export function PlaygroundPage() {
         retries or conversational memory. Avoid submitting private data you cannot store locally.{' '}
         <Link to="/history">Open run history</Link>.
       </div>
-      <FormMessage error={error} />
       <div className="playground-grid">
         <section className="card playground-card">
           <div className="playground-heading">
@@ -422,6 +424,7 @@ export function PlaygroundPage() {
             </>
           )}
         </section>
+        <FormMessage error={error} />
         {state.isError ? (
           <ErrorPanel message="Run status unavailable" onRetry={() => void state.refetch()} />
         ) : !state.data ? (

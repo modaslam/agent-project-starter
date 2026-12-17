@@ -220,9 +220,19 @@ class Conversations:
                 raise ManagementError(
                     "Conversation storage limit reached; start a new conversation", 409
                 )
-            revision = db.put(
-                self.key(ident), notebook.model_dump(mode="json"), revision, NO_EXPIRY
+            charge = playground.spending.reserve(
+                plan.provider,
+                plan.cost,
+                [message["content"] for message in messages],
+                plan.max_output_tokens,
             )
+            try:
+                revision = db.put(
+                    self.key(ident), notebook.model_dump(mode="json"), revision, NO_EXPIRY
+                )
+            except BaseException:
+                playground.spending.release(charge)
+                raise
             model_started = round((time.monotonic() - started) * 1000, 2)
             activity = playground.begin(notebook.agent, ident)
         try:
@@ -232,6 +242,7 @@ class Conversations:
                 if request.stream
                 else text_turn(prepared, messages)
             )
+            playground.spending.settle(charge, outcome, usage)
             with access(), self.store() as db:
                 assert db is not None
                 elapsed = round((time.monotonic() - started) * 1000, 2)

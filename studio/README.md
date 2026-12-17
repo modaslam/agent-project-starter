@@ -30,6 +30,16 @@ Open **Analyze → Analytics** to compare model usage and end-to-end run duratio
 
 The dashboard reads retained Playground runs and archives, Conversations, Collaboration contributions, and saved automated evaluations. Studio records usage and end-to-end time for new automated reviews when available. Standalone Ollama tests retain only model, outcome, timing, and reported token counts for up to 90 days and 500 tests. These test metrics and the pricing table are stored in `.agent-state/studio-analytics.sqlite3`. The analytics API returns only execution metadata, and loading it makes no provider requests.
 
+### Maximum cost and monthly limit
+
+Every approval for an OpenAI or Claude request states the most that request can cost, for example "It will cost at most $0.0435". Studio calculates it from the saved price, the size of everything it sends, and the output token limit. Text is counted as one token per byte, which is more than a provider will count, so the real cost is usually much lower. The price is part of the reviewed run plan: if it changes, Playground, Conversations and Collaboration ask for approval again. **Approve 5 paid sends** shows the maximum for all five together.
+
+Set **Monthly spending limit** in Analytics to make Studio refuse a paid request when its maximum cost does not fit in what is left of the month (UTC). The server checks this before it sends anything, for Playground, Conversations, Collaboration and automated evaluations. Studio counts the maximum while a request runs and then replaces it with the cost of the reported tokens. If a request times out, is cancelled, or ends without reported usage, the maximum stays counted, because the provider may still charge for it. Requests that the provider rejects are not counted.
+
+A model without a saved price shows no maximum, and Studio refuses it while a limit is set. Add its price under **Model pricing** first. Monthly totals stay in `.agent-state/studio-analytics.sqlite3` when you delete run history. They cover only requests sent by this copy of Studio, not the command line or other apps, and they depend on the saved prices being current. Keep a spending limit in your provider account as well.
+
+Bundled rates live in `studio/backend/resources/model-rates.json`, which the server and the browser app both read.
+
 ## Phase 21 — Local model playground
 
 Start a recent Ollama server on `127.0.0.1:11434` with at least one text-generation model installed. Disable Ollama cloud features by setting `"disable_ollama_cloud": true` in the Ollama `server.json` in your home directory (`~/.ollama/server.json` or `%USERPROFILE%\.ollama\server.json` on Windows), or by setting `OLLAMA_NO_CLOUD=1` in the Ollama process environment. Restart Ollama after applying the setting. See the [Ollama cloud settings](https://docs.ollama.com/faq#how-do-i-disable-ollama-cloud-features).
@@ -275,7 +285,7 @@ The reader retrieves one HTML or plain-text response over HTTPS on port 443, usi
 
 Select **Hide built-in examples** in Agents to hide the examples from the library and agent pickers. **Show built-in examples** restores them. Studio saves the preference in this browser. Existing conversations and collaborations remain accessible, and a directly referenced built-in can still appear as the selected agent.
 
-Conversations and Collaboration offer one-request approval by default. **Approve 5 paid sends** lets you spend up to five explicitly submitted attempts for the current agent configuration in the open conversation or collaboration. The allowance shows its remaining count and can be revoked. Switching to a different agent configuration requires its own approval. Attempts count when submitted, and allowances disappear when you leave or reload the view.
+Conversations and Collaboration offer one-request approval by default. **Approve 5 paid sends** lets you spend up to five explicitly submitted attempts for the current agent configuration in the open conversation or collaboration. The allowance shows its remaining count and can be revoked. Switching to a different agent configuration requires its own approval. Attempts count when submitted, and allowances disappear when you leave or reload the view. Each send is still checked against the [monthly limit](#maximum-cost-and-monthly-limit).
 
 ## Manage local knowledge
 

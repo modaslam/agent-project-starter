@@ -638,6 +638,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/evaluations/judge/plan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Plan Evaluation Judge */
+        post: operations["planEvaluationJudge"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/evaluations/reviews": {
         parameters: {
             query?: never;
@@ -1128,6 +1145,40 @@ export interface paths {
         /** Read Skill */
         get: operations["getSkill"];
         put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/spending": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Spending */
+        get: operations["getSpending"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/spending/limit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Save Spending Limit */
+        put: operations["saveSpendingLimit"];
         post?: never;
         delete?: never;
         options?: never;
@@ -1661,6 +1712,20 @@ export interface components {
             /** Updated At */
             updated_at: string;
         };
+        /**
+         * CostBasis
+         * @description Saved rate and fixed input size; enough to price the worst case of one request.
+         */
+        CostBasis: {
+            /** Input Per Million */
+            input_per_million: number;
+            /** Message Tokens */
+            message_tokens: number;
+            /** Output Per Million */
+            output_per_million: number;
+            /** Request Tokens */
+            request_tokens: number;
+        };
         /** CreationOptions */
         CreationOptions: {
             /** Tools */
@@ -1771,6 +1836,24 @@ export interface components {
         EvaluationHistory: {
             /** Reviews */
             reviews: components["schemas"]["EvaluationSummary"][];
+        };
+        /** EvaluationJudgePlan */
+        EvaluationJudgePlan: {
+            cost: components["schemas"]["CostBasis"] | null;
+            /** Max Output Tokens */
+            max_output_tokens: number;
+        };
+        /** EvaluationJudgePlanRequest */
+        EvaluationJudgePlanRequest: {
+            /** Case Id */
+            case_id: string;
+            /** Model */
+            model: string;
+            /**
+             * Provider
+             * @enum {string}
+             */
+            provider: "openai" | "claude";
         };
         /** EvaluationJudgeRequest */
         EvaluationJudgeRequest: {
@@ -2338,6 +2421,7 @@ export interface components {
         PlaygroundPlan: {
             /** Agent */
             agent: string;
+            cost?: components["schemas"]["CostBasis"] | null;
             /** Deadline Seconds */
             deadline_seconds: number;
             /** Max Context Bytes */
@@ -2703,6 +2787,30 @@ export interface components {
              * @enum {string}
              */
             source: "project" | "studio";
+        };
+        /** SpendingLimit */
+        SpendingLimit: {
+            /** Monthly Limit */
+            monthly_limit: number | null;
+            /** Revision */
+            revision: string;
+        };
+        /** SpendingSummary */
+        SpendingSummary: {
+            /** Month */
+            month: string;
+            /** Monthly Limit */
+            monthly_limit: number | null;
+            /** Requests */
+            requests: number;
+            /** Reserved */
+            reserved: number;
+            /** Revision */
+            revision: string;
+            /** Spent */
+            spent: number;
+            /** Unpriced Requests */
+            unpriced_requests: number;
         };
         /** TeamConfiguration */
         TeamConfiguration: {
@@ -4152,6 +4260,39 @@ export interface operations {
             };
         };
     };
+    planEvaluationJudge: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EvaluationJudgePlanRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EvaluationJudgePlan"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     getEvaluationReviews: {
         parameters: {
             query?: never;
@@ -5092,6 +5233,59 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SkillEntry"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    getSpending: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SpendingSummary"];
+                };
+            };
+        };
+    };
+    saveSpendingLimit: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SpendingLimit"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SpendingSummary"];
                 };
             };
             /** @description Validation Error */

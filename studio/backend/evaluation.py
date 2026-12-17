@@ -9,7 +9,7 @@ import time
 from contextlib import AbstractContextManager
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Literal, cast
+from typing import Any, Literal, cast
 
 from evals import judge
 from runtime.definitions import project_file
@@ -19,9 +19,12 @@ from scripts.validation import outcome
 
 from .management import ManagementError, bounded, reject_credentials, revision, validate_model
 from .models import (
+    CostBasis,
     EvaluationCase,
     EvaluationCreate,
     EvaluationHistory,
+    EvaluationJudgePlan,
+    EvaluationJudgePlanRequest,
     EvaluationJudgeRequest,
     EvaluationReview,
     EvaluationScore,
@@ -30,6 +33,7 @@ from .models import (
     JudgeAssessment,
     JudgeCriterion,
 )
+from .spending import Spending, cost_basis
 
 DIRECTORY = ".agent-state/studio-evaluations"
 MAX_REVIEWS = 64
@@ -195,8 +199,46 @@ def judge_scores(assessment: JudgeAssessment) -> list[EvaluationScore]:
     ]
 
 
+def judge_config(provider: str, model: str | None, case_id: str) -> dict[str, Any]:
+    return judge.config(
+        {
+            "provider": provider,
+            "model": model if provider != "demo" else None,
+            "case_ids": [case_id],
+            "max_calls": 1,
+            "deadline": 60.0,
+        }
+    )
+
+
+def judge_job(c: dict[str, Any], case: EvaluationCase, answer: str) -> dict[str, Any]:
+    responses = [{"case_id": case.id, "answer": answer, "evidence": []}]
+    return judge.prepare(c, [case.model_dump()], {"schema_version": 1, "responses": responses})[0]
+
+
+def judge_cost(root: Path, c: dict[str, Any], job: dict[str, Any]) -> CostBasis | None:
+    """Price everything the judge receives except the answer, which is counted separately."""
+    fixed = judge.SYSTEM.format(rubric=c["rubric"]) + json.dumps({**job, "answer": ""})
+    return cost_basis(root, c["provider"], c["model"], fixed)
+
+
+def judge_plan(root: Path, request: EvaluationJudgePlanRequest) -> EvaluationJudgePlan:
+    case = next((item for item in suite(root).cases if item.id == request.case_id), None)
+    if case is None:
+        raise ManagementError("Evaluation case not found", 404)
+    validate_model(request.model, environment(root))
+    c = judge_config(request.provider, request.model, case.id)
+    return EvaluationJudgePlan(
+        cost=judge_cost(root, c, judge_job(c, case, "-")),
+        max_output_tokens=c["max_output_tokens"],
+    )
+
+
 def automated(
-    root: Path, request: EvaluationJudgeRequest, edits: AbstractContextManager[object]
+    root: Path,
+    request: EvaluationJudgeRequest,
+    edits: AbstractContextManager[object],
+    spending: Spending,
 ) -> EvaluationReview:
     """Hold the edit lock for local reads and writes, not for the judge request."""
     with edits:
@@ -217,29 +259,20 @@ def automated(
             raise ManagementError("Evaluation history is full", 409)
         if request.provider != "demo" and not request.approve_paid:
             raise ManagementError("Explicit paid-run approval is required", 403)
-        c = judge.config(
-            {
-                "provider": request.provider,
-                "model": request.model if request.provider != "demo" else None,
-                "case_ids": [case.id],
-                "max_calls": 1,
-                "deadline": 60.0,
-            }
-        )
-        jobs = judge.prepare(
-            c,
-            [case.model_dump()],
-            {
-                "schema_version": 1,
-                "responses": [
-                    {"case_id": case.id, "answer": request.answer.strip(), "evidence": []}
-                ],
-            },
+        c = judge_config(request.provider, request.model, case.id)
+        job = judge_job(c, case, request.answer.strip())
+        judge.authorize(c, request.approve_paid, env)
+        charge = spending.reserve(
+            request.provider,
+            judge_cost(root, c, job),
+            [json.dumps(job["answer"])[1:-1]],
+            c["max_output_tokens"],
         )
     started = time.monotonic()
-    report = judge.evaluate(c, jobs, allow_paid=request.approve_paid, env=env)
+    report = judge.evaluate(c, [job], allow_paid=request.approve_paid, env=env)
     elapsed_ms = round((time.monotonic() - started) * 1000, 2)
     result = report["cases"][0]
+    spending.settle(charge, result.get("error", "COMPLETED"), token_counts(result.get("usage")))
     if result["status"] in ("ERROR", "NOT_RUN"):
         raise ManagementError("Judge did not return a valid assessment; no review saved", 502)
     for row in result["results"]:

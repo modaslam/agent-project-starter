@@ -280,6 +280,12 @@ describe('Conversations', () => {
       max_context_bytes: 65536,
       deadline_seconds: 60,
       request_timeout_seconds: 30,
+      cost: {
+        input_per_million: 1,
+        output_per_million: 10,
+        request_tokens: 1000,
+        message_tokens: 16,
+      },
     });
     vi.mocked(sendConversationMessage).mockResolvedValue({ ...thread, revision: 'c'.repeat(32) });
     renderStudio('/conversations');
@@ -291,6 +297,8 @@ describe('Conversations', () => {
     const consent = await screen.findByRole('checkbox', {
       name: /I approve one potentially billable request/,
     });
+    expect(consent.closest('label')?.textContent).toMatch(/at most \$0\.02\d\d/);
+    expect(screen.getByText(/All 5 together cost at most \$0\.4\d+/)).toBeTruthy();
     fireEvent.click(consent);
     fireEvent.change(message, { target: { value: 'Edited' } });
     expect(button.disabled).toBe(true);

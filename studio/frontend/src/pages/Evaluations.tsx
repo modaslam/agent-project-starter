@@ -11,10 +11,13 @@ import {
   getEvaluationReview,
   getEvaluationReviews,
   judgeEvaluation,
+  planEvaluationJudge,
 } from '../api/client';
 import { Field, FormMessage, useUnsavedWarning } from '../components/forms';
 import { Badge, ErrorPanel, Loading } from '../components/ui';
 import { JudgeReportPanel } from '../components/JudgeReport';
+import { MaxCost } from '../components/MaxCost';
+import { escapedLength, maxCost } from '../features/analytics/cost';
 import { useSearchParams } from 'react-router';
 import { getRunRecord, type RunRecord } from '../api/client';
 
@@ -114,6 +117,18 @@ function ReviewForm({
       setBusy(false);
     }
   }
+  const judgeModel = model.trim();
+  const judgePlan = useQuery({
+    queryKey: ['judge-plan', revision, selectedCase.id, provider, judgeModel],
+    queryFn: () =>
+      planEvaluationJudge({
+        case_id: selectedCase.id,
+        provider: provider === 'claude' ? 'claude' : 'openai',
+        model: judgeModel,
+      }),
+    enabled: provider !== 'demo' && !!judgeModel,
+    retry: false,
+  });
   async function assess() {
     if (
       busy ||
@@ -233,12 +248,22 @@ function ReviewForm({
               <input
                 type="checkbox"
                 checked={approved}
-                disabled={busy}
+                disabled={busy || !judgePlan.data}
                 onChange={(event) => setApproved(event.target.checked)}
               />{' '}
               I approve one potentially billable request to {provider}, including the case and
-              supplied answer.
+              supplied answer.{' '}
+              {judgePlan.data && (
+                <MaxCost
+                  value={maxCost(
+                    judgePlan.data.cost,
+                    [escapedLength(draft.answer)],
+                    judgePlan.data.max_output_tokens,
+                  )}
+                />
+              )}
             </label>
+            <FormMessage error={judgePlan.error?.message} />
           </>
         )}
         <button

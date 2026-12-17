@@ -7,6 +7,8 @@ export default defineConfig({
     host: '127.0.0.1',
     port: 5173,
     strictPort: true,
+    // Model rates are shared with the backend.
+    fs: { allow: ['.', '../backend/resources'] },
     headers: {
       'Content-Security-Policy': "img-src 'self' data:; font-src 'self' data:; object-src 'none'",
     },

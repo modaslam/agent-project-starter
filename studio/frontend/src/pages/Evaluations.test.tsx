@@ -7,6 +7,7 @@ import {
   getEvaluationReview,
   getEvaluationReviews,
   getRunRecord,
+  planEvaluationJudge,
   startPlaygroundRun,
 } from '../api/client';
 import { setupStudioTests, renderStudio } from '../testing/studioTestHarness';
@@ -128,6 +129,15 @@ describe('Evaluations', () => {
       },
     };
     vi.mocked(judgeEvaluation).mockResolvedValue(record);
+    vi.mocked(planEvaluationJudge).mockResolvedValue({
+      cost: {
+        input_per_million: 1,
+        output_per_million: 10,
+        request_tokens: 1983,
+        message_tokens: 16,
+      },
+      max_output_tokens: 2048,
+    });
     vi.mocked(getEvaluationReview).mockResolvedValue(record);
     renderStudio('/evaluations');
     fireEvent.change(await screen.findByLabelText('Subject'), { target: { value: 'Example' } });
@@ -136,6 +146,7 @@ describe('Evaluations', () => {
     fireEvent.change(screen.getByLabelText('Judge model'), { target: { value: 'fixture-model' } });
     const button = screen.getByRole('button', { name: 'Run automated judge' }) as HTMLButtonElement;
     expect(button.disabled).toBe(true);
+    expect(await screen.findByText('at most $0.0225')).toBeTruthy();
     fireEvent.click(
       screen.getByRole('checkbox', { name: /I approve one potentially billable request/ }),
     );

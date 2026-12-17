@@ -34,6 +34,7 @@ from .models import (
 )
 from .presentation import OPENUI_INSTRUCTIONS, STRUCTURED_INSTRUCTIONS, demo_openui, demo_response
 from .service import agent_names, config_for, safe_label
+from .spending import Charge, Spending, cost_basis
 from .streaming import stream_text_turn
 from .versions import AgentVersions
 
@@ -106,6 +107,7 @@ def prepare(root: Path, name: str, revision_key: bytes) -> Prepared:
         max_context_bytes=min(config["max_context_bytes"], 65536),
         deadline_seconds=deadline,
         request_timeout_seconds=min(config["request_timeout"], deadline),
+        cost=cost_basis(root, provider, model, instructions),
     )
     payload = json.dumps(
         [plan.model_dump(), definition.version, instructions, credential], sort_keys=True
@@ -192,6 +194,7 @@ class Playground:
         self.current: PlaygroundRun | None = None
         self.started = 0.0
         self.history = History(root)
+        self.spending = Spending(root)
         self.live = LiveExecution()
         self.streaming = False
         self.activity: Activity | None = None
@@ -329,6 +332,9 @@ class Playground:
                 raise ManagementError(
                     "Local run history unavailable; review storage before running", 503
                 ) from exc
+            charge = self.spending.reserve(
+                plan.provider, plan.cost, [prompt], plan.max_output_tokens
+            )
             self.started = time.monotonic()
             self.streaming = request.stream
             self.current = PlaygroundRun(
@@ -348,13 +354,17 @@ class Playground:
                     self.history.save(marker, prompt)
                 except (OSError, ValueError, sqlite3.Error, RuntimeError):
                     self.current = None
+                    self.spending.release(charge)
                     raise ManagementError(
                         "Unable to reserve run history before inference", 409
                     ) from None
             initial = self.current
             try:
-                threading.Thread(target=self.execute, args=(prepared, prompt), daemon=True).start()
+                threading.Thread(
+                    target=self.execute, args=(prepared, prompt, charge), daemon=True
+                ).start()
             except RuntimeError:
+                self.spending.release(charge)
                 self.event("finished", status="FAILED", outcome="START_FAILED")
                 self.save_terminal(prompt)
                 raise ManagementError("Unable to start Playground run", 503) from None
@@ -368,10 +378,11 @@ class Playground:
                 self.event("cancel_requested", status="CANCELLING", response=None)
             return self.state()
 
-    def execute(self, prepared: Prepared, prompt: str) -> None:
+    def execute(self, prepared: Prepared, prompt: str, charge: Charge | None) -> None:
         with self.lock:
             assert self.current is not None
             if self.current.status == "CANCELLING":
+                self.spending.release(charge)
                 self.event("finished", status="CANCELLED", outcome="CANCELLED")
                 self.save_terminal(prompt)
                 return
@@ -391,6 +402,7 @@ class Playground:
             outcome, response, usage = stream_text_turn(prepared, messages, publish, cancelled)
         else:
             outcome, response, usage = text_turn(prepared, messages)
+        self.spending.settle(charge, outcome, usage)
         with self.lock:
             assert self.current is not None
             self.event("model_finished")

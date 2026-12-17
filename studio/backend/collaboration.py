@@ -274,7 +274,16 @@ class Collaborations:
             self.validate(session)
             if len(session.model_dump_json().encode()) + 65536 * 6 + 2048 > MAX_BYTES:
                 raise ManagementError("Collaboration storage limit reached", 409)
-            revision = db.put(self.key(ident), session.model_dump(mode="json"), revision, NO_EXPIRY)
+            charge = playground.spending.reserve(
+                plan.provider, plan.cost, [prompt], plan.max_output_tokens
+            )
+            try:
+                revision = db.put(
+                    self.key(ident), session.model_dump(mode="json"), revision, NO_EXPIRY
+                )
+            except BaseException:
+                playground.spending.release(charge)
+                raise
             model_started = round((time.monotonic() - started) * 1000, 2)
             activity = playground.begin(member.agent, ident)
         try:
@@ -286,6 +295,7 @@ class Collaborations:
                 if request.stream
                 else text_turn(prepared, messages)
             )
+            playground.spending.settle(charge, outcome, usage)
             with access(), self.store() as db:
                 assert db is not None
                 elapsed = round((time.monotonic() - started) * 1000, 2)

@@ -4,7 +4,8 @@
 
 Agent Studio is a browser app that runs on your own computer. Use it to create agents, try them in a playground, hold conversations, hand work between roles, and review the results. It supports OpenAI, Claude, and local models through Ollama, and an offline demo works without an API key.
 
-- **You approve paid requests.** Studio sends a paid model request only after you approve it. In a conversation or collaboration you can instead allow five sends at a time, and revoke that whenever you like.
+- **You approve paid requests and see the price first.** Studio sends a paid model request only after you approve it, and shows the most it can cost. In a conversation or collaboration you can instead allow five sends at a time, and revoke that whenever you like.
+- **You can set a monthly limit.** Studio refuses a paid request whose maximum cost does not fit in what is left. The limit covers requests sent from Studio, not the command line.
 - **Your work stays on your machine.** Studio needs no account and has no cloud storage. Conversations, notes, and run history are saved locally. When you use OpenAI or Claude, your prompt and the agent's instructions go to that provider.
 - **Nothing is retried behind your back.** Studio marks an interrupted request as interrupted and leaves the decision to send again with you.
 - **You review changes first.** Workspace imports show what they will add before anything is written, and earlier agent versions can be compared and restored.

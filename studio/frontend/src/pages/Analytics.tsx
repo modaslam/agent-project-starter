@@ -17,6 +17,7 @@ import {
 } from '../features/analytics/metrics';
 import { Pricing } from '../features/analytics/Pricing';
 import { effectivePrices } from '../features/analytics/prices';
+import { SpendingLimit } from '../features/analytics/SpendingLimit';
 import './Analytics.css';
 
 const dayMs = 86_400_000;
@@ -121,6 +122,7 @@ function AnalyticsReport({ data }: { data: Snapshot }) {
           </Field>
         </div>
       </section>
+      <SpendingLimit />
       <Pricing pricing={data.pricing} runs={data.runs} prices={prices} />
       {runs.length === 0 ? (
         <section className="card analytics-panel">

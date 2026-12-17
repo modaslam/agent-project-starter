@@ -1598,6 +1598,39 @@
         "title": "ConversationThread",
         "type": "object"
       },
+      "CostBasis": {
+        "description": "Saved rate and fixed input size; enough to price the worst case of one request.",
+        "properties": {
+          "input_per_million": {
+            "minimum": 0.0,
+            "title": "Input Per Million",
+            "type": "number"
+          },
+          "message_tokens": {
+            "minimum": 0.0,
+            "title": "Message Tokens",
+            "type": "integer"
+          },
+          "output_per_million": {
+            "minimum": 0.0,
+            "title": "Output Per Million",
+            "type": "number"
+          },
+          "request_tokens": {
+            "minimum": 0.0,
+            "title": "Request Tokens",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "input_per_million",
+          "output_per_million",
+          "request_tokens",
+          "message_tokens"
+        ],
+        "title": "CostBasis",
+        "type": "object"
+      },
       "CreationOptions": {
         "properties": {
           "tools": {
@@ -1920,6 +1953,62 @@
           "reviews"
         ],
         "title": "EvaluationHistory",
+        "type": "object"
+      },
+      "EvaluationJudgePlan": {
+        "properties": {
+          "cost": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CostBasis"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "max_output_tokens": {
+            "title": "Max Output Tokens",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "cost",
+          "max_output_tokens"
+        ],
+        "title": "EvaluationJudgePlan",
+        "type": "object"
+      },
+      "EvaluationJudgePlanRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "case_id": {
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Case Id",
+            "type": "string"
+          },
+          "model": {
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Model",
+            "type": "string"
+          },
+          "provider": {
+            "enum": [
+              "openai",
+              "claude"
+            ],
+            "title": "Provider",
+            "type": "string"
+          }
+        },
+        "required": [
+          "case_id",
+          "provider",
+          "model"
+        ],
+        "title": "EvaluationJudgePlanRequest",
         "type": "object"
       },
       "EvaluationJudgeRequest": {
@@ -3671,6 +3760,16 @@
             "title": "Agent",
             "type": "string"
           },
+          "cost": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CostBasis"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "deadline_seconds": {
             "title": "Deadline Seconds",
             "type": "number"
@@ -4723,6 +4822,85 @@
           "source"
         ],
         "title": "SkillSummary",
+        "type": "object"
+      },
+      "SpendingLimit": {
+        "additionalProperties": false,
+        "properties": {
+          "monthly_limit": {
+            "anyOf": [
+              {
+                "maximum": 1000000.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Monthly Limit"
+          },
+          "revision": {
+            "pattern": "^[a-f0-9]{32}$",
+            "title": "Revision",
+            "type": "string"
+          }
+        },
+        "required": [
+          "revision",
+          "monthly_limit"
+        ],
+        "title": "SpendingLimit",
+        "type": "object"
+      },
+      "SpendingSummary": {
+        "properties": {
+          "month": {
+            "title": "Month",
+            "type": "string"
+          },
+          "monthly_limit": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Monthly Limit"
+          },
+          "requests": {
+            "title": "Requests",
+            "type": "integer"
+          },
+          "reserved": {
+            "title": "Reserved",
+            "type": "number"
+          },
+          "revision": {
+            "title": "Revision",
+            "type": "string"
+          },
+          "spent": {
+            "title": "Spent",
+            "type": "number"
+          },
+          "unpriced_requests": {
+            "title": "Unpriced Requests",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "month",
+          "revision",
+          "monthly_limit",
+          "spent",
+          "reserved",
+          "requests",
+          "unpriced_requests"
+        ],
+        "title": "SpendingSummary",
         "type": "object"
       },
       "TeamConfiguration": {
@@ -6836,6 +7014,44 @@
         "summary": "Judge Evaluation"
       }
     },
+    "/api/v1/evaluations/judge/plan": {
+      "post": {
+        "operationId": "planEvaluationJudge",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EvaluationJudgePlanRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EvaluationJudgePlan"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Plan Evaluation Judge"
+      }
+    },
     "/api/v1/evaluations/reviews": {
       "get": {
         "operationId": "getEvaluationReviews",
@@ -7925,6 +8141,62 @@
           }
         },
         "summary": "Read Skill"
+      }
+    },
+    "/api/v1/spending": {
+      "get": {
+        "operationId": "getSpending",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SpendingSummary"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Spending"
+      }
+    },
+    "/api/v1/spending/limit": {
+      "put": {
+        "operationId": "saveSpendingLimit",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SpendingLimit"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SpendingSummary"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Save Spending Limit"
       }
     },
     "/api/v1/web/preview": {

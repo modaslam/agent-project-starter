@@ -14,6 +14,7 @@ import {
   getLiveProgress,
   getModelCatalog,
   getReadiness,
+  getSpending,
   getWorkspace,
   saveAgentConfig,
   saveAgentInstructions,
@@ -94,6 +95,15 @@ export function setupStudioTests() {
   beforeEach(() => {
     vi.mocked(getLiveProgress).mockResolvedValue({ active: null });
     vi.mocked(getWorkspace).mockResolvedValue(workspace);
+    vi.mocked(getSpending).mockResolvedValue({
+      month: '2026-11',
+      revision: '0'.repeat(32),
+      monthly_limit: null,
+      spent: 0,
+      reserved: 0,
+      requests: 0,
+      unpriced_requests: 0,
+    });
     vi.mocked(getKnowledgeIndex).mockResolvedValue({
       status: 'missing',
       revision: 'a'.repeat(64),

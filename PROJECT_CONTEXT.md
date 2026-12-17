@@ -321,6 +321,7 @@ Status: Phase 24 completes the current roadmap with workspace import and export.
 | 20 | Advanced knowledge management (implemented) | Text, Markdown, and selectable-text PDF import, reviewed and configurable chunking, named collections, and retrieval settings. OCR is deferred. |
 | 21 | Model management | Ollama discovery, readiness, standalone tests and saved-agent configuration. Additional integrations remain proposed. |
 | 22 | Cost and performance analytics (implemented) | Reported usage, editable pricing, estimate coverage, latency, model comparisons and trends across Studio. |
+| 22.1 | Maximum cost and monthly limit (implemented) | Worst-case price in every paid approval and a server-enforced monthly limit across Studio. `studio/backend/spending.py` holds the maximum before dispatch and settles it against reported usage; the CLI runtime and CLI judge are not covered. |
 | 23 | Agent versioning (implemented) | Automatic snapshots, instruction history, version comparison and reviewed restore. |
 | 24 | Import and export (implemented) | Validated portable agents, knowledge, roles, teams and workflows with a reviewed, resumable import. |
 

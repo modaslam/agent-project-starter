@@ -200,6 +200,35 @@ export async function saveAnalyticsPricing(body: AnalyticsPricing) {
   return result.data;
 }
 
+export async function getSpending(signal?: AbortSignal) {
+  const result = await api.GET('/api/v1/spending', {
+    headers: await sessionHeaders(signal),
+    signal,
+  });
+  if (!result.data) throw apiError(result.error, 'Could not load spending.');
+  return result.data;
+}
+
+export async function saveSpendingLimit(body: components['schemas']['SpendingLimit']) {
+  const result = await api.PUT('/api/v1/spending/limit', {
+    body,
+    headers: await sessionHeaders(),
+  });
+  if (!result.data) throw apiError(result.error, 'Could not save the monthly limit.');
+  return result.data;
+}
+
+export async function planEvaluationJudge(
+  body: components['schemas']['EvaluationJudgePlanRequest'],
+) {
+  const result = await api.POST('/api/v1/evaluations/judge/plan', {
+    body,
+    headers: await sessionHeaders(),
+  });
+  if (!result.data) throw apiError(result.error, 'Could not price this assessment.');
+  return result.data;
+}
+
 export async function discoverLocalModels() {
   const result = await api.GET('/api/v1/playground/local-models', {
     headers: await sessionHeaders(),

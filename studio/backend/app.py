@@ -53,6 +53,8 @@ from .models import (
     CredentialEdit,
     EvaluationCreate,
     EvaluationHistory,
+    EvaluationJudgePlan,
+    EvaluationJudgePlanRequest,
     EvaluationJudgeRequest,
     EvaluationReview,
     EvaluationSuite,
@@ -92,6 +94,8 @@ from .models import (
     RunHistory,
     RunRecord,
     Session,
+    SpendingLimit,
+    SpendingSummary,
     ToolSelectionEdit,
     Workspace,
 )
@@ -300,6 +304,21 @@ def create_app(root: Path = ROOT, *, serve_frontend: bool = True) -> FastAPI:
                 status_code=409, detail="Unable to save local evaluation review"
             ) from None
 
+    @app.post("/api/v1/evaluations/judge/plan", operation_id="planEvaluationJudge")
+    def plan_evaluation_judge(
+        body: EvaluationJudgePlanRequest, request: Request
+    ) -> EvaluationJudgePlan:
+        require_token(request, mutation=True)
+        try:
+            with edits:
+                return evaluation.judge_plan(root, body)
+        except ManagementError:
+            raise
+        except (OSError, ValueError, RuntimeError):
+            raise HTTPException(
+                status_code=409, detail="Unable to price this assessment; check configuration"
+            ) from None
+
     @app.post(
         "/api/v1/evaluations/judge",
         response_model=EvaluationReview,
@@ -311,7 +330,7 @@ def create_app(root: Path = ROOT, *, serve_frontend: bool = True) -> FastAPI:
         try:
             activity = playground.begin()
             try:
-                return evaluation.automated(root, body, edits)
+                return evaluation.automated(root, body, edits, playground.spending)
             finally:
                 playground.finish(activity)
         except ManagementError:
@@ -634,6 +653,16 @@ def create_app(root: Path = ROOT, *, serve_frontend: bool = True) -> FastAPI:
             raise
         except (OSError, ValueError, sqlite3.Error):
             raise HTTPException(status_code=409, detail="Unable to save local pricing") from None
+
+    @app.get("/api/v1/spending", operation_id="getSpending")
+    def get_spending(request: Request) -> SpendingSummary:
+        require_token(request)
+        return playground.spending.summary()
+
+    @app.put("/api/v1/spending/limit", operation_id="saveSpendingLimit")
+    def save_spending_limit(body: SpendingLimit, request: Request) -> SpendingSummary:
+        require_token(request, mutation=True)
+        return playground.spending.set_limit(body)
 
     app.include_router(create_organizations_router(organizations, require_token, edits))
     app.include_router(create_resources_router(root, require_token, edits))

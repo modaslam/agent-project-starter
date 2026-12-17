@@ -40,6 +40,8 @@ import { Badge, ErrorPanel, Loading } from '../components/ui';
 import { WorkflowDiagram } from '../features/workflows/WorkflowDiagram';
 import { AgentResponse } from '../components/AgentResponse';
 import { LiveResponse } from '../components/LiveResponse';
+import { MaxCost } from '../components/MaxCost';
+import { byteLength, maxCost } from '../features/analytics/cost';
 import './Conversations.css';
 import { runDiagramNodes } from '../features/workflows/runDiagramNodes';
 
@@ -186,6 +188,13 @@ function Thread({
   });
   const paid = usesPaidProvider(plan.data?.provider);
   const remaining = allowance.count(plan.data);
+  // The same turns the server sends as context.
+  const sentTexts = [
+    ...(thread?.runs ?? []).flatMap(({ prompt, run }) =>
+      run.status === 'COMPLETED' && run.response ? [prompt, run.response] : [],
+    ),
+    message,
+  ];
   const approvalKey = `${thread?.revision}:${plan.data?.revision}:${message}`;
   const canSend =
     !!thread &&
@@ -628,7 +637,14 @@ function Thread({
                 />
                 <span>
                   I approve one potentially billable request to {plan.data.provider}, including
-                  agent instructions and completed conversation turns.
+                  agent instructions and completed conversation turns.{' '}
+                  <MaxCost
+                    value={maxCost(
+                      plan.data.cost,
+                      sentTexts.map(byteLength),
+                      plan.data.max_output_tokens,
+                    )}
+                  />
                 </span>
               </label>
             )}
