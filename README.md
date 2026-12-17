@@ -95,7 +95,7 @@ A model is GPT or Claude; a harness is Codex, Claude Code, or your application. 
 
 Offline synchronization, local Markdown link targets, skill YAML, knowledge provenance fields, report consistency/evidence paths, fixture validity, and maintenance regression tests. Native Codex/Claude behavior and model quality require the acceptance cases in `evals/README.md` on your installed harness versions. See [verification status](docs/VERIFICATION.md) for attempted versus completed checks.
 
-Official conventions and design reasoning: `docs/SOURCES.md`. Licensed under [MIT](LICENSE). See [contributing](CONTRIBUTING.md), [security reporting](SECURITY.md), and [GitHub readiness](docs/GITHUB.md).
+Official conventions and design reasoning: `docs/SOURCES.md`. Licensed under [MIT](LICENSE); vendored files are listed in [third-party notices](THIRD_PARTY_NOTICES.md). See [contributing](CONTRIBUTING.md), [security reporting](SECURITY.md), and [GitHub readiness](docs/GITHUB.md).
 
 ## Optional answer evaluation
 

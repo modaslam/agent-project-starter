@@ -147,7 +147,7 @@ On Windows x64 with Python 3.15.2 and Node 24.22.3, the hash-locked installation
 
 ## Studio release verification
 
-Owner: project maintainer. Reviewed 2026-11-30. Source: Windows release smoke tests for commit `bbd1142` and GitHub Actions job annotations. Status: local transfer and provider smoke tests passed. Review when the release candidate changes or Actions can run again.
+Owner: project maintainer. Reviewed 2026-11-30. Source: Windows release smoke tests for commit `bbd1142` and GitHub Actions job annotations. Status: local transfer and provider smoke tests passed; remote CI passed later, on a newer commit. Review when the release candidate changes.
 
 | Check | Observed result |
 | --- | --- |
@@ -155,7 +155,7 @@ Owner: project maintainer. Reviewed 2026-11-30. Source: Windows release smoke te
 | OpenAI | Studio rejected the unapproved request. One approved streaming request to `gpt-4.1-mini` completed and saved usage (76 input, 2 output tokens). |
 | Claude | Studio rejected the unapproved request. One approved streaming request to `claude-haiku-4-5-20251001` completed and saved usage (74 input, 4 output tokens). |
 | Ollama | Saved-agent Playground run with `qwen2.5:0.5b` completed in local-only mode and saved usage (100 input, 2 output tokens). The first attempt timed out at 30 seconds. The retry used a 60-second timeout and 24-token output cap in the disposable workspace. |
-| Remote CI | Pending. GitHub rejected the matrix before test steps started, citing payment or spending-limit settings. [Actions run](https://github.com/modaslam/agent-project-starter/actions/runs/46308384819) |
+| Remote CI | Passed on 2026-12-17 for `e260af0`, which is newer than the candidate tested above: [Check starter](https://github.com/modaslam/agent-project-starter/actions/runs/50127895932), [Code quality](https://github.com/modaslam/agent-project-starter/actions/runs/50127895946) and [Studio quality](https://github.com/modaslam/agent-project-starter/actions/runs/50127896031). Runs on 2026-11-30 were rejected by GitHub billing settings before any tests started. |
 
 Reuse the smoke evidence above for this candidate unless relevant code or provider setup changes.
 
