@@ -1,11 +1,13 @@
 """Exercise the public URL boundary and CLI registry without network traffic."""
 
 import socket
+import threading
+import time
 import unittest
 from unittest.mock import patch
 
 from runtime.definitions import select_tools
-from runtime.web_reader import MAX_TEXT, fetch, public_address, target
+from runtime.web_reader import MAX_TEXT, fetch, public_address, read_page, target
 
 
 class WebReaderTests(unittest.TestCase):
@@ -50,6 +52,63 @@ class WebReaderTests(unittest.TestCase):
         self.assertTrue(result["ok"])
         self.assertTrue(result["truncated"])
         self.assertEqual(len(result["text"]), MAX_TEXT)
+
+    def test_unclosed_hidden_elements_do_not_swallow_the_page(self):
+        for html, expected in (
+            ("<nav>Menu</nav><p>Article</p>", "Article"),
+            ("<nav>Menu<svg><path></nav><p>Article</p>", "Article"),
+            ("<nav>Menu<p>Article</p>", "Menu\nArticle"),
+            ("<nav>Menu<noscript>Hidden</noscript><p>Article</p>", "Menu\nArticle"),
+            ("<p>Article</p><template>Hidden", "Article"),
+        ):
+            with (
+                self.subTest(html=html),
+                patch("runtime.web_reader.fetch", return_value=(html, "text/html", False)),
+            ):
+                self.assertEqual(read_page("https://example.com")["text"], expected)
+
+    def serve(self, chunks, delay):
+        server = socket.create_server(("127.0.0.1", 0))
+        self.addCleanup(server.close)
+
+        def respond():
+            try:
+                with server.accept()[0] as client:
+                    client.recv(4096)
+                    for chunk in chunks:
+                        client.sendall(chunk)
+                        time.sleep(delay)
+            except OSError:
+                pass
+
+        thread = threading.Thread(target=respond, daemon=True)
+        thread.start()
+        self.addCleanup(thread.join, 5)
+        connection = socket.create_connection(server.getsockname())
+        self.addCleanup(connection.close)
+        return connection
+
+    def fetch_local(self, connection):
+        with (
+            patch("runtime.web_reader.public_address", return_value="8.8.8.8"),
+            patch("runtime.web_reader.socket.create_connection", return_value=connection),
+            patch("runtime.web_reader.ssl.create_default_context") as context,
+        ):
+            context.return_value.wrap_socket.return_value = connection
+            return fetch("https://example.com", {"text/html"})
+
+    def test_reads_a_response_through_the_deadline_socket(self):
+        head = b"HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nContent-Length: 11\r\n\r\n"
+        result = self.fetch_local(self.serve([head, b"<p>Hi", b"</p>!!"], 0.01))
+        self.assertEqual(result, ("<p>Hi</p>!!", "text/html", False))
+
+    def test_slow_headers_cannot_extend_the_deadline(self):
+        chunks = [b"HTTP/1.1 200 OK\r\n", *[b"X-Slow: 1\r\n"] * 20]
+        connection = self.serve(chunks, 0.1)
+        started = time.monotonic()
+        with patch("runtime.web_reader.READ_SECONDS", 0.4), self.assertRaises(TimeoutError):
+            self.fetch_local(connection)
+        self.assertLess(time.monotonic() - started, 1.5)
 
     def test_transport_uses_validated_address_and_refuses_redirects(self):
         with (
