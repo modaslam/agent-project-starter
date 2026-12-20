@@ -124,7 +124,7 @@ describe('App', () => {
 
   it('renders actual workspace and catalog values', async () => {
     renderStudio();
-    expect(await screen.findByRole('heading', { name: 'Your agent workspace' })).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: 'Overview' })).toBeTruthy();
     expect(screen.getByText('test-workspace')).toBeTruthy();
     expect(screen.getByText('test-agent')).toBeTruthy();
     expect(screen.getByText('test-model')).toBeTruthy();

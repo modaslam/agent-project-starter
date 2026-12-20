@@ -23,7 +23,6 @@ export function ReadinessPage() {
     <>
       <div className="page-heading">
         <div>
-          <span className="eyebrow">WORKSPACE / READINESS</span>
           <h1>Runtime readiness</h1>
           <p>Doctor checks the selected agent locally, before you make a model request.</p>
         </div>
@@ -102,7 +101,7 @@ export function ReadinessPage() {
               {report.status === 'READY' ? <CheckCircle2 size={33} /> : <AlertCircle size={33} />}
             </span>
             <div>
-              <span className="eyebrow">{report.agent.name}</span>
+              <span className="eyebrow mono">{report.agent.name}</span>
               <h2>{report.status === 'READY' ? 'Ready locally' : 'Needs attention'}</h2>
               <p>
                 {report.status === 'READY'

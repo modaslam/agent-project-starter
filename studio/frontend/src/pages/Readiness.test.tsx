@@ -28,7 +28,7 @@ describe('Readiness', () => {
     renderStudio();
     expect(await screen.findByRole('alert')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
-    expect(await screen.findByRole('heading', { name: 'Your agent workspace' })).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: 'Overview' })).toBeTruthy();
   });
 
   it('shows completion feedback for explicit readiness checks', async () => {

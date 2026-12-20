@@ -18,7 +18,7 @@
 .workflow-heading p {
   color: var(--muted);
   font-size: 13px;
-  margin-top: 5px;
+  margin-top: 4px;
 }
 .workflow-assignments {
   display: grid;
@@ -28,14 +28,14 @@
 .workflow-role {
   border: 1px solid var(--line);
   border-radius: var(--radius);
-  padding: 14px;
+  padding: 16px;
   margin: 0;
   min-width: 0;
   display: grid;
   gap: 12px;
 }
 .workflow-role legend {
-  font-weight: 600;
+  font-weight: 500;
   font-size: 13px;
   padding: 0 6px;
 }

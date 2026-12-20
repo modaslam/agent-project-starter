@@ -77,7 +77,7 @@ export function WorkflowDiagram({
         )}
       </section>
       <aside className="card workflow-inspector" aria-label="Node details">
-        <div className="workflow-inspector-label">NODE DETAILS</div>
+        <div className="workflow-inspector-label">Node details</div>
         <h3>{active.title}</h3>
         <p>{active.description}</p>
         <dl>

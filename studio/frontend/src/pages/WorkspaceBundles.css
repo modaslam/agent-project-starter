@@ -5,14 +5,14 @@
 }
 
 .bundle-panel h2 {
-  font-size: 17px;
+  font-size: 16px;
 }
 
 .bundle-export-grid,
 .bundle-choice {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
-  gap: 14px;
+  gap: 16px;
 }
 
 .bundle-picker {
@@ -25,12 +25,12 @@
   max-height: 220px;
   overflow: auto;
   border: 1px solid var(--line);
-  border-radius: 9px;
+  border-radius: 8px;
 }
 
 .bundle-picker legend {
   font-size: 13px;
-  font-weight: 650;
+  font-weight: 500;
 }
 
 .bundle-picker label,
@@ -57,7 +57,7 @@
 .bundle-row {
   padding: 12px;
   border: 1px solid var(--line);
-  border-radius: 9px;
+  border-radius: 8px;
 }
 
 .bundle-row strong,
@@ -67,7 +67,7 @@
 
 .bundle-source > summary {
   font-size: 13px;
-  font-weight: 650;
+  font-weight: 500;
   cursor: pointer;
 }
 

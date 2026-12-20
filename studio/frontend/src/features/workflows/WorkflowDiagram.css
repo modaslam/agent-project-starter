@@ -8,10 +8,10 @@
 .workflow-canvas {
   border: 1px solid var(--line);
   border-radius: var(--radius);
-  padding: 18px;
+  padding: 20px;
   min-width: 0;
-  background-color: #f7f9fc;
-  background-image: radial-gradient(#cdd8e8 1px, transparent 1px);
+  background-color: var(--canvas);
+  background-image: radial-gradient(var(--line) 1px, transparent 1px);
   background-size: 16px 16px;
 }
 .workflow-canvas-label {
@@ -24,19 +24,19 @@
 }
 .workflow-tree {
   display: grid;
-  padding: 30px 0 15px;
+  padding: 32px 0 16px;
 }
 .workflow-root {
   display: flex;
   justify-content: center;
   position: relative;
-  padding-bottom: 30px;
+  padding-bottom: 32px;
 }
 .workflow-root::after {
   content: "";
   width: 2px;
   height: 30px;
-  background: #a9b9d4;
+  background: var(--line-strong);
   position: absolute;
   bottom: 0;
   left: calc(50% - 1px);
@@ -49,7 +49,7 @@
 }
 .workflow-branch {
   position: relative;
-  padding-top: 30px;
+  padding-top: 32px;
   display: flex;
 }
 .workflow-branch::before {
@@ -58,14 +58,14 @@
   left: calc(50% - 1px);
   width: 2px;
   height: 30px;
-  background: #a9b9d4;
+  background: var(--line-strong);
   top: 0;
 }
 .workflow-branch::after {
   content: "";
   position: absolute;
   height: 2px;
-  background: #a9b9d4;
+  background: var(--line-strong);
   top: 0;
   left: -6px;
   right: -6px;
@@ -82,20 +82,20 @@
   align-items: center;
   gap: 10px;
   background: var(--surface);
-  border: 1px solid #cbd6e6;
-  border-radius: 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
   color: var(--ink);
-  padding: 13px;
+  padding: 12px;
   width: 100%;
   min-width: 0;
-  box-shadow: 0 2px 6px #14223909;
+  box-shadow: var(--shadow-sm);
 }
 .workflow-root .workflow-node {
   width: min(100%, 270px);
 }
 .workflow-node[aria-pressed="true"] {
   border-color: var(--accent);
-  box-shadow: 0 0 0 2px #315cc426;
+  box-shadow: 0 0 0 3px var(--accent-soft);
 }
 .workflow-node-icon {
   display: grid;
@@ -105,23 +105,23 @@
   height: 34px;
   border-radius: 8px;
   color: var(--muted);
-  background: #edf2f8;
+  background: var(--raised);
 }
 .workflow-node-blue .workflow-node-icon {
   color: var(--accent);
-  background: #e8efff;
+  background: var(--accent-soft);
 }
 .workflow-node-green .workflow-node-icon {
   color: var(--green);
-  background: #e5f5ed;
+  background: var(--green-soft);
 }
 .workflow-node-amber .workflow-node-icon {
   color: var(--amber);
-  background: #fff4db;
+  background: var(--amber-soft);
 }
 .workflow-node-red .workflow-node-icon {
   color: var(--red);
-  background: #fff0f0;
+  background: var(--red-soft);
 }
 .workflow-node-copy {
   display: grid;
@@ -144,14 +144,13 @@
   min-width: 0;
 }
 .workflow-inspector-label {
-  font-size: 10px;
-  letter-spacing: 1px;
+  font-size: 11px;
   color: var(--muted);
-  font-weight: 700;
+  font-weight: 600;
 }
 .workflow-inspector h3 {
   margin: 0;
-  font-size: 17px;
+  font-size: 16px;
   overflow-wrap: anywhere;
 }
 .workflow-inspector p {
@@ -170,13 +169,13 @@
   border-top: 1px solid var(--line);
 }
 .workflow-inspector dt {
-  font-size: 11px;
+  font-size: 12px;
   color: var(--muted);
 }
 .workflow-inspector dd {
-  margin: 3px 0 0;
+  margin: 4px 0 0;
   font-size: 13px;
-  font-weight: 600;
+  font-weight: 500;
   overflow-wrap: anywhere;
 }
 .workflow-inspector .button {
@@ -200,7 +199,7 @@
   content: "";
   width: 2px;
   height: 28px;
-  background: #a9b9d4;
+  background: var(--line-strong);
   position: absolute;
   bottom: 0;
   left: calc(50% - 1px);
@@ -212,8 +211,8 @@
   left: calc(50% - 4px);
   width: 8px;
   height: 8px;
-  border-right: 2px solid #a9b9d4;
-  border-bottom: 2px solid #a9b9d4;
+  border-right: 2px solid var(--line-strong);
+  border-bottom: 2px solid var(--line-strong);
   transform: rotate(45deg);
 }
 @media (max-width: 1250px) {
@@ -224,12 +223,12 @@
 @media (max-width: 780px) {
   .workflow-branches {
     grid-template-columns: minmax(0, 1fr);
-    padding-left: 22px;
+    padding-left: 24px;
     gap: 12px;
   }
   .workflow-root {
     justify-content: flex-start;
-    padding-bottom: 18px;
+    padding-bottom: 20px;
   }
   .workflow-root .workflow-node {
     width: 100%;
@@ -245,7 +244,7 @@
     bottom: 0;
     left: 0;
     width: 2px;
-    background: #a9b9d4;
+    background: var(--line-strong);
   }
   .workflow-branch {
     padding-top: 0;

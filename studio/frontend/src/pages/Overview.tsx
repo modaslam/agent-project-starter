@@ -1,14 +1,4 @@
-import {
-  ArrowRight,
-  Bot,
-  CheckCircle2,
-  Database,
-  FolderGit2,
-  Layers3,
-  ShieldCheck,
-  Terminal,
-  Workflow,
-} from 'lucide-react';
+import { ArrowRight, CheckCircle2, ShieldCheck, Terminal } from 'lucide-react';
 import { Link } from 'react-router';
 import { useWorkspace } from '../api/queries';
 import { useVisibleAgents } from '../api/agentVisibility';
@@ -32,58 +22,44 @@ export function Overview() {
     <>
       <div className="page-heading">
         <div>
-          <span className="eyebrow">WORKSPACE / OVERVIEW</span>
-          <h1>Your agent workspace</h1>
-          <p>Inspect your agents, check configuration and keep your local runtime ready.</p>
+          <h1>Overview</h1>
+          <p>The agents in this repository, how they are configured, and what to check next</p>
         </div>
         <Link className="button primary" to="/readiness">
-          <ShieldCheck size={18} /> Run readiness check <ArrowRight size={16} />
+          Run readiness check <ArrowRight size={16} strokeWidth={1.5} aria-hidden="true" />
         </Link>
       </div>
-      <section className="workspace-banner" aria-label="Active workspace">
-        <div className="banner-icon">
-          <FolderGit2 size={29} />
-        </div>
-        <div>
-          <span className="eyebrow">ACTIVE PROJECT</span>
+      <section className="project-panel" aria-label="Active workspace">
+        <div className="project-identity">
+          <span className="eyebrow">Active project</span>
           <h2>{workspace.name}</h2>
-          <p>Repository-based agents · Shared Python runtime · Local workspace</p>
+          <Badge tone={workspace.environment_status === 'ready' ? 'green' : 'red'}>
+            <span className="status-dot" />
+            {workspace.environment_status === 'ready'
+              ? 'Environment readable'
+              : 'Environment invalid'}
+          </Badge>
         </div>
-        <Badge tone={workspace.environment_status === 'ready' ? 'green' : 'red'}>
-          <span className="status-dot" />
-          {workspace.environment_status === 'ready'
-            ? 'Environment readable'
-            : 'Environment invalid'}
-        </Badge>
+        <div className="stats-grid">
+          <article className="stat-card">
+            <span className="metric-label">Agent definitions</span>
+            <strong className="metric-value">{workspace.agents.length}</strong>
+            <span className="metric-foot">{configured} project configurations</span>
+          </article>
+          <article className="stat-card">
+            <span className="metric-label">Selected providers</span>
+            <strong className="metric-value">{providers.size}</strong>
+            <span className="metric-foot">
+              {[...providers].join(', ') || 'No valid configurations'}
+            </span>
+          </article>
+          <article className="stat-card">
+            <span className="metric-label">Persistent agents</span>
+            <strong className="metric-value">{persistent}</strong>
+            <span className="metric-foot">SQLite configured</span>
+          </article>
+        </div>
       </section>
-      <div className="stats-grid">
-        <article className="stat-card">
-          <span className="metric-icon blue-tint">
-            <Bot size={21} />
-          </span>
-          <span className="metric-label">Agent definitions</span>
-          <strong className="metric-value">{workspace.agents.length}</strong>
-          <span className="metric-foot">{configured} project configurations</span>
-        </article>
-        <article className="stat-card">
-          <span className="metric-icon purple-tint">
-            <Layers3 size={21} />
-          </span>
-          <span className="metric-label">Selected providers</span>
-          <strong className="metric-value">{providers.size}</strong>
-          <span className="metric-foot">
-            {[...providers].join(', ') || 'No valid configurations'}
-          </span>
-        </article>
-        <article className="stat-card">
-          <span className="metric-icon teal-tint">
-            <Database size={21} />
-          </span>
-          <span className="metric-label">Persistent agents</span>
-          <strong className="metric-value">{persistent}</strong>
-          <span className="metric-foot">SQLite configured</span>
-        </article>
-      </div>
       <div className="overview-grid">
         <section className="card agent-card">
           <div className="card-heading">
@@ -99,15 +75,11 @@ export function Overview() {
         </section>
         <aside className="card next-card">
           <div className="card-heading">
-            <div>
-              <h2>Getting started</h2>
-              <p>Build with confidence</p>
-            </div>
-            <Workflow size={20} className="muted" />
+            <h2>Getting started</h2>
           </div>
           <div className="step">
             <span className="step-icon done">
-              <CheckCircle2 size={19} />
+              <CheckCircle2 size={16} strokeWidth={1.5} />
             </span>
             <div>
               <strong>Workspace discovered</strong>
@@ -116,7 +88,7 @@ export function Overview() {
           </div>
           <div className="step">
             <span className="step-icon">
-              <ShieldCheck size={19} />
+              <ShieldCheck size={16} strokeWidth={1.5} />
             </span>
             <div>
               <strong>Check agent readiness</strong>
@@ -128,7 +100,7 @@ export function Overview() {
           </div>
           <div className="step">
             <span className="step-icon">
-              <Terminal size={18} />
+              <Terminal size={16} strokeWidth={1.5} />
             </span>
             <div>
               <strong>Run through the CLI</strong>
@@ -138,10 +110,9 @@ export function Overview() {
         </aside>
       </div>
       <div className="quiet-note">
-        <ShieldCheck size={17} />
+        <ShieldCheck size={16} strokeWidth={1.5} />
         <span>
-          Local Studio · Agent management and readiness do not contact model providers or create
-          runtime state.
+          Agent management and readiness do not contact model providers or create runtime state.
         </span>
       </div>
     </>

@@ -538,7 +538,7 @@ function Thread({
           {!thread.runs.length && !pending && (
             <div className="chat-empty">
               <div className="chat-empty-icon">
-                <Bot size={30} />
+                <Bot size={24} strokeWidth={1.5} />
               </div>
               <h3>Start a conversation</h3>
               <p>
@@ -897,13 +897,10 @@ export function ConversationsPage() {
         <section className="chat-panel chat-welcome">
           <div className="chat-empty">
             <div className="chat-empty-icon">
-              <MessageSquare size={30} />
+              <MessageSquare size={24} strokeWidth={1.5} />
             </div>
-            <h2>Your conversations</h2>
-            <p>
-              Choose a conversation to continue where you left off, or start a new chat with an
-              agent.
-            </p>
+            <h2>No conversation open</h2>
+            <p>Choose a conversation from the list, or start a new chat with an agent</p>
             <button
               type="button"
               className="button primary"

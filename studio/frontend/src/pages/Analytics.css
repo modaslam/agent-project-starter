@@ -6,7 +6,7 @@
 }
 
 .analytics-panel h2 {
-  font-size: 17px;
+  font-size: 16px;
 }
 
 .analytics-filter-grid {
@@ -39,20 +39,22 @@
 }
 
 .analytics-summary dd {
+  font-family: var(--mono);
+  font-weight: 500;
   margin: 4px 0 0;
   overflow-wrap: anywhere;
 }
 
 .analytics-summary dd:first-of-type {
-  font-size: 19px;
-  font-weight: 700;
+  font-size: 18px;
+  font-weight: 500;
   font-variant-numeric: tabular-nums;
 }
 
 .analytics-pricing > summary {
   cursor: pointer;
-  padding: 14px 20px;
-  font-weight: 650;
+  padding: 16px 20px;
+  font-weight: 500;
 }
 
 .analytics-pricing-body {
@@ -73,7 +75,7 @@
 }
 
 .analytics-table :is(th, td) {
-  padding: 9px 12px;
+  padding: 8px 12px;
   border-bottom: 1px solid var(--line);
   vertical-align: top;
 }

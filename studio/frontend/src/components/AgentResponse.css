@@ -13,8 +13,8 @@
   display: grid;
   gap: 10px;
   border: 1px solid var(--line);
-  border-radius: 10px;
-  padding: 14px;
+  border-radius: 8px;
+  padding: 16px;
   min-width: 0;
 }
 .response-metric {
@@ -46,8 +46,8 @@
   grid-column: 1 / -1;
   height: 12px;
   position: relative;
-  background: #8895a31f;
-  border-radius: 3px;
+  background: var(--raised);
+  border-radius: 4px;
 }
 .response-chart-track::after {
   content: "";
@@ -61,13 +61,13 @@
   position: absolute;
   left: 50%;
   height: 100%;
-  background: #477cbb;
-  border-radius: 2px;
+  background: var(--muted);
+  border-radius: 4px;
 }
 .response-chart-track > .negative {
   left: auto;
   right: 50%;
-  background: #ad5961;
+  background: var(--red);
 }
 .response-form {
   display: grid;
@@ -75,7 +75,7 @@
 }
 .response-form label {
   display: grid;
-  gap: 5px;
+  gap: 4px;
 }
 .response-form button {
   justify-self: start;
@@ -84,9 +84,9 @@
 .response-form select {
   width: 100%;
   min-width: 0;
-  padding: 9px;
+  padding: 8px;
   border: 1px solid var(--line);
-  border-radius: 7px;
+  border-radius: 8px;
   background: var(--surface);
   color: var(--ink);
 }
@@ -105,7 +105,7 @@
   margin-top: 10px;
 }
 .chat-markdown :is(h1, h2, h3, h4) {
-  margin: 14px 0 7px;
+  margin: 16px 0 8px;
   font-size: 1.15em;
 }
 .chat-markdown a {
@@ -114,14 +114,14 @@
 }
 .chat-markdown pre {
   overflow-x: auto;
-  border-radius: 9px;
-  padding: 14px;
-  background: #172438;
-  color: #e9eef7;
+  border-radius: 8px;
+  padding: 16px;
+  background: var(--ink);
+  color: var(--raised);
   white-space: pre;
 }
 .chat-markdown :not(pre) > code {
-  background: #edf1f6;
+  background: var(--raised);
   padding: 2px 4px;
   border-radius: 4px;
   font-size: 0.9em;
@@ -133,7 +133,7 @@
 }
 .chat-markdown :is(th, td) {
   border: 1px solid var(--line);
-  padding: 7px 10px;
+  padding: 8px 10px;
 }
 .chat-markdown blockquote {
   margin: 10px 0;

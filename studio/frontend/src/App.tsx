@@ -5,9 +5,7 @@ import {
   Building2,
   BookOpen,
   Box,
-  ChevronRight,
   ClipboardCheck,
-  Gauge,
   History,
   MessageSquare,
   GitBranch,
@@ -64,7 +62,6 @@ const groups = [
   },
   { label: 'System', links: [{ to: '/readiness', label: 'Readiness', icon: ShieldCheck }] },
 ];
-const links = groups.flatMap((group) => group.links);
 const ConversationsPage = lazy(() =>
   import('./pages/Conversations').then((module) => ({ default: module.ConversationsPage })),
 );
@@ -93,9 +90,6 @@ const SkillsPage = lazy(() =>
 export function App() {
   const location = useLocation();
   const query = useWorkspace();
-  const title =
-    links.find((link) => link.to === location.pathname)?.label ??
-    (location.pathname.startsWith('/agents/') ? 'Agents' : 'Workspace');
   return (
     <div className="app-shell">
       <button
@@ -109,18 +103,13 @@ export function App() {
       </button>
       <aside className="sidebar">
         <Link to="/" className="brand" aria-label="Agent Studio home">
-          <span className="brand-mark">
-            <Box size={26} strokeWidth={2.2} />
-          </span>
-          <span>
-            <strong>Agent Studio</strong>
-            <small>Developer workspace</small>
-          </span>
+          <Box size={20} strokeWidth={1.75} aria-hidden="true" />
+          <strong>Agent Studio</strong>
         </Link>
         <nav aria-label="Main navigation">
           {groups.map((group) => (
             <section className="sidebar-group" key={group.label} aria-label={group.label}>
-              <div className="sidebar-section-label">{group.label.toUpperCase()}</div>
+              <div className="sidebar-section-label">{group.label}</div>
               {group.links.map(({ to, label, icon: Icon }) => (
                 <NavLink
                   to={to}
@@ -129,42 +118,28 @@ export function App() {
                   aria-label={label}
                   className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`}
                 >
-                  <Icon size={19} />
+                  <Icon size={16} strokeWidth={1.5} aria-hidden="true" />
                   <span>{label}</span>
-                  {location.pathname === to && <ChevronRight className="nav-chevron" size={15} />}
                 </NavLink>
               ))}
             </section>
           ))}
         </nav>
-        <div className="sidebar-bottom">
-          <div className="sidebar-mode">
-            <Gauge size={19} />
-            <span>
-              <strong>Local workspace</strong>
-              <small>Agent management · v0.8</small>
-            </span>
-          </div>
-        </div>
-      </aside>
-      <div className="main-shell">
-        <header className="topbar">
-          <div className="breadcrumbs">
-            <span>Workspace</span>
-            <ChevronRight size={15} />
-            <strong>{title}</strong>
-          </div>
-          <div className="topbar-status">
-            <span
-              className={`status-dot ${query.isSuccess ? 'online' : query.isError ? 'offline' : 'pending'}`}
-            />
+        <div className="sidebar-bottom" role="status">
+          <span
+            className={`status-dot ${query.isSuccess ? 'online' : query.isError ? 'offline' : 'pending'}`}
+          />
+          <span className="sidebar-status">
             {query.isSuccess
               ? 'Connected locally'
               : query.isError
                 ? 'Backend unavailable'
                 : 'Connecting…'}
-          </div>
-        </header>
+          </span>
+          <code>v0.8</code>
+        </div>
+      </aside>
+      <div className="main-shell">
         <main id="main-content" tabIndex={-1} className="content">
           <Routes>
             <Route path="/" element={<Overview />} />

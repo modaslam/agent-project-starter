@@ -28,7 +28,6 @@ export function Agents() {
     <>
       <div className="page-heading">
         <div>
-          <span className="eyebrow">WORKSPACE / AGENTS</span>
           <h1>Agent library</h1>
           <p>Inspect the definitions and effective configurations in your workspace.</p>
         </div>

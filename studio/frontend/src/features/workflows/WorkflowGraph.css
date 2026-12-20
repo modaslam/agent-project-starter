@@ -2,7 +2,7 @@
   margin: 0;
   min-width: 0;
   border: 1px solid var(--line);
-  border-radius: 10px;
+  border-radius: 8px;
   background: var(--surface);
 }
 .workflow-graph-scroll {
@@ -28,19 +28,19 @@
 }
 .graph-node-ready {
   stroke: var(--accent);
-  fill: #f1f5ff;
+  fill: var(--accent-soft);
 }
 .graph-node-complete {
   stroke: var(--green);
-  fill: #ecfdf5;
+  fill: var(--green-soft);
 }
 .graph-node-attempted {
   stroke: var(--red);
-  fill: #fff1f2;
+  fill: var(--red-soft);
 }
 .graph-node-blocked {
   stroke: var(--amber);
-  fill: #fffbeb;
+  fill: var(--amber-soft);
 }
 .graph-role-draggable {
   cursor: grab;
@@ -60,16 +60,16 @@
 }
 .graph-role {
   font-size: 13px;
-  font-weight: 600;
+  font-weight: 500;
   fill: var(--ink);
 }
 .graph-agent,
 .graph-status {
-  font-size: 11px;
+  font-size: 12px;
   fill: var(--muted);
 }
 .workflow-graph figcaption {
-  padding: 10px 14px;
+  padding: 10px 16px;
   border-top: 1px solid var(--line);
   color: var(--muted);
   font-size: 12px;

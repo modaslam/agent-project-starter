@@ -1,9 +1,9 @@
 .collaboration-layout {
   display: grid;
   grid-template-columns: minmax(215px, 280px) minmax(0, 1fr);
-  gap: 18px;
+  gap: 20px;
   align-items: start;
-  margin-top: 18px;
+  margin-top: 20px;
 }
 .collaboration-members {
   display: grid;
@@ -19,7 +19,7 @@
   width: 100%;
   text-align: left;
   border: 1px solid var(--line);
-  border-radius: 9px;
+  border-radius: 8px;
   padding: 12px;
   background: var(--surface);
   color: var(--ink);
@@ -42,14 +42,14 @@
 }
 .collaboration-member small,
 .collaboration-session small {
-  margin-top: 3px;
+  margin-top: 4px;
   color: var(--muted);
   font-size: 12px;
 }
 .collaboration-member.selected,
 .collaboration-session.selected {
   border-color: var(--accent);
-  background: #f1f5ff;
+  background: var(--accent-soft);
 }
 .collaboration-handoff {
   background: var(--canvas);

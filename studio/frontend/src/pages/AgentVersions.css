@@ -1,7 +1,7 @@
 .version-history > summary {
   cursor: pointer;
   padding: 16px 20px;
-  font-weight: 650;
+  font-weight: 500;
 }
 
 .version-history > summary svg {
@@ -18,7 +18,7 @@
 .version-history-filters {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
-  gap: 14px;
+  gap: 16px;
 }
 
 .version-history-body > .button {
@@ -75,11 +75,11 @@
 }
 
 .version-line-added {
-  color: #145e37;
-  background: #e1f4e9;
+  color: var(--green);
+  background: var(--green-soft);
 }
 
 .version-line-removed {
-  color: #9f2017;
-  background: #fbe8e7;
+  color: var(--red);
+  background: var(--red-soft);
 }

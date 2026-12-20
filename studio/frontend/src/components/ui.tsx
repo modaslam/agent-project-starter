@@ -3,7 +3,6 @@ import {
   AlertTriangle,
   ArrowUpRight,
   CheckCircle2,
-  CircleDot,
   LoaderCircle,
   RefreshCw,
 } from 'lucide-react';
@@ -89,21 +88,16 @@ export function AgentTable({
             <tr key={agent.name}>
               <td>
                 <div className="agent-identity">
-                  <span className="agent-icon">
-                    <CircleDot size={20} />
-                  </span>
-                  <div>
-                    <strong>{agent.name}</strong>
-                    <small>
-                      {agent.source === 'builtin' ? 'Built-in definition' : 'Project definition'}
-                      {agent.version ? ` · v${agent.version}` : ''}
-                    </small>
-                  </div>
+                  <strong className="mono">{agent.name}</strong>
+                  <small>
+                    {agent.source === 'builtin' ? 'Built-in definition' : 'Project definition'}
+                    {agent.version ? ` · v${agent.version}` : ''}
+                  </small>
                 </div>
               </td>
               <td>
                 <span className="provider-label">{agent.provider ?? '—'}</span>
-                <small>
+                <small className={agent.model ? 'mono' : undefined}>
                   {agent.model ??
                     (agent.provider === 'demo' ? 'Scripted offline' : 'Model not displayed')}
                 </small>
