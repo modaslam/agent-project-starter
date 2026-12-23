@@ -137,7 +137,7 @@ function ConfigForm({
         </FormSection>
         <FormSection
           title="Execution limits"
-          description="These settings constrain runtime execution; Studio does not run the agent."
+          description="Studio runs are text-only and stop after 60 seconds at most. The command line uses all of these limits."
         >
           {limits.map((field) => (
             <Field label={field.label} key={field.key}>

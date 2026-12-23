@@ -6,13 +6,13 @@ Security fixes target the current default branch. Tagged snapshots and derived p
 
 ## Report a vulnerability
 
-Use this repository's GitHub **Security → Advisories → Report a vulnerability** route when private vulnerability reporting is enabled. Include the affected commit, a minimal synthetic reproduction, impact, and affected configuration. Do not include live credentials or personal data.
+Use this repository's GitHub **Security → Advisories → Report a vulnerability** route. Include the affected commit, a minimal synthetic reproduction, impact, and affected configuration. Do not include live credentials or personal data.
 
-If that private route is unavailable, open an issue titled “Request private security contact” with no exploit details or sensitive attachments. Ask the maintainer to enable private reporting before sharing details. No private reporting channel or response SLA is claimed until the repository owner configures one.
+If that option is not shown, open an issue titled “Request private security contact” with no exploit details or sensitive attachments. Wait for a private channel before sharing details. There is no guaranteed response time.
 
 ## Repository-owner setup
 
-Before public release, enable GitHub private vulnerability reporting and monitor its notifications. The source files cannot enable this account/repository setting. Configure branch protections and review the available secret-scanning/push-protection settings for your repository. See [GitHub readiness](docs/GITHUB.md).
+In your own repository, enable GitHub private vulnerability reporting and monitor its notifications. Configure branch protections and review the available secret-scanning/push-protection settings for your repository. See [GitHub readiness](docs/GITHUB.md).
 
 ## Trust boundaries
 

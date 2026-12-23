@@ -31,7 +31,7 @@ If you extracted an archive, initialize version control with `git init`, `git ad
 1. Fill `knowledge/project.md`: purpose, owners, actual code locations, setup/test commands, environments, access boundaries, and release requirements.
 2. Replace fictional fixtures with your own synthetic examples; keep live data and credentials outside Git.
 3. Review both example skills. Remove any you do not need. Add one skill per repeatable workflow, with explicit triggers, inputs, output, and failure behavior.
-4. Run `.venv/bin/python scripts/project.py sync` and then `.venv/bin/python scripts/project.py check`. The archive already contains generated Claude skill copies, so initial discovery does not depend on running sync.
+4. Run `.venv/bin/python scripts/project.py sync` and then `.venv/bin/python scripts/project.py check`. The repository already contains generated Claude skill copies, so initial discovery does not depend on running sync.
 5. Configure each user's chosen harness with least-privilege tool access and normal approval controls. This repository changes no global settings and installs no personal skills.
 6. Start a new session from the repository root. Verify the loaded instruction files and listed skills before evaluating behavior.
 7. Run all behavioral scenarios for each supported harness/model combination. Record exact versions/settings and score evidence in `evals/`.
@@ -86,7 +86,7 @@ Run sync/check and add positive, negative, and adversarial eval cases. If a gene
 
 ## Dependencies and CI
 
-The provided CI defines 15 jobs: Linux, macOS, and Windows against Python 3.11–3.15. Actions are pinned to reviewed commits; dependencies install with required hashes. Remote CI execution remains pending until upload. Once dependencies are added, use your chosen package manager's lockfile, install from that lock in CI, scan dependencies, and schedule updates. Do not add provider SDKs until the application needs them.
+The provided CI defines 15 jobs: Linux, macOS, and Windows against Python 3.11–3.15. Actions are pinned to reviewed commits; dependencies install with required hashes. Check that these jobs pass in your own repository after the first push. Once dependencies are added, use your chosen package manager's lockfile, install from that lock in CI, scan dependencies, and schedule updates. Do not add provider SDKs until the application needs them.
 
 ## Extend to other harnesses
 
@@ -98,7 +98,7 @@ Follow [GitHub readiness](GITHUB.md), [contribution guidance](../CONTRIBUTING.md
 
 ## Source-quality and agent definitions
 
-Run `.venv/bin/python scripts/quality.py` before committing (Windows: `.\.venv\Scripts\python.exe scripts/quality.py`). See [quality gates](QUALITY.md) and [agent definitions](AGENT_DEFINITIONS.md). The existing 15-job test matrix is joined by a separate Linux quality workflow; remote execution must be verified after pushing.
+Run `.venv/bin/python scripts/quality.py` before committing (Windows: `.\.venv\Scripts\python.exe scripts/quality.py`). See [quality gates](QUALITY.md) and [agent definitions](AGENT_DEFINITIONS.md). A separate Linux quality workflow runs alongside the 15-job test matrix.
 
 ## Agent scaffolding and readiness
 

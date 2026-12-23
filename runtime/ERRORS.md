@@ -36,4 +36,4 @@ A hint is not permission to replay a request, a guarantee that retry will succee
 
 Only bounded error-body JSON is inspected for a small recognized code set; the message is discarded. Request IDs must match the expected req_ identifier shape; other values are omitted. Provider request IDs are diagnostic references, not user/session identifiers. Observability may record the allowlisted error code but never the raw failure text.
 
-Official references: https://developers.openai.com/api/docs/guides/error-codes and https://platform.claude.com/docs/en/api/errors . Classification is offline-tested; live-provider acceptance is still pending.
+Official references: https://developers.openai.com/api/docs/guides/error-codes and https://platform.claude.com/docs/en/api/errors . Classification is tested with simulated failures, not live provider errors.

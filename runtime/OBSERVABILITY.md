@@ -54,7 +54,7 @@ The finish timestamp permits stale-job detection; a hard kill can leave an older
 
 Sinks fail open: one generic stderr warning is emitted per observer if a sink fails, and agent execution continues. No raw sink exception or path is logged. Closing the observer exports a snapshot and records ABORTED if no normal finish event occurred. A process crash/hard kill cannot guarantee a final event or metrics update. Offline configuration/credential failures before observer initialization and standalone memory-management operations are not currently instrumented.
 
-129 local tests include privacy filtering, disabled-sink silence, rotation bounds, fail-open behavior, provider failure logging, metrics formatting/values, and CLI stdout separation. External collector integration, live token accounting, distributed observability, and updated remote OS runs are not verified here.
+The offline tests cover privacy filtering, disabled-sink silence, rotation bounds, fail-open behavior, provider failure logging, metrics formatting/values, and CLI stdout separation. External collector integration, live token accounting, and distributed observability are not tested.
 
 References: https://prometheus.io/docs/instrumenting/exposition_formats/ and https://docs.python.org/3/library/logging.handlers.html .
 

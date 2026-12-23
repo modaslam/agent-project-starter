@@ -1,6 +1,6 @@
 # Local provider environment
 
-The project environment loader reads `.env` without executing shell code. By default, exported environment variables override file values, including empty values. Use Studio → Providers to set `OPENAI_API_KEY` or `ANTHROPIC_API_KEY`. Demo needs no key. Select a model in the agent configuration separately.
+Studio reads provider keys from the project's `.env` file without executing shell code. The runtime and judge commands do not read `.env`; export the variables in your shell for those. By default, exported environment variables override file values, including empty values. Use Studio → Providers to set `OPENAI_API_KEY` or `ANTHROPIC_API_KEY`. Demo needs no key. Select a model in the agent configuration separately.
 
 On **Providers**, you can save, replace, or remove the key Studio uses. When Studio inherits a system key, replacing it saves a project key and removing it disables the inherited key for Studio. **Use system key** restores the default priority. These project-level choices persist across Studio restarts and leave the operating system credential and other applications unaffected. Studio edits only the selected provider's assignments in `.env` and keeps keys write-only. Credential presence does not prove validity or model access.
 

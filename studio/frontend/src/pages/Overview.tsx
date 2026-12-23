@@ -103,8 +103,8 @@ export function Overview() {
               <Terminal size={16} strokeWidth={1.5} />
             </span>
             <div>
-              <strong>Run through the CLI</strong>
-              <p>Execution and evaluation remain in the shared runtime in this release.</p>
+              <strong>Run an agent</strong>
+              <p>Try a prompt in Playground, start a conversation, or use the command line.</p>
             </div>
           </div>
         </aside>

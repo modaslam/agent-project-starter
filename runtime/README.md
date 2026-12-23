@@ -50,7 +50,7 @@ For Claude, set `ANTHROPIC_API_KEY` and `AGENT_MODEL`, then run:
 .venv/bin/python -m runtime --provider claude "Investigate payment-api using the synthetic diagnostic tool."
 ```
 
-Replace `.venv/bin/python` with `.\.venv\Scripts\python.exe` on Windows. Choose a tool-capable model ID available to your API account; no model is hardcoded. `--model MODEL_ID` overrides AGENT_MODEL. Environment variables are read directly; `.env` files are not automatically loaded. Never put keys in command-line arguments or Git. Paid provider usage may apply. No live API requests were made while building this patch.
+Replace `.venv/bin/python` with `.\.venv\Scripts\python.exe` on Windows. Choose a tool-capable model ID available to your API account; no model is hardcoded. `--model MODEL_ID` overrides AGENT_MODEL. These commands read exported environment variables only, not `.env` files. Never put keys in command-line arguments or Git. Paid provider usage may apply.
 
 Optional explicit workflow loading:
 
@@ -63,7 +63,7 @@ The application loads the configured instructions_file (default `runtime/agent.m
 ## Runtime behavior and extension points
 
 - `providers.py` translates provider-specific request/result formats. Keys stay in HTTP headers. Endpoints are fixed; redirects are rejected. HTTP retries are disabled. Responses are capped at 2 MB; generated output defaults to 2048 tokens per call (configurable with max_output_tokens).
-- `agent.py` owns the loop and a single read-only tool allowlist. It validates arguments independently of model schemas. No shell, arbitrary filesystem tool, write operation, or live business endpoint is exposed.
+- `agent.py` owns the loop and dispatches only the tools registered for the selected agent. It validates arguments independently of model schemas. The included tools are a read-only diagnostic fixture and an optional public webpage reader. No shell, arbitrary filesystem tool, write operation, or live business endpoint is exposed.
 - Defaults: three tool rounds, eight tool calls, and a 90-second checked deadline. CLI flags `--max-rounds`, `--max-calls`, and `--deadline` override these. A model can return a final answer after the last tool round; another tool request is detected as BUDGET_EXHAUSTED and is not executed. Whole batches are checked before execution.
 - JSON results expose terminal status, text, tool counts, and provider usage. Non-completion exits nonzero. Model truncation is INCOMPLETE. Duplicate call IDs are rejected. Provider/transport errors do not print response bodies or keys.
 - Persistence is optional: `none` (default), process-local `memory`, or durable `sqlite`. Sessions, checkpoints, and explicitly saved facts are configurable; see [state configuration](STATE.md). Streaming, automatic retry, retrieval indexing, HTTP serving, and cross-provider session migration remain outside this implementation.
