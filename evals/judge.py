@@ -60,7 +60,8 @@ def nonempty(value: Any, limit: int) -> bool:
 
 
 def number(value: Any, minimum: float, maximum: float) -> bool:
-    return type(value) in (int, float) and math.isfinite(value) and minimum <= value <= maximum
+    # Check the range first: isfinite() overflows on integers too large for a float.
+    return type(value) in (int, float) and minimum <= value <= maximum and math.isfinite(value)
 
 
 def config(raw: Any) -> dict[str, Any]:
@@ -277,6 +278,18 @@ def evaluate(
                 client = factory(c, job, env)
                 calls += 1
                 turn = client.next([], min(c["request_timeout"], remaining))
+                # Record billed tokens even when the reply turns out to be unusable.
+                record["usage"] = (
+                    {
+                        k: v
+                        for k, v in turn.usage.items()
+                        if k in ("input_tokens", "output_tokens", "total_tokens")
+                        and type(v) is int
+                        and v >= 0
+                    }
+                    if isinstance(turn.usage, dict)
+                    else {}
+                )
                 if clock() >= end:
                     record.update(status="ERROR", error="DEADLINE")
                 else:
@@ -290,20 +303,9 @@ def evaluate(
                         else "PASS"
                     )
                     record.update(status=status, results=rows)
-                    record["usage"] = (
-                        {
-                            k: v
-                            for k, v in turn.usage.items()
-                            if k in ("input_tokens", "output_tokens", "total_tokens")
-                            and type(v) is int
-                            and v >= 0
-                        }
-                        if isinstance(turn.usage, dict)
-                        else {}
-                    )
             except ProviderError as exc:
                 record.update(status="ERROR", error=exc.code.value)
-            except (ValueError, TypeError, KeyError, AttributeError, OSError):
+            except (ValueError, TypeError, KeyError, AttributeError, OSError, RecursionError):
                 record.update(status="ERROR", error="INVALID_JUDGE_RESPONSE")
         records.append(record)
     statuses = {r["status"] for r in records}
