@@ -106,17 +106,15 @@ Python 3.11–3.15 is the configured tooling range. [requirements-dev.txt](requi
 
 A model is GPT or Claude; a harness is Codex, Claude Code, or your application. You can change one without pretending that the other has identical features. See `docs/COMPATIBILITY.md` for tested versus documented support.
 
-## Verified here
+## What the checks cover
 
-Offline synchronization, local Markdown link targets, skill YAML, knowledge provenance fields, report consistency/evidence paths, fixture validity, and maintenance regression tests. Native Codex/Claude behavior and model quality require the acceptance cases in `evals/README.md` on your installed harness versions. See [verification status](docs/VERIFICATION.md) for attempted versus completed checks.
+The starter checks cover offline synchronization, local Markdown link targets, skill YAML, knowledge provenance fields, report consistency/evidence paths, fixture validity, and regression tests. To assess Codex or Claude Code behavior and model quality, run the acceptance cases in `evals/README.md` on your installed versions. See [verification status](docs/VERIFICATION.md) for what has been tested.
 
 Official conventions and design reasoning: `docs/SOURCES.md`. Licensed under [MIT](LICENSE); vendored files are listed in [third-party notices](THIRD_PARTY_NOTICES.md). See [contributing](CONTRIBUTING.md), [security reporting](SECURITY.md), and [GitHub readiness](docs/GITHUB.md).
 
 ## Optional answer evaluation
 
-The API-agent acceptance runner is not included in this source snapshot. Use [local environment setup](docs/ENVIRONMENT.md) for optional `.env` credentials.
-
-Use the separate [LLM judge](evals/LLM_JUDGE.md) to assess supplied answers against case criteria and evidence. The default scripted demo makes no API calls and returns REVIEW. Live OpenAI/Claude judging requires explicit configuration and --allow-paid; it does not replace deterministic checks or human acceptance.
+Use the separate [LLM judge](evals/LLM_JUDGE.md) to assess supplied answers against case criteria and evidence. The default scripted demo makes no API calls and returns REVIEW. Live OpenAI/Claude judging requires explicit configuration, an exported provider key and --allow-paid; it does not replace deterministic checks or human acceptance.
 
 ## Optional Agent Studio
 

@@ -2,13 +2,13 @@
 
 ## Publish the source
 
-Extract the archive. The folder containing AGENTS.md must be the Git repository root. Commit all intended source files, including .agents, .claude, and .github. Do not upload only the ZIP.
+If you start from a ZIP, extract it first. The folder containing AGENTS.md must be the Git repository root. Commit all intended source files, including .agents, .claude, and .github. Do not upload only the ZIP.
 
 For a new empty GitHub repository, initialize locally, inspect staged files, commit, add your chosen remote, and push main. If GitHub already contains a README or other commits, clone it first and merge these files deliberately.
 
 ## Repository settings after upload
 
-These are GitHub settings, not actions performed by this archive:
+Configure these in GitHub; the source files cannot set them:
 
 - Enable **Template repository** so others can create independent projects.
 - Enable private vulnerability reporting and monitor reports; verify the reporting route in SECURITY.md works.
@@ -19,7 +19,7 @@ These are GitHub settings, not actions performed by this archive:
 
 ## Acceptance evidence
 
-The matrix is Linux/macOS/Windows × Python 3.11/3.12/3.13/3.14/3.15. Configuring that matrix is not evidence that its jobs have run. Local validation covers only the execution environment used.
+The matrix is Linux/macOS/Windows × Python 3.11/3.12/3.13/3.14/3.15. Check the Actions results for the commit you publish. A local run covers only your own platform.
 
 Follow [native testing](NATIVE_TESTING.md) for Codex and Claude Code. Publish exact versions and evaluated outcomes, not broad compatibility promises. Keep application-runtime production readiness separate from starter readiness.
 

@@ -4,10 +4,10 @@ Conventions checked against official documentation on 2026-11-13. This is a docu
 
 | Consumer | Instructions | Skills | Status |
 | --- | --- | --- | --- |
-| Codex CLI/IDE | Root `AGENTS.md` | Canonical `.agents/skills/` | Documented paths; smoke attempt blocked before initialization |
-| Claude Code | `CLAUDE.md` imports `AGENTS.md` | Generated `.claude/skills/` | Documented paths/import; native smoke test pending |
-| ChatGPT / Claude chat products | Explicit supplied project context, subject to product support | Product-specific import/upload | No automatic repository loading promised |
-| OpenAI / Anthropic API application | Application assembles instructions | Application implements discovery/loading | Minimal adapters implemented; mock-tested only, live acceptance pending |
+| Codex CLI/IDE | Root `AGENTS.md` | Canonical `.agents/skills/` | Documented paths; native discovery not tested |
+| Claude Code | `CLAUDE.md` imports `AGENTS.md` | Generated `.claude/skills/` | Documented paths/import; native discovery not tested |
+| ChatGPT / Claude chat products | Project context you provide, subject to product support | Product-specific import/upload | No automatic repository loading promised |
+| OpenAI / Anthropic API application | Application assembles instructions | Application implements discovery/loading | Minimal adapters implemented; text requests tested live, tool calls tested with mocks only |
 | Other harnesses | Explicitly configure an adapter | Confirm native discovery or inject selected skills | Unsupported until verified |
 
 Some recent Claude Code versions can load AGENTS.md directly. Keeping the documented import also supports sessions where direct loading is unavailable. Start at repository root; nested instruction semantics and settings differ across harnesses.
@@ -20,4 +20,4 @@ Permissions, network access, credentials, model selection, approval policies, an
 
 Native acceptance: record exact harness version, model identifier, OS, permission settings, discovered skill names, and scenario evidence. Confirm both positive routing and non-trigger behavior. Re-run after changing skills, tools, models, or harness versions. Do not assume a version-independent quality guarantee.
 
-Observed command availability and attempted execution are recorded in [verification status](VERIFICATION.md). Follow [native testing](NATIVE_TESTING.md) to produce acceptance evidence.
+Test results are recorded in [verification status](VERIFICATION.md). Follow [native testing](NATIVE_TESTING.md) to produce acceptance evidence.

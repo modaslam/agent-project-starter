@@ -1,6 +1,6 @@
 # Agent Project Starter — portable project context
 
-Last updated: 2026-11-29
+Last updated: 2026-12-23
 Scope: reusable starter architecture and continuation guide
 License: MIT
 
@@ -37,9 +37,9 @@ The starter implements repository maintenance, validation, and a minimal executa
 | Tooling | scripts/ and tests/ | Deterministic validation, adapter synchronization, dependency locking, and regression tests |
 | Runtime and guidance | runtime/README.md | Minimal executable API agent and remaining production requirements |
 
-## Complete checked-in file map
+## Core file map
 
-All paths are relative to the repository root. The generated Claude copies are committed so native discovery does not depend on running synchronization after every clone.
+This map covers the starter and the command-line runtime. See the [Studio layout](studio/README.md#layout) for Studio, and run `git ls-files` for every tracked file. All paths are relative to the repository root. The generated Claude copies are committed so native discovery does not depend on running synchronization after every clone.
 
 | File | Role |
 | --- | --- |
@@ -65,7 +65,7 @@ All paths are relative to the repository root. The generated Claude copies are c
 | [docs/NATIVE_TESTING.md](docs/NATIVE_TESTING.md) | Native harness acceptance procedure. |
 | [docs/SETUP.md](docs/SETUP.md) | Environment setup, adoption, and skill authoring. |
 | [docs/SOURCES.md](docs/SOURCES.md) | Official convention references. |
-| [docs/VERIFICATION.md](docs/VERIFICATION.md) | Observed results and unrun checks. |
+| [docs/VERIFICATION.md](docs/VERIFICATION.md) | What has been tested and what has not. |
 | [docs/decisions/0001-portable-context.md](docs/decisions/0001-portable-context.md) | Architecture rationale and tradeoffs. |
 | [evals/README.md](evals/README.md) | Manual evaluation and evidence handling. |
 | [evals/cases.json](evals/cases.json) | Six behavioral scenarios with criterion lists. |
@@ -169,22 +169,9 @@ Run `sync` after skill edits, then `check`. The dependency-refresh command is `p
 - Reports must contain every current case/criterion, consistent outcome status, and existing nonempty local evidence for scored results. Executed runs need exact commit, model, harness/version, permissions, timestamp, and OS. Transcript authenticity and score correctness still require review.
 - Offline regression tests verify tooling behavior. They do not execute a model or establish production runtime safety.
 
-## Verification snapshot
+## Verification status
 
-As of this guide's update:
-
-| Surface | State |
-| --- | --- |
-| Offline tests | 182 core tests passed locally on Linux in Phase 10; automated live acceptance and remote OS jobs pending |
-| Optional Studio | Phase 19 adds persisted workflow layouts and graph-based role inspection to human-directed Collaboration. Remote Studio matrix and live-provider verification pending. |
-| Extracted archive | Successfully checked after packaging the preceding readiness changes; rechecked when this guide is packaged |
-| Remote CI | 15 starter jobs configured: Linux/macOS/Windows × Python 3.11/3.12/3.13/3.14/3.15; execution pending upload |
-| Codex native test | CLI 0.167.0-alpha.4 available; initialization failed due to read-only harness state location, before discovery |
-| Claude Code native test | CLI unavailable here; not run |
-| Full native behavioral suite | Not run; no pass claims |
-| GitHub publication/settings | Not performed from this conversation; no repository URL supplied |
-
-This is a dated snapshot. Recheck docs/VERIFICATION.md, the current Git commit and working tree, remote CI, and native evidence before relying on it in a later project.
+See [verification status](docs/VERIFICATION.md) for test results, CI runs, live-provider checks, and what has not been tested. Recheck the current commit and its CI runs before relying on it.
 
 ## Security and runtime boundaries
 
@@ -196,9 +183,9 @@ For an eventual API application, runtime/README.md describes provider-neutral bo
 
 ## GitHub adoption and next steps
 
-The source archive includes MIT licensing, contributor/security policies, a PR template, dependency update configuration, and CI. Upload extracted source at the Git root, including the hidden harness and workflow directories.
+The repository includes MIT licensing, contributor/security policies, a PR template, dependency update configuration, and CI. Keep the hidden harness and workflow directories at the Git root.
 
-Repository settings still require action after creation: template mode, private vulnerability reporting, branch protections/review rules where available, and review of available secret-scanning controls. Confirm remote jobs run successfully before claiming cross-platform verification. Native acceptance requires the installed harness and authorized account on the user's machine.
+A new repository needs its own GitHub settings: template mode, private vulnerability reporting, branch protections/review rules where available, and secret-scanning controls. See [GitHub readiness](docs/GITHUB.md). Native acceptance requires an installed harness and an authorized account.
 
 For each derived project, fill in knowledge/project.md with actual purpose, owners, application entry points, dependencies, test commands, data policy, environments, authorized operations, and release requirements. Replace synthetic examples deliberately; do not invent configured services or deployed functionality.
 
@@ -212,7 +199,7 @@ When the new conversation needs implementation details, share the current reposi
 
 ## Execute an individual agent
 
-Use the virtual-environment interpreter with `-m runtime --provider demo` for the offline demonstration. For API runs select `--provider openai` or `--provider claude`, configure the corresponding API key and AGENT_MODEL environment variable, and supply a prompt. See runtime/README.md for exact platform commands, explicit skill loading, limitations, and extension points. The separate acceptance project has user-reported OpenAI live evidence; automated live and Claude validation remain pending.
+Use the virtual-environment interpreter with `-m runtime --provider demo` for the offline demonstration. For API runs select `--provider openai` or `--provider claude`, configure the corresponding API key and AGENT_MODEL environment variable, and supply a prompt. See runtime/README.md for exact platform commands, explicit skill loading, limitations, and extension points.
 
 ## Configurable persistence and explicit facts
 
@@ -238,15 +225,15 @@ Optional judging uses `python -m evals.judge` with separate config, cases, and s
 
 Judge source: evals/judge.py; config: evals/judge-config.example.json; input: evals/judge-input.example.json; offline tests: tests/test_judge.py. Pyright includes evals/.
 
-Acceptance automation was previously described in a separate acceptance repository; `evals.acceptance`, `evals/runtime-cases.json`, `docs/ACCEPTANCE.md` and `tests/test_acceptance.py` are not included in this source snapshot. [Local environment configuration](docs/ENVIRONMENT.md) is implemented in runtime/environment.py with exported variables overriding `.env`; init ignores local credentials. User-reported manual OpenAI and judge live results were observed in the separate acceptance repository; automated live runs remain pending.
+Studio reads provider keys from `.env` through runtime/environment.py, with exported variables taking priority by default; see [local environment configuration](docs/ENVIRONMENT.md). The runtime and judge commands read exported variables only.
 
 Optional [Agent Studio](studio/README.md) lives under studio/. Its FastAPI backend (studio/backend/) reuses runtime definitions, initializer, configuration and doctor, serving the built React frontend (studio/frontend/). Node 24.15+ within 24.x and optional hash-locked Python dependencies are needed only for Studio. Launch with `python -m studio.backend` after building with `npm run build --prefix studio/frontend`; verify with `python -m studio.check`. API schema/type generation is checked; the core CLI does not import Studio. Phase 2 adds scoped local create/save operations with an ephemeral token, browser origin checks and optimistic revisions, reusable forms, and readiness completion timing. See [ADR 0002](docs/decisions/0002-agent-studio.md) for release boundaries and architecture.
 
 Phase 3 adds Providers with write-only local OpenAI/Claude keys managed through `studio/backend/credentials.py` and the existing scoped API. Saving or removing an inherited credential records an explicit project-level override for Studio. The Providers page can restore inherited credential priority. See [local environment](docs/ENVIRONMENT.md) for precedence, persistence and trust boundaries.
 
-Phase 4 adds `studio/backend/playground.py` and the Playground page: effective configuration review, explicit paid consent, single-turn existing runtime execution with no tool dispatch, one in-flight slot, cooperative cancellation and a bounded in-memory result/event projection. Run history, memory retrieval and tool-enabled execution are not exposed through Studio. Phase 5 adds `studio/backend/knowledge.py` and the Knowledge page: bounded, revision-checked notes in `.agent-state/studio-knowledge/NAME.json`, local lexical retrieval and explicit excerpt transfer into the editable prompt. No automatic model context injection or remote embeddings. Phase 6 adds the Workflows page and reusable read-only diagram component, using existing workspace metadata and recorded Playground events. No execution or configuration mutation is performed by the diagrams.
+Phase 4 adds `studio/backend/playground.py` and the Playground page: effective configuration review, explicit paid consent, single-turn existing runtime execution with no tool dispatch, one in-flight slot, cooperative cancellation and a bounded in-memory result/event projection. Memory retrieval and tool-enabled execution are not exposed through Studio. Phase 5 adds `studio/backend/knowledge.py` and the Knowledge page: bounded, revision-checked notes in `.agent-state/studio-knowledge/NAME.json`, local lexical retrieval and explicit excerpt transfer into the editable prompt. No automatic model context injection or remote embeddings. Phase 6 adds the Workflows page and reusable read-only diagram component, using existing workspace metadata and recorded Playground events. No execution or configuration mutation is performed by the diagrams.
 
-Phase 7 adds `studio/backend/evaluation.py` and the Evaluations page: read-only `evals/cases.json` catalog, human criterion scoring with inline evidence, shared outcome semantics, and immutable local snapshots under `.agent-state/studio-evaluations/`. These are not canonical acceptance reports, and no agent or model judge is launched by the dashboard.
+Phase 7 adds `studio/backend/evaluation.py` and the Evaluations page: read-only `evals/cases.json` catalog, human criterion scoring with inline evidence, shared outcome semantics, and immutable local snapshots under `.agent-state/studio-evaluations/`. These are not canonical acceptance reports, and saving a review launches no agent or model judge.
 
 Phase 8 adds `studio/backend/history.py` and History UI using the existing SQLiteStore in `.agent-state/studio-runs.sqlite3`. Terminal Playground results and prompts survive restarts, with 90-day retention, 200-record capacity, confirmed deletion, filtered metrics and historical execution diagrams. No active-run recovery or automatic memory retrieval. Existing evaluation and knowledge storage is unchanged.
 
@@ -262,7 +249,7 @@ Phase 11.1 extends `studio/backend/conversations.py` and the Conversations page 
 
 Phase 11.2 redesigns the Conversations frontend around an independent scrollable timeline and persistent composer, searchable active/archived list, URL-selected thread, responsive list/chat navigation, optimistic submitted-message display, and collapsed per-turn telemetry. Markdown rendering uses pinned `react-markdown` and `remark-gfm` dependencies on the lazy-loaded route; raw HTML and remote image loading are disabled. Management and import controls are opened on demand. The existing API, SQLite records, live-request approval and no-tool execution boundaries remain unchanged.
 
-Phase 13 introduces `response_format` (markdown by default, structured opt-in) in the existing editable agent config and revision-bound run plan. The shared `studio/backend/presentation.py` supplies versioned JSON instructions and a synthetic demo. The React `AgentResponse` component validates the closed contract in `structuredResponse.ts` and renders report sections, cards, tables, charts and local forms in Conversations, Playground and read-only History. The original response string and format are saved with run telemetry; older records default to Markdown without migration. Form submit transfers values into an editable draft, not a provider call; a new approved request is needed for live inference. OpenUI was evaluated and deferred to a potential Phase 16 renderer adapter; no dependency, external gateway or tool execution was added. See [Studio presentation](studio/README.md#phase-13--structured-and-interactive-responses).
+Phase 13 introduces `response_format` (markdown by default, structured opt-in) in the existing editable agent config and revision-bound run plan. The shared `studio/backend/presentation.py` supplies versioned JSON instructions and a synthetic demo. The React `AgentResponse` component validates the closed contract in `structuredResponse.ts` and renders report sections, cards, tables, charts and local forms in Conversations, Playground and read-only History. The original response string and format are saved with run telemetry; older records default to Markdown without migration. Form submit transfers values into an editable draft, not a provider call; a new approved request is needed for live inference. It adds no dependency, external gateway or tool execution. See [Studio presentation](studio/README.md#phase-13--structured-and-interactive-responses).
 
 Phase 14 adds `studio/backend/collaboration.py` and the Collaboration page with durable local sessions, two to four named roles, responsibilities and independent revision-bound text contributions. Each role has at most one explicit attempt. Peer excerpts are manually selected, reviewed and transferred into editable drafts with source attribution; they are not automatically injected. Reuse the existing Playground preparation, provider adapters, zero-tool text helper, paid-request approval, response renderer and execution diagrams. Store terminal records (and pre-dispatch interrupted markers) independently in `.agent-state/studio-collaboration.sqlite3` using the existing SQLite adapter; no migration of existing databases. Independent roles can be completed in any order, but calls are serialized and there is no automatic scheduling or parallel inference. See [Studio collaboration](studio/README.md#phase-14--human-directed-multi-agent-collaboration).
 
@@ -309,7 +296,7 @@ Status: Phase 24 completes the current roadmap with workspace import and export.
 | Phase | Goal | Planned scope |
 | --- | --- | --- |
 | 12.1 | Direct automated judging (implemented) | Explicitly evaluate supplied and saved responses using the existing judge abstraction; persist criterion-level results and explanations alongside manual reviews; require approval for live inference. |
-| 13 | Structured and interactive responses (implemented) | Optional provider-independent versioned JSON report, card, table, chart and form rendering; safe fallback; local draft staging; OpenUI evaluated and deferred. |
+| 13 | Structured and interactive responses (implemented) | Optional provider-independent versioned JSON report, card, table, chart and form rendering; safe fallback; local draft staging. |
 | 14 | Multi-agent collaboration (implemented) | Human-directed specialist roles, ordered or independent text contributions, producer–reviewer handoffs, individual traces and per-request paid approval for benign tasks. Requests are serialized; parallel inference is deferred. |
 | 15 | Visual workflow configuration (implemented) | Visual editor and inspector for bounded benign collaboration workflows, four presets, validated dependencies, readiness and reusable configurations. Explicit contributions and reviewed handoffs only. |
 | 16 | Streaming and execution controls (implemented) | Provider SSE text streaming, incremental Markdown, inert structured previews, execution progress, cooperative cancellation and interrupted-request recovery. |
