@@ -125,6 +125,58 @@ class EvaluationsApiTests(StudioApiTestCase):
         self.assertEqual(activity[0]["input_tokens"], 15)
         self.assertEqual(activity[0]["output_tokens"], 5)
 
+    async def test_judge_refuses_a_price_the_user_did_not_approve(self):
+        headers = await self.headers()
+        suite = (await self.client.get("/api/v1/evaluations/cases", headers=headers)).json()
+        case = suite["cases"][0]
+        (self.root / ".env").write_text("OPENAI_API_KEY=fixture-judge-key\n", encoding="utf-8")
+        pricing = (await self.client.get("/api/v1/analytics", headers=headers)).json()["pricing"]
+        choice = {"case_id": case["id"], "provider": "openai", "model": "fixture-model"}
+
+        async def set_price(revision, rate):
+            saved = await self.client.put(
+                "/api/v1/analytics/pricing",
+                headers=headers,
+                json={
+                    "revision": revision,
+                    "prices": [
+                        {
+                            "provider": "openai",
+                            "model": "fixture-model",
+                            "input_per_million": rate,
+                            "output_per_million": rate,
+                        }
+                    ],
+                },
+            )
+            self.assertEqual(saved.status_code, 200, saved.text)
+            return saved.json()["revision"]
+
+        revision = await set_price(pricing["revision"], 1.0)
+        plan = await self.client.post(
+            "/api/v1/evaluations/judge/plan", headers=headers, json=choice
+        )
+        await set_price(revision, 100.0)
+        body = {
+            **choice,
+            "suite_revision": suite["revision"],
+            "subject": "Fixture",
+            "answer": "Supplied answer",
+            "approve_paid": True,
+            "approved_cost": plan.json()["cost"],
+        }
+        with patch("evals.judge.OpenAIProvider") as factory:
+            changed = await self.client.post(
+                "/api/v1/evaluations/judge", headers=headers, json=body
+            )
+            missing = await self.client.post(
+                "/api/v1/evaluations/judge", headers=headers, json={**body, "approved_cost": None}
+            )
+        for response in (changed, missing):
+            self.assertEqual(response.status_code, 409, response.text)
+            self.assertIn("price changed", response.json()["detail"])
+        factory.assert_not_called()
+
     async def test_evaluation_manual_review_and_snapshot(self):
         headers = await self.headers()
         endpoint = "/api/v1/evaluations/reviews"

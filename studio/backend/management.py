@@ -55,6 +55,13 @@ def reject_credentials(value: str, env: Mapping[str, str]) -> None:
         )
 
 
+def redact(value: str, env: Mapping[str, str]) -> str:
+    """Hide saved keys in stored text, which may predate the key."""
+    for secret in sorted(provider_secrets(env), key=len, reverse=True):
+        value = value.replace(secret, "[redacted]")
+    return value
+
+
 def validate_model(model: str | None, env: Mapping[str, str]) -> None:
     if model is not None and (safe_label(model, env) is None or model.startswith(("sk-", "sk_"))):
         raise ManagementError("Enter a model identifier, not a credential or free-form value")

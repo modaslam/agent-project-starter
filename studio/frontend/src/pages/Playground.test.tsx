@@ -68,6 +68,27 @@ describe('Playground', () => {
     });
   });
 
+  it('says that an Ollama agent runs a real local model', async () => {
+    vi.mocked(getPlaygroundRun).mockResolvedValue({ run: null });
+    vi.mocked(getPlaygroundPlan).mockImplementation(async (agent) => ({
+      agent,
+      provider: 'ollama',
+      model: 'fixture:latest',
+      ready: true,
+      revision: 'a'.repeat(64),
+      response_format: 'markdown',
+      max_output_tokens: 2048,
+      max_context_bytes: 65536,
+      deadline_seconds: 60,
+      request_timeout_seconds: 30,
+    }));
+    renderStudio('/playground');
+    expect(
+      await screen.findByText(/runs the installed Ollama model on this computer/),
+    ).toBeTruthy();
+    expect(screen.queryByText(/does not perform inference/)).toBeNull();
+  });
+
   it('stages structured Playground forms without sending and invalidates paid consent', async () => {
     vi.mocked(getPlaygroundPlan).mockImplementation(async (agent) => ({
       agent,

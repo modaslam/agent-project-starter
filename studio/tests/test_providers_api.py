@@ -122,6 +122,18 @@ class ProvidersApiTests(StudioApiTestCase):
             self.assertEqual(restored.json()["providers"][1]["source"], "exported")
             self.assertEqual(exported["OPENAI_API_KEY"], "synthetic-inherited-key")
 
+    async def test_placeholder_key_is_rejected(self):
+        headers = await self.headers()
+        initial = (await self.client.get("/api/v1/providers", headers=headers)).json()
+        rejected = await self.client.put(
+            "/api/v1/providers/openai",
+            headers=headers,
+            json={"revision": initial["revision"], "credential": "test"},
+        )
+        self.assertEqual(rejected.status_code, 422)
+        self.assertIn("too short", rejected.json()["detail"])
+        self.assertFalse((self.root / ".env").exists())
+
     async def test_provider_file_creation_and_invalid_env(self):
         headers = await self.headers()
         path = self.root / ".env"

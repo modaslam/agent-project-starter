@@ -144,6 +144,7 @@ class ErrorTests(unittest.TestCase):
         for failure in (
             http.client.IncompleteRead(b"PRIVATE", 10),
             http.client.BadStatusLine("PRIVATE"),
+            ConnectionResetError("PRIVATE"),
         ):
             with self.subTest(type(failure).__name__):
                 error = self.invoke(failure)
@@ -191,6 +192,24 @@ class ErrorTests(unittest.TestCase):
         with self.assertRaises(ProviderError) as caught:
             provider.next([], 1)
         self.assertEqual(caught.exception.code, ErrorCode.INVALID_RESPONSE)
+
+    def test_failed_openai_reply_is_a_provider_error_that_can_be_resumed(self):
+        for error, code in (
+            ({"code": "server_error", "message": "PRIVATE"}, "PROVIDER_UNAVAILABLE"),
+            ({"code": "insufficient_quota", "message": "PRIVATE"}, "QUOTA_EXCEEDED"),
+            (None, "PROVIDER_UNAVAILABLE"),
+        ):
+            with self.subTest(code=code, error=error):
+                reply = {"status": "failed", "output": [], "error": error}
+                states = []
+                provider = OpenAIProvider(
+                    "fake", "model", "rules", "prompt", [], lambda *args, reply=reply: reply
+                )
+                result = run(provider, checkpoint=lambda state: states.append(state["phase"]))
+                self.assertEqual(result["status"], "PROVIDER_ERROR")
+                self.assertEqual(result["error"]["code"], code)
+                self.assertNotIn("PRIVATE", json.dumps(result))
+                self.assertNotEqual(states[-1], "blocked")
 
     def test_missing_claude_envelope_is_rejected(self):
         provider = ClaudeProvider("fake", "model", "rules", "prompt", [], lambda *args: {})

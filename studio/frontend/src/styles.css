@@ -20,6 +20,8 @@
   --hover: #ececee;
   --line: #e7e7e9;
   --line-strong: #cfcfd3;
+  /* Field borders need 3:1 contrast to be visible as controls. */
+  --field: #85858b;
   --ink: #171717;
   --secondary: #525252;
   --muted: #6b6b70;
@@ -570,7 +572,7 @@ button.text-link {
   display: flex;
   align-items: center;
   gap: 8px;
-  border: 1px solid var(--line-strong);
+  border: 1px solid var(--field);
   border-radius: 8px;
   padding: 8px 12px;
   font-size: 13px;
@@ -644,7 +646,7 @@ button.text-link {
   display: block;
   width: 100%;
   min-height: 40px;
-  border: 1px solid var(--line-strong);
+  border: 1px solid var(--field);
   color: var(--ink);
   background: var(--surface);
   padding: 8px 10px;
@@ -850,7 +852,7 @@ button.text-link {
   line-height: 1.5;
 }
 .form-field :is(input, select, textarea) {
-  border: 1px solid var(--line-strong);
+  border: 1px solid var(--field);
   border-radius: 8px;
   background: var(--surface);
   color: var(--ink);

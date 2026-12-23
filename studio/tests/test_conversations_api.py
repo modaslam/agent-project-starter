@@ -57,6 +57,12 @@ class ConversationsApiTests(StudioApiTestCase):
                 self.assertEqual(progress["surface"], "conversation")
                 self.assertEqual(progress["owner"], thread["id"])
                 self.assertEqual(progress["response"], "Live draft")
+                # Reopening the conversation must show the running turn, not wait for its reply.
+                async with asyncio.timeout(2):
+                    reopened = await self.client.get(path, headers=headers)
+                running = reopened.json()["runs"][0]
+                self.assertEqual(running["prompt"], "Draft")
+                self.assertEqual(running["run"]["run_id"], progress["run_id"])
                 cancelled = await self.client.post(
                     "/api/v1/live/cancel", headers=headers, json={"run_id": progress["run_id"]}
                 )
@@ -224,3 +230,35 @@ class ConversationsApiTests(StudioApiTestCase):
             ],
         )
         self.assertEqual(requests[1]["tools"], [])
+
+    async def test_saved_key_in_one_conversation_does_not_lock_the_others(self):
+        headers = await self.headers()
+        endpoint = "/api/v1/conversations"
+        ids = []
+        for title in ("Ordinary", "About fixture-key"):
+            created = await self.client.post(
+                endpoint, headers=headers, json={"agent": "text-assistant", "title": title}
+            )
+            self.assertEqual(created.status_code, 201, created.text)
+            ids.append(created.json()["id"])
+        (self.root / ".env").write_text("OPENAI_API_KEY=fixture-key\n", encoding="utf-8")
+        listing = await self.client.get(endpoint, headers=headers)
+        self.assertEqual(listing.status_code, 200, listing.text)
+        self.assertEqual(
+            {item["title"] for item in listing.json()["threads"]}, {"Ordinary", "About [redacted]"}
+        )
+        detail = await self.client.get(f"{endpoint}/{ids[1]}", headers=headers)
+        self.assertEqual(detail.status_code, 200, detail.text)
+        self.assertNotIn("fixture-key", detail.text)
+        deleted = await self.client.post(
+            f"{endpoint}/{ids[1]}/change",
+            headers=headers,
+            json={
+                "action": "delete",
+                "revision": detail.json()["revision"],
+                "confirmation": "About [redacted]",
+            },
+        )
+        self.assertLess(deleted.status_code, 300, deleted.text)
+        remaining = (await self.client.get(endpoint, headers=headers)).json()["threads"]
+        self.assertEqual([item["title"] for item in remaining], ["Ordinary"])

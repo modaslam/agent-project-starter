@@ -14,6 +14,7 @@ export type Providers = components['schemas']['Providers'];
 export type ModelCatalog = components['schemas']['ModelCatalog'];
 export type ModelProvider = ModelCatalog['provider'];
 export type PlaygroundPlan = components['schemas']['PlaygroundPlan'];
+export type EvaluationJudgePlan = components['schemas']['EvaluationJudgePlan'];
 export type PlaygroundRun = components['schemas']['PlaygroundRun'];
 export type PlaygroundState = components['schemas']['PlaygroundState'];
 export type PlaygroundStart = components['schemas']['PlaygroundStart'];

@@ -5,6 +5,7 @@ import {
   getRunHistory,
   getConversations,
   getConversation,
+  getLiveProgress,
   createConversation,
   changeConversation,
   sendConversationMessage,
@@ -329,5 +330,118 @@ describe('Conversations', () => {
     fireEvent.change(message, { target: { value: 'Third message' } });
     expect(button.disabled).toBe(true);
     expect(startPlaygroundRun).not.toHaveBeenCalled();
+  });
+
+  const base = {
+    id: 'a'.repeat(32),
+    agent: 'diagnostics',
+    title: 'First chat',
+    created_at: '2026-11-28T12:00:00Z',
+    updated_at: '2026-11-28T12:00:00Z',
+    archived: false,
+    run_count: 0,
+    revision: 'b'.repeat(32),
+    runs: [],
+  };
+  const demoPlan = {
+    agent: 'diagnostics',
+    provider: 'demo' as const,
+    model: null,
+    ready: true,
+    revision: 'd'.repeat(64),
+    max_output_tokens: 2048,
+    response_format: 'markdown' as const,
+    max_context_bytes: 65536,
+    deadline_seconds: 60,
+    request_timeout_seconds: 30,
+  };
+
+  it('keeps unsent text when switching conversations and pages', async () => {
+    const other = { ...base, id: 'e'.repeat(32), title: 'Other chat' };
+    vi.mocked(getConversations).mockResolvedValue({
+      threads: [base, other],
+      capacity: 64,
+      run_capacity: 32,
+    });
+    vi.mocked(getConversation).mockImplementation(async (id) => (id === base.id ? base : other));
+    vi.mocked(getPlaygroundPlan).mockResolvedValue(demoPlan);
+    renderStudio(`/conversations?thread=${base.id}`);
+    const value = () => (screen.getByLabelText('Message') as HTMLTextAreaElement).value;
+    fireEvent.change(await screen.findByLabelText('Message'), { target: { value: 'My draft' } });
+    fireEvent.click(await screen.findByRole('button', { name: /Other chat/ }));
+    await screen.findByRole('heading', { name: 'Other chat' });
+    expect(value()).toBe('');
+    fireEvent.click(screen.getByRole('button', { name: /First chat/ }));
+    await screen.findByRole('heading', { name: 'First chat' });
+    expect(value()).toBe('My draft');
+    fireEvent.click(screen.getByRole('link', { name: 'Overview' }));
+    await waitFor(() => expect(screen.queryByLabelText('Message')).toBeNull());
+    fireEvent.click(screen.getByRole('link', { name: 'Conversations' }));
+    fireEvent.click(await screen.findByRole('button', { name: /First chat/ }));
+    await screen.findByRole('heading', { name: 'First chat' });
+    expect(value()).toBe('My draft');
+  });
+
+  it('shows progress and Cancel again after returning to a running conversation', async () => {
+    const runId = 'c'.repeat(32);
+    const thread = (finished: boolean) => ({
+      ...base,
+      run_count: 1,
+      runs: [
+        {
+          saved_at: base.created_at,
+          prompt: 'Long question',
+          run: {
+            run_id: runId,
+            agent: base.agent,
+            provider: 'openai' as const,
+            model: 'test',
+            status: finished ? ('COMPLETED' as const) : ('FAILED' as const),
+            outcome: finished ? 'COMPLETED' : 'INTERRUPTED',
+            response: finished ? 'The answer' : null,
+            response_format: 'markdown' as const,
+            elapsed_ms: 10,
+            history_saved: true,
+            events: finished
+              ? [{ stage: 'finished' as const, elapsed_ms: 10 }]
+              : [{ stage: 'accepted' as const, elapsed_ms: 0 }],
+          },
+        },
+      ],
+    });
+    vi.mocked(getConversations).mockResolvedValue({
+      threads: [base],
+      capacity: 64,
+      run_capacity: 32,
+    });
+    // The copy from before the message was sent is replaced by one that includes it.
+    vi.mocked(getConversation).mockResolvedValueOnce(base).mockResolvedValue(thread(false));
+    vi.mocked(getPlaygroundPlan).mockResolvedValue(demoPlan);
+    vi.mocked(getLiveProgress).mockResolvedValue({
+      active: {
+        run_id: runId,
+        surface: 'conversation',
+        owner: base.id,
+        member: null,
+        status: 'RUNNING',
+        response: 'Partial text',
+        elapsed_ms: 4200,
+      },
+    });
+    renderStudio(`/conversations?thread=${base.id}`);
+    expect(await screen.findByRole('button', { name: 'Cancel request' })).toBeTruthy();
+    expect(await screen.findByText('Long question')).toBeTruthy();
+    expect(screen.getByText('Partial text')).toBeTruthy();
+    expect(screen.queryByText(/Request interrupted/)).toBeNull();
+    expect((screen.getByLabelText('Message') as HTMLTextAreaElement).disabled).toBe(true);
+    // The timer changes several times a second, so it must stay out of live announcements.
+    const timer = screen.getByText('4.2s');
+    expect(timer.closest('[role="status"]')).toBeNull();
+    expect(timer.closest('[aria-live]')?.getAttribute('aria-live')).toBe('off');
+    vi.mocked(getLiveProgress).mockResolvedValue({ active: null });
+    vi.mocked(getConversation).mockResolvedValue(thread(true));
+    expect(await screen.findByText('The answer')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Cancel request' })).toBeNull();
+    expect((screen.getByLabelText('Message') as HTMLTextAreaElement).disabled).toBe(false);
   });
 });

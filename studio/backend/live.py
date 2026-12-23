@@ -31,6 +31,10 @@ class LiveExecution:
                 else None
             )
 
+    def serves(self, owner: str) -> bool:
+        with self.lock:
+            return self.active is not None and self.active.owner == owner
+
     def cancel(self, run_id: str) -> LiveState:
         with self.lock:
             if not self.active or self.active.run_id != run_id:

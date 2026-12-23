@@ -331,6 +331,8 @@ class EvaluationJudgeRequest(BaseModel):
     provider: Literal["demo", "openai", "claude"]
     model: str | None = Field(default=None, max_length=128)
     approve_paid: bool = False
+    # The cost basis shown when the user approved; None when the model has no saved price.
+    approved_cost: CostBasis | None = None
 
 
 class JudgeCriterion(BaseModel):

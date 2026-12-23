@@ -180,7 +180,9 @@ function RunForm({
         </label>
       ) : (
         <p className="form-description">
-          Offline demo returns a scripted response; it does not perform inference.
+          {plan.provider === 'ollama'
+            ? 'This runs the installed Ollama model on this computer. There is no provider charge.'
+            : 'Offline demo returns a scripted response; it does not perform inference.'}
         </p>
       )}
       <button

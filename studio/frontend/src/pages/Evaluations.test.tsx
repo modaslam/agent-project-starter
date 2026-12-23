@@ -160,7 +160,17 @@ describe('Evaluations', () => {
     fireEvent.click(button);
     expect(await screen.findByText('Automated assessment saved locally.')).toBeTruthy();
     expect(judgeEvaluation).toHaveBeenCalledWith(
-      expect.objectContaining({ answer: '4 revised', approve_paid: true, provider: 'openai' }),
+      expect.objectContaining({
+        answer: '4 revised',
+        approve_paid: true,
+        provider: 'openai',
+        approved_cost: {
+          input_per_million: 1,
+          output_per_million: 10,
+          request_tokens: 1983,
+          message_tokens: 16,
+        },
+      }),
     );
     expect(createEvaluationReview).not.toHaveBeenCalled();
   });

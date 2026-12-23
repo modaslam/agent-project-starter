@@ -1,5 +1,6 @@
 """Bounded text-only provider event streams; no tool dispatch or retry."""
 
+import http.client
 import json
 import time
 import urllib.error
@@ -61,14 +62,14 @@ def sse_events(url, headers, body, timeout, check: Callable[[], None]) -> Iterat
     except urllib.error.HTTPError as exc:
         exc.close()
         raise ProviderError(code=http_code(exc.code)) from None
-    except (TimeoutError, urllib.error.URLError) as exc:
+    except (OSError, http.client.HTTPException) as exc:
         timeout_error = isinstance(exc, TimeoutError) or isinstance(
             getattr(exc, "reason", None), TimeoutError
         )
         raise ProviderError(
             code=ErrorCode.TIMEOUT if timeout_error else ErrorCode.CONNECTION_ERROR
         ) from None
-    except (OSError, ValueError):
+    except ValueError:
         raise ProviderError(code=ErrorCode.INVALID_RESPONSE) from None
 
 

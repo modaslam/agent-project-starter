@@ -17,8 +17,8 @@ from runtime.definitions import project_file, validate_name
 from runtime.environment import environment
 from runtime.storage import SQLiteStore
 
-from .history import NO_EXPIRY, History
-from .management import ManagementError, reject_credentials
+from .history import NO_EXPIRY, History, redact_record
+from .management import ManagementError, redact, reject_credentials
 from .models import (
     ConversationChange,
     ConversationCreate,
@@ -79,24 +79,31 @@ class Conversations:
             raise ManagementError("Conversation not found", 404)
         return PREFIX + ident
 
-    def title(self, value: str) -> str:
+    @staticmethod
+    def check_title(value: str) -> str:
         title = value.strip()
         if not title or any(ord(c) < 32 for c in title):
             raise ManagementError("Enter a nonempty conversation title")
+        return title
+
+    def title(self, value: str) -> str:
+        title = self.check_title(value)
         reject_credentials(title, environment(self.root))
         return title
 
     def validate(self, notebook: Notebook) -> None:
+        self.check(notebook)
+        reject_credentials(notebook.model_dump_json(), environment(self.root))
+
+    def check(self, notebook: Notebook) -> None:
         validate_name(notebook.agent)
-        self.title(notebook.title)
+        self.check_title(notebook.title)
         for timestamp in (notebook.created_at, notebook.updated_at):
             if datetime.fromisoformat(timestamp).tzinfo is None:
                 raise ManagementError("Invalid conversation timestamp", 409)
-        env = environment(self.root)
-        reject_credentials(notebook.model_dump_json(), env)
         ids = set()
         for record in notebook.runs:
-            self.history.validate(record, env)
+            self.history.check(record)
             if record.run.agent != notebook.agent or record.run.run_id in ids:
                 raise ManagementError("Invalid conversation run association", 409)
             ids.add(record.run.run_id)
@@ -111,8 +118,18 @@ class Conversations:
         notebook = Notebook.model_validate(raw)
         if notebook.id != ident:
             raise ManagementError("Invalid conversation ID", 409)
-        self.validate(notebook)
+        self.check(notebook)
         return revision, notebook
+
+    def view(self, notebook: Notebook) -> Notebook:
+        """Copy for display; stored text may match a key that was saved later."""
+        env = environment(self.root)
+        return notebook.model_copy(
+            update={
+                "title": redact(notebook.title, env),
+                "runs": [redact_record(record, env) for record in notebook.runs],
+            }
+        )
 
     def summary(self, notebook: Notebook) -> ConversationSummary:
         return ConversationSummary(
@@ -126,6 +143,7 @@ class Conversations:
         )
 
     def detail(self, revision: str, notebook: Notebook) -> ConversationThread:
+        notebook = self.view(notebook)
         return ConversationThread(
             **self.summary(notebook).model_dump(), revision=revision, runs=notebook.runs
         )
@@ -135,7 +153,9 @@ class Conversations:
             keys = db.keys(PREFIX) if db else []
             if len(keys) > CAPACITY:
                 raise ManagementError("Conversation database exceeds local capacity", 409)
-            summaries = [self.summary(self.load(db, key[len(PREFIX) :])[1]) for key in keys]
+            summaries = [
+                self.summary(self.view(self.load(db, key[len(PREFIX) :])[1])) for key in keys
+            ]
         summaries.sort(
             key=lambda item: (datetime.fromisoformat(item.updated_at), item.id), reverse=True
         )
@@ -317,7 +337,7 @@ class Conversations:
             if revision != request.revision:
                 raise ManagementError("Conversation changed; refresh before editing", 409)
             if request.action == "delete":
-                if request.confirmation != notebook.title:
+                if request.confirmation != self.view(notebook).title:
                     raise ManagementError("Enter the exact conversation title to confirm deletion")
                 db.delete(self.key(ident), revision)
                 return None

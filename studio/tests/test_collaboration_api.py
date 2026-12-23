@@ -379,3 +379,27 @@ class CollaborationApiTests(StudioApiTestCase):
         self.assertEqual(requests[0]["input"], [{"role": "user", "content": body["prompt"]}])
         self.assertEqual(result.json()["members"][0]["record"]["run"]["output_tokens"], 10)
         self.assertIsNone(result.json()["members"][1]["record"])
+
+    async def test_saved_key_in_one_session_does_not_lock_the_others(self):
+        headers = await self.headers()
+        endpoint = "/api/v1/collaborations"
+        assignments = [
+            {"agent": "text-assistant", "role": role, "responsibility": "Help"}
+            for role in ("Author", "Reviewer")
+        ]
+        ids = []
+        for title, objective in (("Ordinary", "Write"), ("Other", "Mention fixture-key")):
+            created = await self.client.post(
+                endpoint,
+                headers=headers,
+                json={"title": title, "objective": objective, "assignments": assignments},
+            )
+            self.assertEqual(created.status_code, 201, created.text)
+            ids.append(created.json()["id"])
+        (self.root / ".env").write_text("OPENAI_API_KEY=fixture-key\n", encoding="utf-8")
+        listing = await self.client.get(endpoint, headers=headers)
+        self.assertEqual(listing.status_code, 200, listing.text)
+        self.assertEqual(len(listing.json()["sessions"]), 2)
+        detail = await self.client.get(f"{endpoint}/{ids[1]}", headers=headers)
+        self.assertEqual(detail.status_code, 200, detail.text)
+        self.assertEqual(detail.json()["objective"], "Mention [redacted]")

@@ -5,6 +5,7 @@ import {
   createEvaluationReview,
   type EvaluationCase,
   type EvaluationCreate,
+  type EvaluationJudgePlan,
   type EvaluationReview,
   type EvaluationScore,
   getEvaluationCases,
@@ -70,10 +71,11 @@ function ReviewForm({
   const [success, setSuccess] = useState<string>();
   const [provider, setProvider] = useState<'demo' | 'openai' | 'claude'>('demo');
   const [model, setModel] = useState('');
-  const [approved, setApproved] = useState(false);
+  // The plan that was on screen when the user approved; a new price needs a new approval.
+  const [approval, setApproval] = useState<EvaluationJudgePlan>();
   useUnsavedWarning(dirty);
   function change(next: EvaluationCreate) {
-    setApproved(false);
+    setApproval(undefined);
     setDraft(next);
     setDirty(true);
     onEditing(true);
@@ -83,7 +85,7 @@ function ReviewForm({
     change({ ...draft, scores: draft.scores.map((item, i) => (i === index ? next : item)) });
   }
   function reset() {
-    setApproved(false);
+    setApproval(undefined);
     setDraft({
       suite_revision: revision,
       case_id: selectedCase.id,
@@ -129,6 +131,7 @@ function ReviewForm({
     enabled: provider !== 'demo' && !!judgeModel,
     retry: false,
   });
+  const approved = !!approval && approval === judgePlan.data;
   async function assess() {
     if (
       busy ||
@@ -139,7 +142,7 @@ function ReviewForm({
     )
       return;
     setBusy(true);
-    setApproved(false);
+    setApproval(undefined);
     setError(undefined);
     setSuccess(undefined);
     onEditing(true);
@@ -152,11 +155,13 @@ function ReviewForm({
         provider,
         model: provider === 'demo' ? null : model.trim(),
         approve_paid: provider !== 'demo' && approved,
+        approved_cost: provider !== 'demo' ? (approval?.cost ?? null) : null,
       });
       onSaved(saved);
       setSuccess('Automated assessment saved locally.');
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Automated assessment failed.');
+      if (provider !== 'demo') void judgePlan.refetch();
     } finally {
       setBusy(false);
       onEditing(dirty);
@@ -223,7 +228,7 @@ function ReviewForm({
             disabled={busy}
             onChange={(event) => {
               setProvider(event.target.value as typeof provider);
-              setApproved(false);
+              setApproval(undefined);
             }}
           >
             <option value="demo">Offline demo</option>
@@ -240,7 +245,7 @@ function ReviewForm({
                 disabled={busy}
                 onChange={(event) => {
                   setModel(event.target.value);
-                  setApproved(false);
+                  setApproval(undefined);
                 }}
               />
             </Field>
@@ -249,7 +254,7 @@ function ReviewForm({
                 type="checkbox"
                 checked={approved}
                 disabled={busy || !judgePlan.data}
-                onChange={(event) => setApproved(event.target.checked)}
+                onChange={(event) => setApproval(event.target.checked ? judgePlan.data : undefined)}
               />{' '}
               I approve one potentially billable request to {provider}, including the case and
               supplied answer.{' '}
