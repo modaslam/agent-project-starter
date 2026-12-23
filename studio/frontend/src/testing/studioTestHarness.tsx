@@ -79,7 +79,10 @@ export const editor: AgentEditor = {
 };
 
 export function renderStudio(path = '/') {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } });
+  // Each test has its own client. Expiring data at once can drop a seeded query before its page mounts.
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false, gcTime: Number.POSITIVE_INFINITY } },
+  });
   return render(
     <QueryClientProvider client={client}>
       <MemoryRouter initialEntries={[path]}>
