@@ -64,7 +64,9 @@ def inventory(root: Path, base: str) -> dict[str, bytes]:
             ):
                 raise ProjectError(f"Nonportable Windows filename: {rel}")
         if p.is_file():
-            result[rel] = p.read_bytes()
+            data = p.read_bytes()
+            # Git stores text with LF, so compare and copy what CI will check out.
+            result[rel] = data if b"\0" in data else data.replace(b"\r\n", b"\n")
         elif not p.is_dir():
             raise ProjectError(f"Not a regular file: {p}")
     return result

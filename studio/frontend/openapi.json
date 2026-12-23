@@ -2025,6 +2025,16 @@
             "title": "Approve Paid",
             "type": "boolean"
           },
+          "approved_cost": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CostBasis"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "case_id": {
             "maxLength": 128,
             "minLength": 1,

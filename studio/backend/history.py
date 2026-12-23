@@ -14,7 +14,7 @@ from runtime.definitions import project_file
 from runtime.environment import environment
 from runtime.storage import SQLiteStore
 
-from .management import ManagementError, reject_credentials
+from .management import ManagementError, redact, reject_credentials
 from .models import ArchiveBundle, HistorySettings, PlaygroundRun, RunHistory, RunRecord, RunSummary
 
 PATH = ".agent-state/studio-runs.sqlite3"
@@ -28,6 +28,18 @@ NO_EXPIRY = 253402300799.0
 
 class ArchiveFull(ManagementError):
     pass
+
+
+def redact_record(record: RunRecord, env: Mapping[str, str]) -> RunRecord:
+    response = record.run.response
+    return record.model_copy(
+        update={
+            "prompt": redact(record.prompt, env),
+            "run": record.run.model_copy(
+                update={"response": None if response is None else redact(response, env)}
+            ),
+        }
+    )
 
 
 class History:
@@ -72,29 +84,32 @@ class History:
             raise ManagementError("Invalid run timestamp", 422)
         return dt.timestamp()
 
-    def validate(self, record: RunRecord, env: Mapping[str, str]) -> None:
+    def check(self, record: RunRecord) -> None:
         self.timestamp(record)
         if (
             record.run.status not in ("COMPLETED", "FAILED", "CANCELLED")
             or not record.run.history_saved
         ):
             raise ManagementError("Only saved terminal runs may be stored", 422)
+
+    def validate(self, record: RunRecord, env: Mapping[str, str]) -> None:
+        self.check(record)
         reject_credentials(record.model_dump_json(), env)
 
-    def decode(self, key: str, payload: str, prefix: str, env: Mapping[str, str]) -> RunRecord:
+    def decode(self, key: str, payload: str, prefix: str) -> RunRecord:
+        """Accept text that matches a key saved later; readers redact it."""
         record = RunRecord.model_validate_json(payload)
         if key != prefix + record.run.run_id:
             raise ManagementError("Invalid stored run", 409)
-        self.validate(record, env)
+        self.check(record)
         return record
 
     def iterate(self, store: SQLiteStore, prefix: str) -> Iterator[RunRecord]:
-        env = environment(self.root)
         for key, payload in store.db.execute(
             "SELECT key,payload FROM records WHERE substr(key,1,?)=?",
             (len(prefix), prefix),
         ):
-            yield self.decode(key, payload, prefix, env)
+            yield self.decode(key, payload, prefix)
 
     def records(self, store: SQLiteStore, prefix: str) -> list[RunRecord]:
         # Include expired Phase 8 rows before applying the configured policy.
@@ -107,7 +122,7 @@ class History:
     def lookup(self, store: SQLiteStore, prefix: str, ident: str) -> RunRecord | None:
         key = prefix + self.key(ident)
         row = store.db.execute("SELECT payload FROM records WHERE key=?", (key,)).fetchone()
-        return self.decode(key, row[0], prefix, environment(self.root)) if row else None
+        return self.decode(key, row[0], prefix) if row else None
 
     def archive_count(self, store: SQLiteStore) -> int:
         return int(
@@ -203,7 +218,7 @@ class History:
                 except ArchiveFull:
                     pass
             records = self.visible(store, settings)
-            return records[0].run if records else None
+            return redact_record(records[0], environment(self.root)).run if records else None
 
     def summaries(self, records: Iterator[RunRecord] | list[RunRecord]) -> list[RunSummary]:
         summaries = [
@@ -265,6 +280,7 @@ class History:
         return [lookup[i] for i in unique]
 
     def detail(self, run_id: str) -> RunRecord:
+        env = environment(self.root)
         with self.store() as store:
             if store:
                 record = self.lookup(store, PREFIX, run_id)
@@ -273,10 +289,10 @@ class History:
                     settings.auto_archive
                     or self.timestamp(record) > time.time() - settings.retention_days * 86400
                 ):
-                    return record
+                    return redact_record(record, env)
                 archived = self.lookup(store, ARCHIVE, run_id)
                 if archived:
-                    return archived
+                    return redact_record(archived, env)
         raise ManagementError("Run not found", 404)
 
     def delete(self, run_id: str) -> None:
@@ -303,6 +319,7 @@ class History:
         raise ManagementError("Run not found", 404)
 
     def export(self, ids: list[str]) -> ArchiveBundle:
+        env = environment(self.root)
         with self.store() as store:
             records: list[RunRecord] = []
             size = 32
@@ -310,6 +327,7 @@ class History:
                 record = self.lookup(store, ARCHIVE, ident) if store else None
                 if record is None:
                     raise ManagementError("Selected run not found", 404)
+                self.validate(record, env)
                 size += len(record.model_dump_json().encode()) + 1
                 if size > EXPORT_LIMIT:
                     raise ManagementError("Export is too large; select fewer runs", 413)

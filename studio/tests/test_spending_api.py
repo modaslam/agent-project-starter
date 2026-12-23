@@ -226,6 +226,7 @@ class SpendingApiTests(StudioApiTestCase):
             "subject": "Fixture",
             "answer": answer,
             "approve_paid": True,
+            "approved_cost": plan["cost"],
         }
         sent = []
 

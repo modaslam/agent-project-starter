@@ -18,8 +18,8 @@ from runtime.environment import environment
 from runtime.storage import SQLiteStore
 
 from .conversations import now
-from .history import NO_EXPIRY
-from .management import ManagementError, reject_credentials
+from .history import NO_EXPIRY, redact_record
+from .management import ManagementError, redact, reject_credentials
 from .models import (
     CollaborationCreate,
     CollaborationDelete,
@@ -82,6 +82,15 @@ class Collaborations:
         return PREFIX + ident
 
     def validate(self, session: Session) -> None:
+        self.check(session)
+        env = environment(self.root)
+        # Check raw text too: JSON escaping could hide a multi-line or quoted key.
+        reject_credentials(session.title + "\n" + session.objective, env)
+        for member in session.members:
+            reject_credentials(member.role + "\n" + member.responsibility, env)
+        reject_credentials(session.model_dump_json(), env)
+
+    def check(self, session: Session) -> None:
         validate_handoffs(session.handoffs, len(session.members))
         validate_layout(session.layout, len(session.members))
         if not session.title.strip() or not session.objective.strip():
@@ -90,8 +99,6 @@ class Collaborations:
             raise ManagementError("Enter a single-line title")
         roles = set()
         ids = set()
-        env = environment(self.root)
-        reject_credentials(session.title + "\n" + session.objective, env)
         for member in session.members:
             validate_name(member.agent)
             role = member.role.strip().casefold()
@@ -103,9 +110,8 @@ class Collaborations:
             ):
                 raise ManagementError("Enter unique role names and nonempty responsibilities")
             roles.add(role)
-            reject_credentials(member.role + "\n" + member.responsibility, env)
             if member.record:
-                self.playground.history.validate(member.record, env)
+                self.playground.history.check(member.record)
                 run = member.record.run
                 if run.agent != member.agent or run.run_id in ids:
                     raise ManagementError("Invalid collaboration contribution", 409)
@@ -116,7 +122,6 @@ class Collaborations:
         payload = session.model_dump_json()
         if "\0" in session.objective or any("\0" in m.responsibility for m in session.members):
             raise ManagementError("Invalid collaboration text")
-        reject_credentials(payload, env)
         if len(payload.encode()) > MAX_BYTES:
             raise ManagementError("Collaboration exceeds its storage limit", 409)
 
@@ -128,8 +133,28 @@ class Collaborations:
         session = Session.model_validate(raw)
         if session.id != ident:
             raise ManagementError("Invalid collaboration ID", 409)
-        self.validate(session)
+        self.check(session)
         return revision, session
+
+    def view(self, session: Session) -> Session:
+        """Copy for display; stored text may match a key that was saved later."""
+        env = environment(self.root)
+        return session.model_copy(
+            update={
+                "title": redact(session.title, env),
+                "objective": redact(session.objective, env),
+                "members": [
+                    member.model_copy(
+                        update={
+                            "role": redact(member.role, env),
+                            "responsibility": redact(member.responsibility, env),
+                            "record": redact_record(member.record, env) if member.record else None,
+                        }
+                    )
+                    for member in session.members
+                ],
+            }
+        )
 
     @staticmethod
     def summary(session: Session) -> CollaborationSummary:
@@ -146,6 +171,7 @@ class Collaborations:
         )
 
     def detail(self, revision: str, session: Session) -> CollaborationDetail:
+        session = self.view(session)
         return CollaborationDetail(
             **self.summary(session).model_dump(),
             objective=session.objective,
@@ -160,7 +186,9 @@ class Collaborations:
             keys = db.keys(PREFIX) if db else []
             if len(keys) > CAPACITY:
                 raise ManagementError("Collaboration capacity exceeded", 409)
-            sessions = [self.summary(self.load(db, key[len(PREFIX) :])[1]) for key in keys]
+            sessions = [
+                self.summary(self.view(self.load(db, key[len(PREFIX) :])[1])) for key in keys
+            ]
         sessions.sort(key=lambda item: (item.updated_at, item.id), reverse=True)
         return CollaborationIndex(sessions=sessions, capacity=CAPACITY)
 
@@ -212,7 +240,7 @@ class Collaborations:
         with self.store() as db:
             revision, session = self.load(db, ident)
             assert db is not None
-            if revision != request.revision or request.confirmation != session.title:
+            if revision != request.revision or request.confirmation != self.view(session).title:
                 raise ManagementError("Refresh and enter the exact collaboration title", 409)
             db.delete(self.key(ident), revision)
         return self.list()

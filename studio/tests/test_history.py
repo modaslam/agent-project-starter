@@ -128,6 +128,33 @@ class HistoryTests(unittest.TestCase):
         self.history.update_settings(HistorySettings(capacity=1, auto_archive=True))
         self.assertEqual(self.ids(), ([run(2).run_id], [run(1).run_id]))
 
+    def test_record_containing_a_saved_key_does_not_lock_other_history(self):
+        self.history.save(run(1), "One")
+        self.history.save(run(2), "Contains fixture-secret")
+        self.history.save(run(3), "Contains fixture-secret")
+        with patch(
+            "studio.backend.history.environment", return_value={"OPENAI_API_KEY": "fixture-secret"}
+        ):
+            self.assertEqual(len(self.ids()[0]), 3)
+            self.assertEqual(self.history.detail(run(1).run_id).prompt, "One")
+            self.assertEqual(self.history.detail(run(2).run_id).prompt, "Contains [redacted]")
+            self.history.archive([run(2).run_id])
+            with self.assertRaises(ManagementError):
+                self.history.export([run(2).run_id])
+            self.assertIsNotNone(self.history.latest())
+            self.history.delete(run(2).run_id)
+            self.history.delete(run(3).run_id)
+            self.assertEqual(self.ids(), ([run(1).run_id], []))
+
+    def test_latest_run_hides_a_saved_key(self):
+        self.history.save(run(1).model_copy(update={"response": "fixture-secret"}), "One")
+        with patch(
+            "studio.backend.history.environment", return_value={"OPENAI_API_KEY": "fixture-secret"}
+        ):
+            latest = self.history.latest()
+        assert latest is not None
+        self.assertEqual(latest.response, "[redacted]")
+
     def test_import_rejects_credentials_and_bad_timestamp(self):
         self.history.save(run(1), "One")
         self.history.archive([run(1).run_id])

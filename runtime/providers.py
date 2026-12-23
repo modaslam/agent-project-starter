@@ -82,14 +82,14 @@ def request_json(request: urllib.request.Request, timeout: float) -> dict:
         raise ProviderError(
             code=http_code(exc.code, error_type), http_status=exc.code, request_id=request_id
         ) from None
-    except (TimeoutError, urllib.error.URLError, http.client.HTTPException) as exc:
+    except (OSError, http.client.HTTPException) as exc:
         timeout_error = isinstance(exc, TimeoutError) or isinstance(
             getattr(exc, "reason", None), TimeoutError
         )
         raise ProviderError(
             code=ErrorCode.TIMEOUT if timeout_error else ErrorCode.CONNECTION_ERROR
         ) from None
-    except (OSError, ValueError, RecursionError):
+    except (ValueError, RecursionError):
         raise ProviderError(code=ErrorCode.INVALID_RESPONSE) from None
 
 
@@ -131,6 +131,11 @@ class OpenAIProvider:
             },
             timeout,
         )
+        if response.get("status") == "failed":
+            error = response.get("error")
+            raise ProviderError(
+                code=http_code(500, error.get("code") if isinstance(error, dict) else None)
+            )
         output = response.get("output")
         if not isinstance(output, list):
             raise ProviderError(code=ErrorCode.INVALID_RESPONSE)

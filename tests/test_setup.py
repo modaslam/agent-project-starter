@@ -333,6 +333,14 @@ class SetupCliTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertIn("Offline scripted demo", result.stdout)
 
+    def test_model_run_without_a_prompt_is_rejected(self):
+        self.env.pop("OPENAI_API_KEY", None)
+        for provider in ("openai", "claude", "ollama"):
+            with self.subTest(provider=provider):
+                result = self.call("--provider", provider, "--model", "fixture")
+                self.assertEqual(result.returncode, 2)
+                self.assertIn("Enter a prompt", result.stderr)
+
     def test_doctor_missing_credentials_exits_one_without_values(self):
         self.env.pop("OPENAI_API_KEY", None)
         result = self.call("doctor", "--provider", "openai", "--model", "PRIVATE")

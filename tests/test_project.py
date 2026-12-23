@@ -22,7 +22,7 @@ class SyncTests(unittest.TestCase):
         self.root = Path(temp.name)
         self.source = self.root / ".agents/skills/demo/SKILL.md"
         self.source.parent.mkdir(parents=True)
-        self.source.write_text("first\n", encoding="utf-8")
+        self.source.write_bytes(b"first\n")
         self.dest = self.root / ".claude/skills/demo/SKILL.md"
 
     def test_initial_and_repeated_sync(self):
@@ -32,6 +32,20 @@ class SyncTests(unittest.TestCase):
         project.sync(self.root)
         self.assertEqual(self.dest.read_bytes(), self.source.read_bytes())
         self.assertEqual(original, (self.root / project.MANIFEST).read_bytes())
+
+    def test_windows_line_endings_match_the_committed_copy(self):
+        self.source.write_bytes(b"first\r\nsecond\r\n")
+        project.sync(self.root)
+        self.assertEqual(self.dest.read_bytes(), b"first\nsecond\n")
+        project.sync(self.root, check=True)
+        self.source.write_bytes(b"first\nsecond\n")  # Git checks out LF in CI.
+        project.sync(self.root, check=True)
+
+    def test_binary_files_are_copied_unchanged(self):
+        image = self.source.parent / "image.png"
+        image.write_bytes(b"\x89PNG\r\n\x00\r\n")
+        project.sync(self.root)
+        self.assertEqual((self.dest.parent / "image.png").read_bytes(), image.read_bytes())
 
     def test_source_edit_detected_then_synchronized(self):
         project.sync(self.root)

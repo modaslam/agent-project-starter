@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowRight, Bot, Plus, Trash2, Users } from 'lucide-react';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useSearchParams } from 'react-router';
 import {
   type Agent,
@@ -17,6 +17,7 @@ import {
   getPlaygroundPlan,
 } from '../api/client';
 import { useWorkspace } from '../api/queries';
+import { useDraft } from '../drafts';
 import { useVisibleAgents } from '../api/agentVisibility';
 import {
   type PaidAllowance,
@@ -26,6 +27,7 @@ import {
 } from '../components/PaidAllowance';
 import { AgentResponse } from '../components/AgentResponse';
 import { LiveResponse } from '../components/LiveResponse';
+import { useResumedRun } from '../components/liveRun';
 import { MaxCost } from '../components/MaxCost';
 import { byteLength, maxCost } from '../features/analytics/cost';
 import { WorkflowGraph } from '../features/workflows/WorkflowGraph';
@@ -408,6 +410,7 @@ function Draft({
   session,
   allowance,
   index,
+  waiting,
   onBusy,
   onResult,
   onRefresh,
@@ -415,12 +418,15 @@ function Draft({
   session: CollaborationDetail;
   allowance: PaidAllowance;
   index: number;
+  /** Another role in this session is still running. */
+  waiting: boolean;
   onBusy: (value: boolean) => void;
   onResult: (value: CollaborationDetail) => void;
   onRefresh: () => Promise<unknown>;
 }) {
   const member = session.members[index];
-  const [prompt, setPrompt] = useState(() =>
+  const [prompt, setPrompt] = useDraft(
+    `collaboration:${session.id}:${index}`,
     member
       ? `Shared objective: ${session.objective}\n\nYour role: ${member.role}\nResponsibility: ${member.responsibility}`
       : '',
@@ -444,6 +450,7 @@ function Draft({
   const canRun =
     ready &&
     !busy &&
+    !waiting &&
     !blockedBy.length &&
     !!prompt.trim() &&
     (!paid || approval === approvalKey || remaining > 0);
@@ -619,11 +626,26 @@ function SessionPanel({
     queryFn: ({ signal }) => getCollaboration(id, signal),
   });
   const [selected, setSelected] = useState(0);
-  const [busy, setBusy] = useState(false);
+  const [sending, setBusy] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [confirmation, setConfirmation] = useState('');
   const [error, setError] = useState<string>();
   const session = query.data;
+  const resumed = useResumedRun({
+    surface: 'collaboration',
+    owner: id,
+    records: session?.members.flatMap((item) => (item.record ? [item.record] : [])),
+    sending,
+    refresh: () => {
+      void query.refetch({ cancelRefetch: false });
+      void client.invalidateQueries({ queryKey: ['collaborations'] }, { cancelRefetch: false });
+    },
+  });
+  const busy = sending || !!resumed;
+  const resumedMember = resumed?.member ?? undefined;
+  useEffect(() => {
+    if (resumedMember !== undefined) setSelected(resumedMember);
+  }, [resumedMember]);
   function result(value: CollaborationDetail) {
     client.setQueryData(['collaboration', id], value);
     void client.invalidateQueries({ queryKey: ['collaborations'] });
@@ -658,7 +680,7 @@ function SessionPanel({
           edges={session.handoffs ?? []}
           layout={session.layout}
           selected={selected}
-          onSelect={busy ? undefined : setSelected}
+          onSelect={sending ? undefined : setSelected}
         />
         <button
           type="button"
@@ -676,7 +698,7 @@ function SessionPanel({
               key={role.role}
               className={`collaboration-member${index === selected ? ' selected' : ''}`}
               aria-pressed={index === selected}
-              disabled={busy}
+              disabled={sending}
               onClick={() => setSelected(index)}
             >
               <Bot size={20} />
@@ -711,7 +733,14 @@ function SessionPanel({
             <p className="form-description">{member.agent} · Assigned responsibility</p>
             <p className="workflow-objective">{member.responsibility}</p>
           </div>
-          {member.record ? (
+          {resumed && resumedMember === selected ? (
+            <LiveResponse
+              surface="collaboration"
+              owner={id}
+              member={selected}
+              format={member.record?.run.response_format}
+            />
+          ) : member.record ? (
             <Contribution key={member.record.run.run_id} record={member.record} />
           ) : (
             <Draft
@@ -719,6 +748,7 @@ function SessionPanel({
               session={session}
               allowance={allowance}
               index={selected}
+              waiting={!!resumed}
               onBusy={setBusy}
               onResult={result}
               onRefresh={async () => {

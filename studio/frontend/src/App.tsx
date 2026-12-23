@@ -16,9 +16,10 @@ import {
   ShieldCheck,
   Users,
 } from 'lucide-react';
-import { lazy, Suspense } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { Link, NavLink, Navigate, Route, Routes, useLocation } from 'react-router';
 import { useWorkspace } from './api/queries';
+import { DraftsContext } from './drafts';
 import { Agents } from './pages/Agents';
 import { AgentEditorPage } from './pages/AgentEditor';
 import { CreateAgentPage } from './pages/CreateAgent';
@@ -62,6 +63,14 @@ const groups = [
   },
   { label: 'System', links: [{ to: '/readiness', label: 'Readiness', icon: ShieldCheck }] },
 ];
+
+function pageTitle(path: string) {
+  const link = groups
+    .flatMap((group) => group.links)
+    .find(({ to }) => path === to || (to !== '/' && path.startsWith(`${to}/`)));
+  return link ? `${link.label} · Agent Studio` : 'Agent Studio';
+}
+
 const ConversationsPage = lazy(() =>
   import('./pages/Conversations').then((module) => ({ default: module.ConversationsPage })),
 );
@@ -90,138 +99,144 @@ const SkillsPage = lazy(() =>
 export function App() {
   const location = useLocation();
   const query = useWorkspace();
+  const [drafts] = useState(() => new Map<string, string>());
+  useEffect(() => {
+    document.title = pageTitle(location.pathname);
+  }, [location.pathname]);
   return (
-    <div className="app-shell">
-      <button
-        type="button"
-        className="skip-link"
-        onClick={() => {
-          document.getElementById('main-content')?.focus();
-        }}
-      >
-        Skip to content
-      </button>
-      <aside className="sidebar">
-        <Link to="/" className="brand" aria-label="Agent Studio home">
-          <Box size={20} strokeWidth={1.75} aria-hidden="true" />
-          <strong>Agent Studio</strong>
-        </Link>
-        <nav aria-label="Main navigation">
-          {groups.map((group) => (
-            <section className="sidebar-group" key={group.label} aria-label={group.label}>
-              <div className="sidebar-section-label">{group.label}</div>
-              {group.links.map(({ to, label, icon: Icon }) => (
-                <NavLink
-                  to={to}
-                  end={to === '/'}
-                  key={to}
-                  aria-label={label}
-                  className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`}
-                >
-                  <Icon size={16} strokeWidth={1.5} aria-hidden="true" />
-                  <span>{label}</span>
-                </NavLink>
-              ))}
-            </section>
-          ))}
-        </nav>
-        <div className="sidebar-bottom" role="status">
-          <span
-            className={`status-dot ${query.isSuccess ? 'online' : query.isError ? 'offline' : 'pending'}`}
-          />
-          <span className="sidebar-status">
-            {query.isSuccess
-              ? 'Connected locally'
-              : query.isError
-                ? 'Backend unavailable'
-                : 'Connecting…'}
-          </span>
-          <code>v0.8</code>
+    <DraftsContext value={drafts}>
+      <div className="app-shell">
+        <button
+          type="button"
+          className="skip-link"
+          onClick={() => {
+            document.getElementById('main-content')?.focus();
+          }}
+        >
+          Skip to content
+        </button>
+        <aside className="sidebar">
+          <Link to="/" className="brand" aria-label="Agent Studio home">
+            <Box size={20} strokeWidth={1.75} aria-hidden="true" />
+            <strong>Agent Studio</strong>
+          </Link>
+          <nav aria-label="Main navigation">
+            {groups.map((group) => (
+              <section className="sidebar-group" key={group.label} aria-label={group.label}>
+                <div className="sidebar-section-label">{group.label}</div>
+                {group.links.map(({ to, label, icon: Icon }) => (
+                  <NavLink
+                    to={to}
+                    end={to === '/'}
+                    key={to}
+                    aria-label={label}
+                    className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`}
+                  >
+                    <Icon size={16} strokeWidth={1.5} aria-hidden="true" />
+                    <span>{label}</span>
+                  </NavLink>
+                ))}
+              </section>
+            ))}
+          </nav>
+          <div className="sidebar-bottom" role="status">
+            <span
+              className={`status-dot ${query.isSuccess ? 'online' : query.isError ? 'offline' : 'pending'}`}
+            />
+            <span className="sidebar-status">
+              {query.isSuccess
+                ? 'Connected locally'
+                : query.isError
+                  ? 'Backend unavailable'
+                  : 'Connecting…'}
+            </span>
+            <code>v0.8</code>
+          </div>
+        </aside>
+        <div className="main-shell">
+          <main id="main-content" tabIndex={-1} className="content">
+            <Routes>
+              <Route path="/" element={<Overview />} />
+              <Route path="/agents" element={<Agents />} />
+              <Route path="/agents/new" element={<CreateAgentPage />} />
+              <Route
+                path="/skills"
+                element={
+                  <Suspense fallback={<Loading />}>
+                    <SkillsPage />
+                  </Suspense>
+                }
+              />
+              <Route
+                path="/agents/:name/edit"
+                element={<AgentEditorPage key={location.pathname} />}
+              />
+              <Route path="/readiness" element={<ReadinessPage />} />
+              <Route
+                path="/analytics"
+                element={
+                  <Suspense fallback={<Loading />}>
+                    <AnalyticsPage />
+                  </Suspense>
+                }
+              />
+              <Route path="/providers" element={<ProvidersPage />} />
+              <Route
+                path="/bundles"
+                element={
+                  <Suspense fallback={<Loading />}>
+                    <WorkspaceBundlesPage />
+                  </Suspense>
+                }
+              />
+              <Route
+                path="/organizations"
+                element={
+                  <Suspense fallback={<Loading />}>
+                    <OrganizationsPage />
+                  </Suspense>
+                }
+              />
+              <Route
+                path="/playground"
+                element={
+                  <Suspense fallback={<Loading />}>
+                    <PlaygroundPage />
+                  </Suspense>
+                }
+              />
+              <Route path="/knowledge" element={<KnowledgePage />} />
+              <Route
+                path="/collaboration"
+                element={
+                  <Suspense fallback={<Loading />}>
+                    <CollaborationPage />
+                  </Suspense>
+                }
+              />
+              <Route path="/workflows" element={<WorkflowsPage />} />
+              <Route path="/evaluations" element={<EvaluationsPage />} />
+              <Route
+                path="/history"
+                element={
+                  <Suspense fallback={<Loading />}>
+                    <HistoryPage />
+                  </Suspense>
+                }
+              />
+              <Route
+                path="/conversations"
+                element={
+                  <Suspense fallback={<Loading />}>
+                    <ConversationsPage />
+                  </Suspense>
+                }
+              />
+              <Route path="*" element={<Navigate to="/" replace />} />
+            </Routes>
+          </main>
         </div>
-      </aside>
-      <div className="main-shell">
-        <main id="main-content" tabIndex={-1} className="content">
-          <Routes>
-            <Route path="/" element={<Overview />} />
-            <Route path="/agents" element={<Agents />} />
-            <Route path="/agents/new" element={<CreateAgentPage />} />
-            <Route
-              path="/skills"
-              element={
-                <Suspense fallback={<Loading />}>
-                  <SkillsPage />
-                </Suspense>
-              }
-            />
-            <Route
-              path="/agents/:name/edit"
-              element={<AgentEditorPage key={location.pathname} />}
-            />
-            <Route path="/readiness" element={<ReadinessPage />} />
-            <Route
-              path="/analytics"
-              element={
-                <Suspense fallback={<Loading />}>
-                  <AnalyticsPage />
-                </Suspense>
-              }
-            />
-            <Route path="/providers" element={<ProvidersPage />} />
-            <Route
-              path="/bundles"
-              element={
-                <Suspense fallback={<Loading />}>
-                  <WorkspaceBundlesPage />
-                </Suspense>
-              }
-            />
-            <Route
-              path="/organizations"
-              element={
-                <Suspense fallback={<Loading />}>
-                  <OrganizationsPage />
-                </Suspense>
-              }
-            />
-            <Route
-              path="/playground"
-              element={
-                <Suspense fallback={<Loading />}>
-                  <PlaygroundPage />
-                </Suspense>
-              }
-            />
-            <Route path="/knowledge" element={<KnowledgePage />} />
-            <Route
-              path="/collaboration"
-              element={
-                <Suspense fallback={<Loading />}>
-                  <CollaborationPage />
-                </Suspense>
-              }
-            />
-            <Route path="/workflows" element={<WorkflowsPage />} />
-            <Route path="/evaluations" element={<EvaluationsPage />} />
-            <Route
-              path="/history"
-              element={
-                <Suspense fallback={<Loading />}>
-                  <HistoryPage />
-                </Suspense>
-              }
-            />
-            <Route
-              path="/conversations"
-              element={
-                <Suspense fallback={<Loading />}>
-                  <ConversationsPage />
-                </Suspense>
-              }
-            />
-            <Route path="*" element={<Navigate to="/" replace />} />
-          </Routes>
-        </main>
       </div>
-    </div>
+    </DraftsContext>
   );
 }

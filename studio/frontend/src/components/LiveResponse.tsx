@@ -1,9 +1,10 @@
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQueryClient } from '@tanstack/react-query';
 import { Square } from 'lucide-react';
 import { useState } from 'react';
-import { cancelLiveProgress, getLiveProgress } from '../api/client';
+import { cancelLiveProgress } from '../api/client';
 import { AgentResponse } from './AgentResponse';
 import { FormMessage } from './forms';
+import { LIVE_KEY, useActiveProgress, type LiveSurface } from './liveRun';
 
 export function PartialResponse({
   response,
@@ -29,28 +30,13 @@ export function LiveResponse({
   member,
   format,
 }: {
-  surface: 'conversation' | 'collaboration';
+  surface: LiveSurface;
   owner: string;
   member?: number;
   format?: 'markdown' | 'structured' | 'openui';
 }) {
   const client = useQueryClient();
-  const key = ['live-progress', surface, owner, member] as const;
-  const query = useQuery({
-    queryKey: key,
-    queryFn: ({ signal }) => getLiveProgress(signal),
-    refetchInterval: 350,
-    staleTime: 0,
-    retry: false,
-    gcTime: 0,
-  });
-  const active = query.data?.active;
-  const progress =
-    active?.surface === surface &&
-    active.owner === owner &&
-    (surface === 'conversation' || active.member === member)
-      ? active
-      : undefined;
+  const progress = useActiveProgress(surface, owner, member);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
   if (!progress)
@@ -60,11 +46,14 @@ export function LiveResponse({
       </p>
     );
   return (
-    <section className="playground-form" aria-label="Live response">
+    // Partial text and the timer change several times a second; only the status is announced.
+    <section className="playground-form" aria-label="Live response" aria-live="off">
       <div className="playground-heading">
-        <span role="status">
-          {progress.status === 'CANCELLING' ? 'Cancellation requested…' : 'Receiving response…'} ·{' '}
-          {(progress.elapsed_ms / 1000).toFixed(1)}s
+        <span>
+          <span role="status">
+            {progress.status === 'CANCELLING' ? 'Cancellation requested…' : 'Receiving response…'}
+          </span>{' '}
+          · <span>{(progress.elapsed_ms / 1000).toFixed(1)}s</span>
         </span>
         {progress.status === 'RUNNING' && (
           <button
@@ -75,7 +64,7 @@ export function LiveResponse({
               setBusy(true);
               setError(undefined);
               try {
-                client.setQueryData(key, await cancelLiveProgress(progress.run_id));
+                client.setQueryData(LIVE_KEY, await cancelLiveProgress(progress.run_id));
               } catch (cause) {
                 setError(cause instanceof Error ? cause.message : 'Unable to cancel request.');
               } finally {

@@ -13,6 +13,8 @@ from .management import ManagementError, bounded
 from .models import CredentialEdit, Providers, ProviderStatus
 
 Provider = Literal["openai", "claude"]
+# Studio hides saved keys wherever they appear in text, so a short word cannot be one.
+MIN_KEY_LENGTH = 16
 KEYS: dict[Provider, str] = {"openai": "OPENAI_API_KEY", "claude": "ANTHROPIC_API_KEY"}
 
 
@@ -61,6 +63,8 @@ def update(root: Path, provider: Provider, edit: CredentialEdit, token: str) -> 
     # Restrict to ordinary opaque API key characters; no quoting, interpolation or newlines.
     if value is not None and not re.fullmatch(r"[A-Za-z0-9_.-]{1,4096}", value):
         raise ManagementError("Enter a valid API key without spaces or quotes")
+    if value is not None and len(value) < MIN_KEY_LENGTH:
+        raise ManagementError("This API key is too short; paste the full key from the provider")
     if edit.use_environment and value is not None:
         raise ManagementError("Choose either the environment key or a project key")
     original = (raw or b"").decode("utf-8-sig")

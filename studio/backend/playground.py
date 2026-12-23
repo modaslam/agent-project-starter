@@ -237,11 +237,20 @@ class Playground:
                 raise ManagementError("Wait for the active request before changing this entry", 409)
 
     def wait_settled(self, owner: str) -> None:
-        """Hold reads of one in-flight record, whose stored turn is only a recovery marker."""
+        """Hold reads of one in-flight record, whose stored turn is only a recovery marker.
+
+        A streamed turn is readable at once: its live progress shows that it is still running.
+        """
+        deadline = time.monotonic() + 120
         with self.settled:
-            self.settled.wait_for(
-                lambda: self.activity is None or self.activity.owner != owner, timeout=120
-            )
+            while (
+                self.activity is not None
+                and self.activity.owner == owner
+                and not self.live.serves(owner)
+                and time.monotonic() < deadline
+            ):
+                # Streaming can start after this read; only settling sends a notification.
+                self.settled.wait(timeout=0.1)
 
     def plan(self, name: str) -> PlaygroundPlan:
         return prepare(self.root, name, self.revision_key).plan

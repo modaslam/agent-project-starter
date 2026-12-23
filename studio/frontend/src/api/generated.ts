@@ -1864,6 +1864,7 @@ export interface components {
              * @default false
              */
             approve_paid: boolean;
+            approved_cost?: components["schemas"]["CostBasis"] | null;
             /** Case Id */
             case_id: string;
             /** Model */

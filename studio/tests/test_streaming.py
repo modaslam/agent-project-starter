@@ -1,5 +1,6 @@
 """Offline stream framing, provider event contracts, and cancellation."""
 
+import http.client
 import io
 import threading
 import unittest
@@ -7,6 +8,7 @@ from email.message import Message
 from typing import Literal
 from unittest.mock import patch
 
+from runtime.errors import ErrorCode, ProviderError
 from studio.backend.live import LiveExecution
 from studio.backend.models import PlaygroundPlan
 from studio.backend.playground import Prepared
@@ -51,6 +53,15 @@ class StreamingTests(unittest.TestCase):
             self.assertEqual(req.method, "POST")
             self.assertEqual(req.get_header("Accept"), "text/event-stream")
         self.assertTrue(response.closed)
+
+    def test_dropped_stream_is_a_retryable_connection_error(self):
+        for failure in (ConnectionResetError("PRIVATE"), http.client.IncompleteRead(b"PRIVATE")):
+            with self.subTest(type(failure).__name__):
+                with patch("studio.backend.streaming.urllib.request.build_opener") as opener:
+                    opener.return_value.open.side_effect = failure
+                    with self.assertRaises(ProviderError) as caught:
+                        list(sse_events("https://api.openai.com", {}, {}, 2, lambda: None))
+                self.assertEqual(caught.exception.code, ErrorCode.CONNECTION_ERROR)
 
     def test_openai_redaction_and_terminal_usage(self):
         previews = []

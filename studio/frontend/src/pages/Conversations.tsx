@@ -16,7 +16,7 @@ import {
 } from 'lucide-react';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router';
-import type { RunRecord } from '../api/client';
+import type { PlaygroundPlan, RunRecord } from '../api/client';
 import {
   changeConversation,
   createConversation,
@@ -29,6 +29,7 @@ import {
   type ConversationThread,
 } from '../api/client';
 import { useWorkspace } from '../api/queries';
+import { useDraft } from '../drafts';
 import { useVisibleAgents } from '../api/agentVisibility';
 import {
   PaidAllowanceControl,
@@ -40,6 +41,7 @@ import { Badge, ErrorPanel, Loading } from '../components/ui';
 import { WorkflowDiagram } from '../features/workflows/WorkflowDiagram';
 import { AgentResponse } from '../components/AgentResponse';
 import { LiveResponse } from '../components/LiveResponse';
+import { useResumedRun } from '../components/liveRun';
 import { MaxCost } from '../components/MaxCost';
 import { byteLength, maxCost } from '../features/analytics/cost';
 import './Conversations.css';
@@ -142,6 +144,30 @@ function TranscriptRun({
   );
 }
 
+function LiveTurn({
+  prompt,
+  owner,
+  format,
+}: {
+  prompt: string;
+  owner: string;
+  format?: PlaygroundPlan['response_format'];
+}) {
+  return (
+    <article className="chat-turn">
+      <UserMessage prompt={prompt} />
+      <div className="chat-agent-message">
+        <div className="chat-avatar">
+          <Bot size={19} aria-hidden="true" />
+        </div>
+        <div className="chat-agent-content">
+          <LiveResponse surface="conversation" owner={owner} format={format} />
+        </div>
+      </div>
+    </article>
+  );
+}
+
 function Thread({
   id,
   onDeleted,
@@ -169,13 +195,23 @@ function Thread({
   const [title, setTitle] = useState('');
   const [confirmation, setConfirmation] = useState('');
   const [deleting, setDeleting] = useState(false);
-  const [busy, setBusy] = useState(false);
+  const [sending, setBusy] = useState(false);
   const busyRef = useRef(false);
   const [pending, setPending] = useState<string>();
   const [pendingAfter, setPendingAfter] = useState(0);
   const [error, setError] = useState<string>();
   const thread = query.data;
-  const [message, setMessage] = useState('');
+  const resumed = useResumedRun({
+    surface: 'conversation',
+    owner: id,
+    records: thread?.runs,
+    sending,
+    refresh: () => {
+      void query.refetch({ cancelRefetch: false });
+    },
+  });
+  const busy = sending || !!resumed;
+  const [message, setMessage] = useDraft(`conversation:${id}`);
   const [approval, setApproval] = useState('');
   const allowance = usePaidAllowance();
   const timeline = useRef<HTMLDivElement>(null);
@@ -237,6 +273,7 @@ function Thread({
     if (
       !thread ||
       busyRef.current ||
+      resumed ||
       thread.archived ||
       !plan.data?.ready ||
       plan.isFetching ||
@@ -279,7 +316,7 @@ function Thread({
     }
   }
   async function change(action: ConversationChange['action']) {
-    if (!thread || busyRef.current) return;
+    if (!thread || busyRef.current || resumed) return;
     setOperation(true);
     setError(undefined);
     try {
@@ -342,7 +379,7 @@ function Thread({
           type="button"
           className="button secondary chat-back"
           onClick={onBack}
-          disabled={busy}
+          disabled={sending}
           aria-label="Back to conversations"
         >
           <ArrowLeft size={18} />
@@ -513,29 +550,38 @@ function Thread({
         }}
       >
         <div className="chat-timeline-inner">
-          {thread.runs.map((record) => (
-            <TranscriptRun
-              key={record.run.run_id}
-              record={record}
-              onDraft={
-                thread.archived || busy
-                  ? undefined
-                  : (draft) => {
-                      const next = [message, draft].filter(Boolean).join('\n\n');
-                      if (next.length > 16384) {
-                        setError(
-                          'Follow-up exceeds the message limit. Shorten the existing draft first.',
-                        );
-                        return;
+          {thread.runs.map((record) =>
+            record.run.run_id === resumed?.runId ? (
+              <LiveTurn
+                key={record.run.run_id}
+                prompt={record.prompt}
+                owner={id}
+                format={record.run.response_format}
+              />
+            ) : (
+              <TranscriptRun
+                key={record.run.run_id}
+                record={record}
+                onDraft={
+                  thread.archived || busy
+                    ? undefined
+                    : (draft) => {
+                        const next = [message, draft].filter(Boolean).join('\n\n');
+                        if (next.length > 16384) {
+                          setError(
+                            'Follow-up exceeds the message limit. Shorten the existing draft first.',
+                          );
+                          return;
+                        }
+                        setMessage(next);
+                        setApproval('');
+                        composer.current?.focus();
                       }
-                      setMessage(next);
-                      setApproval('');
-                      composer.current?.focus();
-                    }
-              }
-            />
-          ))}
-          {!thread.runs.length && !pending && (
+                }
+              />
+            ),
+          )}
+          {!thread.runs.length && !pending && !resumed && (
             <div className="chat-empty">
               <div className="chat-empty-icon">
                 <Bot size={24} strokeWidth={1.5} />
@@ -547,22 +593,11 @@ function Thread({
               </p>
             </div>
           )}
+          {resumed && !thread.runs.some((record) => record.run.run_id === resumed.runId) && (
+            <LiveResponse surface="conversation" owner={id} format={plan.data?.response_format} />
+          )}
           {pending && thread.runs.length === pendingAfter && (
-            <article className="chat-turn">
-              <UserMessage prompt={pending} />
-              <div className="chat-agent-message">
-                <div className="chat-avatar">
-                  <Bot size={19} />
-                </div>
-                <div className="chat-agent-content">
-                  <LiveResponse
-                    surface="conversation"
-                    owner={id}
-                    format={plan.data?.response_format}
-                  />
-                </div>
-              </div>
-            </article>
+            <LiveTurn prompt={pending} owner={id} format={plan.data?.response_format} />
           )}
         </div>
       </div>

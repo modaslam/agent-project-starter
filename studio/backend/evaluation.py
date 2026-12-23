@@ -261,10 +261,15 @@ def automated(
             raise ManagementError("Explicit paid-run approval is required", 403)
         c = judge_config(request.provider, request.model, case.id)
         job = judge_job(c, case, request.answer.strip())
+        cost = judge_cost(root, c, job)
+        if cost != request.approved_cost:
+            raise ManagementError(
+                "The price changed since you approved; review the new maximum", 409
+            )
         judge.authorize(c, request.approve_paid, env)
         charge = spending.reserve(
             request.provider,
-            judge_cost(root, c, job),
+            cost,
             [json.dumps(job["answer"])[1:-1]],
             c["max_output_tokens"],
         )

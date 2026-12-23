@@ -5,6 +5,7 @@ import {
   getPlaygroundPlan,
   getCollaborations,
   getCollaboration,
+  getLiveProgress,
   createCollaboration,
   contributeCollaboration,
 } from '../api/client';
@@ -187,5 +188,101 @@ describe('Collaboration', () => {
     );
     expect(contributeCollaboration).toHaveBeenCalledTimes(1);
     expect(screen.getByText('4 approved paid sends remaining')).toBeTruthy();
+  });
+
+  const session: CollaborationDetail = {
+    id: 'a'.repeat(32),
+    revision: 'b'.repeat(32),
+    title: 'Editorial team',
+    objective: 'Improve article',
+    created_at: '2026-11-28T12:00:00Z',
+    updated_at: '2026-11-28T12:00:00Z',
+    role_count: 2,
+    attempted_count: 0,
+    completed_count: 0,
+    handoffs: [],
+    members: [
+      { role: 'Author', agent: 'diagnostics', responsibility: 'Draft', record: null },
+      { role: 'Reviewer', agent: 'test-agent', responsibility: 'Review', record: null },
+    ],
+  };
+  const plan = {
+    agent: 'diagnostics',
+    provider: 'demo' as const,
+    model: null,
+    ready: true,
+    revision: 'c'.repeat(64),
+    response_format: 'markdown' as const,
+    max_output_tokens: 2048,
+    max_context_bytes: 65536,
+    deadline_seconds: 60,
+    request_timeout_seconds: 30,
+  };
+
+  it('keeps an edited prompt when switching roles', async () => {
+    vi.mocked(getCollaborations).mockResolvedValue({ sessions: [session], capacity: 32 });
+    vi.mocked(getCollaboration).mockResolvedValue(session);
+    vi.mocked(getPlaygroundPlan).mockResolvedValue(plan);
+    renderStudio(`/collaboration?session=${session.id}`);
+    const value = () => (screen.getByLabelText('Contribution prompt') as HTMLTextAreaElement).value;
+    fireEvent.change(await screen.findByLabelText('Contribution prompt'), {
+      target: { value: 'My edited prompt' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Reviewer.*test-agent/ }));
+    await waitFor(() => expect(value()).toContain('Your role: Reviewer'));
+    fireEvent.click(screen.getByRole('button', { name: /Author.*diagnostics/ }));
+    await waitFor(() => expect(value()).toBe('My edited prompt'));
+  });
+
+  it('shows progress and Cancel again after returning to a running role', async () => {
+    const runId = 'd'.repeat(32);
+    const running = (finished: boolean): CollaborationDetail => ({
+      ...session,
+      members: session.members.map((member, index) =>
+        index === 1
+          ? {
+              ...member,
+              record: {
+                saved_at: session.created_at,
+                prompt: 'Review this',
+                run: {
+                  run_id: runId,
+                  agent: 'test-agent',
+                  provider: 'openai',
+                  model: 'test',
+                  status: finished ? 'COMPLETED' : 'FAILED',
+                  outcome: finished ? 'COMPLETED' : 'INTERRUPTED',
+                  response: finished ? 'The review' : null,
+                  response_format: 'markdown',
+                  elapsed_ms: 10,
+                  history_saved: true,
+                  events: [{ stage: finished ? 'finished' : 'accepted', elapsed_ms: 0 }],
+                },
+              },
+            }
+          : member,
+      ),
+    });
+    vi.mocked(getCollaborations).mockResolvedValue({ sessions: [session], capacity: 32 });
+    vi.mocked(getCollaboration).mockResolvedValue(running(false));
+    vi.mocked(getPlaygroundPlan).mockResolvedValue(plan);
+    vi.mocked(getLiveProgress).mockResolvedValue({
+      active: {
+        run_id: runId,
+        surface: 'collaboration',
+        owner: session.id,
+        member: 1,
+        status: 'RUNNING',
+        response: 'Partial review',
+        elapsed_ms: 1000,
+      },
+    });
+    renderStudio(`/collaboration?session=${session.id}`);
+    expect(await screen.findByRole('button', { name: 'Cancel request' })).toBeTruthy();
+    expect(screen.getByText('Partial review')).toBeTruthy();
+    expect(screen.queryByText(/No response recorded/)).toBeNull();
+    vi.mocked(getLiveProgress).mockResolvedValue({ active: null });
+    vi.mocked(getCollaboration).mockResolvedValue(running(true));
+    expect(await screen.findByText('The review')).toBeTruthy();
   });
 });
