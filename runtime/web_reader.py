@@ -81,7 +81,7 @@ class DeadlineSocket:
         return io.BufferedReader(DeadlineReader(self.sock, self.deadline))
 
     def close(self) -> None:
-        self.sock.close()
+        """http.client closes early while the body is unread; fetch() owns the real socket."""
 
 
 def time_left(deadline: float) -> float:

@@ -1,5 +1,6 @@
 """Agent extension and safe provider-error regressions; never call real APIs."""
 
+import http.client
 import io
 import json
 import sys
@@ -7,7 +8,7 @@ import unittest
 import urllib.error
 from email.message import Message
 from pathlib import Path
-from unittest.mock import Mock, patch
+from unittest.mock import MagicMock, Mock, patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from runtime.agent import run
@@ -138,6 +139,34 @@ class ErrorTests(unittest.TestCase):
         self.assertEqual(
             self.invoke(urllib.error.URLError("PRIVATE")).code, ErrorCode.CONNECTION_ERROR
         )
+
+    def test_dropped_and_garbled_responses_are_connection_errors(self):
+        for failure in (
+            http.client.IncompleteRead(b"PRIVATE", 10),
+            http.client.BadStatusLine("PRIVATE"),
+        ):
+            with self.subTest(type(failure).__name__):
+                error = self.invoke(failure)
+                self.assertEqual(error.code, ErrorCode.CONNECTION_ERROR)
+                self.assertTrue(error.public()["retryable"])
+
+    def test_deeply_nested_json_is_an_invalid_response(self):
+        response = MagicMock()
+        response.__enter__.return_value.read.return_value = b"[" * 200_000
+        self.assertEqual(self.invoke([response]).code, ErrorCode.INVALID_RESPONSE)
+
+    def test_unreadable_error_body_keeps_the_http_status(self):
+        for failure in (http.client.IncompleteRead(b"PRIVATE", 10), RecursionError()):
+            with self.subTest(type(failure).__name__):
+                body = Mock()
+                body.read.side_effect = failure
+                error = self.invoke(
+                    urllib.error.HTTPError(
+                        "https://example.invalid", 503, "PRIVATE", headers(), body
+                    )
+                )
+                self.assertEqual(error.code, ErrorCode.PROVIDER_UNAVAILABLE)
+                self.assertEqual(error.http_status, 503)
 
     def test_redirect_is_rejected(self):
         error = self.invoke(

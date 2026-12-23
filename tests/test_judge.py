@@ -228,6 +228,20 @@ class JudgeTests(unittest.TestCase):
         self.assertEqual(report["status"], "ERROR")
         self.assertNotIn("PRIVATE", json.dumps(report))
 
+    def test_one_bad_reply_keeps_the_other_paid_results(self):
+        huge = output()
+        huge.text = huge.text.replace('"score": 1', '"score": ' + "9" * 400)
+        nested = Turn(text="[" * 200_000, usage={"input_tokens": 7, "output_tokens": 4})
+        for name, bad in (("huge score", huge), ("nested", nested)):
+            with self.subTest(name):
+                stubs = iter([Stub(output()), Stub(bad)])
+                report = evaluate(self.c, self.jobs * 2, factory=lambda *args: next(stubs))
+                self.assertEqual([r["status"] for r in report["cases"]], ["PASS", "ERROR"])
+                self.assertEqual(report["cases"][1]["error"], "INVALID_JUDGE_RESPONSE")
+                self.assertEqual(
+                    report["cases"][1]["usage"], {"input_tokens": 7, "output_tokens": 4}
+                )
+
     def test_usage_allowlist_omits_payloads(self):
         turn = output()
         turn.usage = {

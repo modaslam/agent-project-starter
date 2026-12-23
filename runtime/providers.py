@@ -1,5 +1,6 @@
 """Provider wire protocols; HTTP is injectable for offline contract tests."""
 
+import http.client
 import json
 import urllib.error
 import urllib.request
@@ -70,7 +71,7 @@ def request_json(request: urllib.request.Request, timeout: float) -> dict:
                 candidate = error.get("code") or error.get("type")
                 if isinstance(candidate, str):
                     error_type = candidate
-        except (OSError, ValueError):
+        except (OSError, ValueError, RecursionError, http.client.HTTPException):
             pass
         request_id = (
             exc.headers.get("x-request-id") or exc.headers.get("request-id")
@@ -81,14 +82,14 @@ def request_json(request: urllib.request.Request, timeout: float) -> dict:
         raise ProviderError(
             code=http_code(exc.code, error_type), http_status=exc.code, request_id=request_id
         ) from None
-    except (TimeoutError, urllib.error.URLError) as exc:
+    except (TimeoutError, urllib.error.URLError, http.client.HTTPException) as exc:
         timeout_error = isinstance(exc, TimeoutError) or isinstance(
             getattr(exc, "reason", None), TimeoutError
         )
         raise ProviderError(
             code=ErrorCode.TIMEOUT if timeout_error else ErrorCode.CONNECTION_ERROR
         ) from None
-    except (OSError, ValueError):
+    except (OSError, ValueError, RecursionError):
         raise ProviderError(code=ErrorCode.INVALID_RESPONSE) from None
 
 

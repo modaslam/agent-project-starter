@@ -102,6 +102,18 @@ class WebReaderTests(unittest.TestCase):
         result = self.fetch_local(self.serve([head, b"<p>Hi", b"</p>!!"], 0.01))
         self.assertEqual(result, ("<p>Hi</p>!!", "text/html", False))
 
+    def test_reads_whole_bodies_that_end_when_the_server_closes(self):
+        body = b"a" * 40_000
+        start = b"HTTP/1.1 200 OK\r\nContent-Type: text/html\r\n"
+        for name, header in (
+            ("connection close", b"Connection: close\r\nContent-Length: 40000\r\n\r\n"),
+            ("no length", b"\r\n"),
+        ):
+            with self.subTest(name):
+                text, _, truncated = self.fetch_local(self.serve([start + header, body], 0.01))
+                self.assertEqual(len(text), len(body))
+                self.assertFalse(truncated)
+
     def test_slow_headers_cannot_extend_the_deadline(self):
         chunks = [b"HTTP/1.1 200 OK\r\n", *[b"X-Slow: 1\r\n"] * 20]
         connection = self.serve(chunks, 0.1)
