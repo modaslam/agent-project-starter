@@ -99,6 +99,7 @@ def fetch(url: str, allowed: set[str]) -> tuple[str, str, bool]:
     deadline = time.monotonic() + READ_SECONDS
     connection = http.client.HTTPSConnection(host, timeout=READ_SECONDS)
     context = ssl.create_default_context()
+    context.minimum_version = ssl.TLSVersion.TLSv1_2
     with socket.create_connection((ip, 443), timeout=READ_SECONDS) as raw_socket:
         raw_socket.settimeout(time_left(deadline))
         with context.wrap_socket(raw_socket, server_hostname=host) as tls:
