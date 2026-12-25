@@ -1,5 +1,5 @@
 # Optional Studio API and its HTTP contract tests. Core CLI remains independent.
 fastapi==0.165.0
-uvicorn==0.56.0
+uvicorn==0.58.0
 httpx==0.29.0
 pypdf==7.3.1
